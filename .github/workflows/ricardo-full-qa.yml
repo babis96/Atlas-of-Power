@@ -1,0 +1,21 @@
+name: RICardo complete source partition QA
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - verify_ricardo_full.py
+      - data/ricardo-greece/**
+      - .github/workflows/ricardo-full-qa.yml
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python verify_ricardo_full.py
+      - run: git diff --exit-code -- data/atlas.sqlite
