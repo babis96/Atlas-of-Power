@@ -57,4 +57,22 @@ class ExpansionTests(unittest.TestCase):
         with patch("wikidata_import.time.sleep"), patch("wikidata_import.urllib.request.urlopen",side_effect=error) as request:
             with self.assertRaises(RateLimited): query("SELECT * WHERE {}")
             self.assertEqual(request.call_count,1)
+    def test_ownership_progress(self):
+        from unittest.mock import patch
+        from wikidata_claims import collect_ownership_next
+        row={"item":{"value":"http://www.wikidata.org/entity/Q123"},"label":{"value":"Fixture"}}
+        ingest_page(self.db,"gr_companies",[row])
+        with patch("wikidata_claims.collect_ownership") as collect:
+            self.assertEqual(collect_ownership_next(self.db),1)
+            self.assertEqual(collect_ownership_next(self.db),0)
+            collect.assert_called_once_with(self.db,["Q123"])
+    def test_ownership_throttle(self):
+        from unittest.mock import patch
+        from wikidata_claims import collect_ownership_next
+        from wikidata_import import RateLimited
+        row={"item":{"value":"http://www.wikidata.org/entity/Q123"},"label":{"value":"Fixture"}}
+        ingest_page(self.db,"gr_companies",[row])
+        with patch("wikidata_claims.collect_ownership",side_effect=RateLimited("fixture")):
+            with self.assertRaises(RateLimited): collect_ownership_next(self.db)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM ownership_done").fetchone()[0],0)
 if __name__=="__main__": unittest.main()
