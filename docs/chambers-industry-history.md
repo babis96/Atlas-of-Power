@@ -1,0 +1,3 @@
+# Greek chambers and industrial association history
+
+Fourteen dated facts and four organizational statements, including three hosting intervals. Sources: [ACCI](https://acci.gr/%CE%B9%CF%83%CF%84%CE%BF%CF%81%CE%B9%CE%BA%CF%8C-%CE%AF%CE%B4%CF%81%CF%85%CF%83%CE%B7%CF%82/), [SEV](https://www.sev.org.gr/poioi-eimaste/i-istoria-mas/), [TCCI](https://www.ebeth.gr/articles/36421/). Hosting is distinguished from ownership and corporate affiliation. TCCI's 1916 start and 1918 formal establishment follow its published identity page, not an inferred single foundation year. Local labels are not reconciled with SQLite. See [JSON](chambers-industry-history.json).
