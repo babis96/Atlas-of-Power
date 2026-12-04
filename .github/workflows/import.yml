@@ -4,6 +4,10 @@ on:
   push:
     paths:
       - atlas.py
+      - wikidata_import.py
+      - wikidata_claims.py
+      - popolo_import.py
+      - test_expansion.py
       - test_atlas.py
       - bulk_sources.json
       - requirements.txt
@@ -16,7 +20,7 @@ concurrency:
 jobs:
   import:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -28,11 +32,23 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python atlas.py --db data/atlas.sqlite
+      - name: Collect Wikidata entities
+        run: python wikidata_import.py --db data/atlas.sqlite --pages 5
+      - name: Verify expanded database
+        run: |
+          python - <<'PY'
+          import sqlite3
+          with sqlite3.connect('data/atlas.sqlite') as db:
+              assert db.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
+              assert not db.execute('PRAGMA foreign_key_check').fetchall()
+              assert db.execute('SELECT COUNT(*) FROM people').fetchone()[0] >= 12232
+              assert db.execute('SELECT COUNT(*) FROM terms').fetchone()[0] >= 42749
+          PY
       - name: Store verified snapshot
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/atlas.sqlite
           if git diff --cached --quiet; then exit 0; fi
-          git commit -m "Data: verified historical Congress snapshot"
+          git commit -m "Data: verified Atlas snapshot"
           git push origin HEAD:main
