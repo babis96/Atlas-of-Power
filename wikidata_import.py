@@ -84,10 +84,20 @@ def collect(db,group,pages=10,limit=250):
             break
         ingest_page(db,group,rows)
         time.sleep(2)
+def refresh_completed(db,scope):
+    """Explicit additive refresh; preserve all entities and provenance."""
+    db.execute("CREATE TABLE IF NOT EXISTS wd_completed(group_name TEXT PRIMARY KEY)")
+    with db:
+        groups=[g for (g,) in db.execute("SELECT group_name FROM wd_completed") if g.startswith("gr_")==(scope=="greece")]
+        db.executemany("DELETE FROM wd_progress WHERE group_name=?",[(g,) for g in groups])
+        db.executemany("DELETE FROM wd_completed WHERE group_name=?",[(g,) for g in groups])
+    return len(groups)
+
 def main():
-    p=argparse.ArgumentParser(); p.add_argument("--db",default="data/atlas.sqlite"); p.add_argument("--pages",type=int,default=10); p.add_argument("--scope",choices=["greece","global"],default="greece"); a=p.parse_args()
+    p=argparse.ArgumentParser(); p.add_argument("--db",default="data/atlas.sqlite"); p.add_argument("--pages",type=int,default=10); p.add_argument("--scope",choices=["greece","global"],default="greece"); p.add_argument("--refresh-completed",action="store_true"); a=p.parse_args()
     with sqlite3.connect(a.db) as db:
         setup(db)
+        if a.refresh_completed: print("Refreshed groups:",refresh_completed(db,a.scope))
         try:
             for group in GROUPS:
                 if group.startswith("gr_") == (a.scope=="greece"): collect(db,group,a.pages)
