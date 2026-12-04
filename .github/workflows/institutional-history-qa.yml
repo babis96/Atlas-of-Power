@@ -1,0 +1,25 @@
+name: Institutional history QA
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - test_institutional_history.py
+      - docs/development-finance-history.json
+      - docs/industry-infrastructure-history.json
+      - docs/shipping-company-history.json
+      - docs/public-institutions-history.json
+      - docs/sealit-ship-archive-receipt.json
+      - .github/workflows/institutional-history-qa.yml
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest -v test_institutional_history
+      - run: git diff --exit-code -- data/atlas.sqlite
