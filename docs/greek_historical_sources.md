@@ -10,8 +10,20 @@
 
 ## Greek Parliament Proceedings dataset (Zenodo v2)
 - DOI: https://doi.org/10.5281/zenodo.7005201
-- Authors: Konstantina Dritsa, Kaiti Thoma, John Pavlopoulos, Panagiotis Louridas.
+- Creator attribution: consult the citation metadata of the exact DOI above; the verification log below does not include creator metadata.
 - License: CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ (verified on Zenodo record).
-- Priority files: parl_members_activity_1989onwards_with_gender.csv; formatted_roles_gov_members_data.csv; governments_1989onwards.csv; all_members_activity.csv.
+- Exact four verified CSVs are listed below. The combined all_members_activity.csv is not covered by this verification.
 - Archive MD5: 81b2db432707334f85bd6feb44caac79. Archive approximately 1.4 GB; prefer individual upstream support files after verifying provenance and license. No need to import speech text.
-- Do not infer cabinet membership merely from overlapping dates or a government being in power during a parliamentary speech. Do not merge people by name alone. Import pending actual schema inspection and identity reconciliation.
+- Do not infer cabinet membership merely from overlapping dates or a government being in power during a parliamentary speech. Do not merge people by name alone. Import remains pending; the published database does not include these records.
+
+## Verification record — 4 December 2026
+Read-only [workflow 47373202539](https://github.com/babis96/Atlas-of-Power/actions/runs/47373202539) reported CC BY 4.0, four exact Git blob matches, 11 passing tests and 79,136 bytes transferred.
+
+| CSV | Git blob SHA | Rows |
+|---|---|---:|
+| governments_1989onwards.csv | `359b881b5cc3fd4a666aa2ca65cc37c09099441a` | 18 |
+| formatted_roles_gov_members_data.csv | `8429847f9c9eaf07f7e1592703b666b522e58708` | 1189 |
+| parl_members_activity_1989onwards_with_gender.csv | `4b9913ba28f68d1a429ad8e0d5b37fc719dac05a` | 4962 |
+| extra_roles_manually_collected.csv | `e8c56988c6603be554c383072a95ed514875d702` | 170 |
+
+Total: 6,339 source rows, not unique people. This is a documentation record only, not a change to the import gate or the database.
