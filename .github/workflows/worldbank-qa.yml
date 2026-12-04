@@ -1,0 +1,26 @@
+name: Greece economic series QA
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - worldbank_collect.py
+      - test_worldbank_collect.py
+      - .github/workflows/worldbank-qa.yml
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest -v test_worldbank_collect
+      - name: Verify live source and count observations
+        run: |
+          before=$(sha256sum data/atlas.sqlite)
+          python worldbank_collect.py --out /tmp/atlas-wdi.json
+          test "$before" = "$(sha256sum data/atlas.sqlite)"
+          git diff --exit-code
