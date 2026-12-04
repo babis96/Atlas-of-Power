@@ -43,7 +43,7 @@ def collect(db,group,pages=10,limit=250):
         if cursor and not QID.fullmatch(cursor): raise ValueError("bad cursor")
         sparql=f'''SELECT ?item (SAMPLE(?name) AS ?label) WHERE {{
           {{ SELECT DISTINCT ?item WHERE {{ ?item wdt:{prop} wd:{cls}. FILTER(STRAFTER(STR(?item), "/entity/") > "{cursor}") }} ORDER BY STR(?item) LIMIT {int(limit)} }}
-          OPTIONAL { ?item rdfs:label ?english. FILTER(LANG(?english)="en") }
+          OPTIONAL {{ ?item rdfs:label ?english. FILTER(LANG(?english)="en") }}
           BIND(COALESCE(?english, STRAFTER(STR(?item), "/entity/")) AS ?name)
         }} GROUP BY ?item ORDER BY STR(?item)'''
         rows=query(sparql)
