@@ -6,6 +6,7 @@ on:
       - atlas.py
       - wikidata_import.py
       - wikidata_claims.py
+      - greek_offices.py
       - popolo_import.py
       - test_expansion.py
       - atlas_metrics.py
@@ -50,6 +51,18 @@ jobs:
                   print('Ownership subjects processed:', collect_ownership_next(db))
               except RateLimited as exc:
                   print('Relationship collection deferred:', exc)
+          PY
+      - name: Collect dated Greek offices
+        run: |
+          python - <<'PY'
+          import sqlite3
+          from greek_offices import collect_next
+          from wikidata_import import RateLimited
+          with sqlite3.connect('data/atlas.sqlite') as db:
+              try:
+                  print('Office subjects processed:', collect_next(db))
+              except RateLimited as exc:
+                  print('Office collection deferred:', exc)
           PY
       - name: Count verified identities
         run: python atlas_metrics.py --db data/atlas.sqlite
