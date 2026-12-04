@@ -5,6 +5,7 @@ QID=re.compile(r"Q[1-9][0-9]*$")
 ENDPOINT="https://query.wikidata.org/sparql"
 GROUPS={"businesspeople":("P106","Q43845","person"),"companies":("P31","Q783794","organization")}
 GROUPS.update({"gr_politicians":("P106","Q82955","person"),"gr_businesspeople":("P106","Q43845","person"),"gr_companies":("P31","Q783794","organization")})
+GROUPS.update({"gr_bankers":("P106","Q806798","person"),"gr_industrialists":("P106","Q15911314","person"),"gr_banks":("P31","Q22687","organization"),"gr_newspapers":("P31","Q11032","organization")})
 def setup(db):
     db.executescript(SCHEMA)
     db.execute("CREATE TABLE IF NOT EXISTS wd_progress(group_name TEXT PRIMARY KEY, cursor TEXT NOT NULL)")
