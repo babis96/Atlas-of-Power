@@ -66,6 +66,8 @@ def collect(db,group,pages=10,limit=250):
     prop,cls,kind=GROUPS[group]
     scope = ("?item wdt:P27 wd:Q41." if kind=="person" else "?item wdt:P17 wd:Q41.") if group.startswith("gr_") else ""
     if group=="gr_cabinets" or (group.startswith("gr_") and prop=="P39"): scope=""
+    db.execute("CREATE TABLE IF NOT EXISTS wd_completed(group_name TEXT PRIMARY KEY)")
+    if db.execute("SELECT 1 FROM wd_completed WHERE group_name=?",(group,)).fetchone(): return
     for _ in range(pages):
         row=db.execute("SELECT cursor FROM wd_progress WHERE group_name=?",(group,)).fetchone()
         cursor=row[0] if row else ""
@@ -77,7 +79,9 @@ def collect(db,group,pages=10,limit=250):
           BIND(COALESCE(?greek, ?english, STRAFTER(STR(?item), "/entity/")) AS ?name)
         }} GROUP BY ?item ORDER BY STR(?item)'''
         rows=query(sparql)
-        if not rows: break
+        if not rows:
+            with db: db.execute("INSERT OR IGNORE INTO wd_completed VALUES (?)",(group,))
+            break
         ingest_page(db,group,rows)
         time.sleep(2)
 def main():
