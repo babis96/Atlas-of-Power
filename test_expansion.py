@@ -1,0 +1,34 @@
+import sqlite3, unittest
+from wikidata_import import setup, resolve, ingest_page
+from wikidata_claims import ingest_claim
+from popolo_import import ingest
+class ExpansionTests(unittest.TestCase):
+    def setUp(self):
+        self.db=sqlite3.connect(":memory:")
+        setup(self.db)
+    def tearDown(self): self.db.close()
+    def test_existing_identity(self):
+        self.db.execute("INSERT INTO people VALUES ('bioguide:A000001','Original','Q123')")
+        self.assertEqual(resolve(self.db,"Q123","Alternate","person"),"bioguide:A000001")
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM people").fetchone()[0],1)
+    def test_no_name_merge(self):
+        self.assertNotEqual(resolve(self.db,"Q123","Same","person"),resolve(self.db,"Q124","Same","person"))
+    def test_page(self):
+        row={"item":{"value":"http://www.wikidata.org/entity/Q123"},"label":{"value":"Fixture"}}
+        self.assertEqual(ingest_page(self.db,"businesspeople",[row]),1)
+        self.assertEqual(self.db.execute("SELECT cursor FROM wd_progress").fetchone()[0],"Q123")
+        with self.assertRaises(ValueError): ingest_page(self.db,"businesspeople",[row])
+    def test_reference_required(self):
+        with self.assertRaises(ValueError): ingest_claim(self.db,"Q123","A","Q124","B","P108","bad","")
+    def test_claim_replay(self):
+        args=("Q123","A","Q124","B","P108","http://www.wikidata.org/entity/statement/Q123-test","https://example.org/reference")
+        ingest_claim(self.db,*args); ingest_claim(self.db,*args)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM relationship_claims").fetchone()[0],1)
+    def test_license_gate(self):
+        with self.assertRaises(ValueError): ingest(self.db,{},"x","GR","unknown","")
+    def test_popolo_replay(self):
+        doc={"persons":[{"id":"a","name":"Fixture","identifiers":[{"scheme":"wikidata","identifier":"Q123"}]}],"memberships":[{"person_id":"a","legislative_period_id":"term/1"}]}
+        for _ in range(2): ingest(self.db,doc,"fixture","GR","CC0","https://example.org/license")
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM people").fetchone()[0],1)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM terms").fetchone()[0],1)
+if __name__=="__main__": unittest.main()
