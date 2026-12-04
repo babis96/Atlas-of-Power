@@ -135,4 +135,14 @@ class ExpansionTests(unittest.TestCase):
         collector=Mock(side_effect=RateLimited("cooldown"))
         with self.assertRaises(RateLimited): bounded_batch(self.db,["Q1","Q2"],collector)
         self.assertEqual(collector.call_count,1)
+    def test_office_priority_and_resume(self):
+        from unittest.mock import patch
+        from greek_offices import collect_next
+        for group,q in (("gr_politicians","Q123"),("gr_businesspeople","Q124")):
+            ingest_page(self.db,group,[{"item":{"value":"http://www.wikidata.org/entity/"+q},"label":{"value":"Fixture"}}])
+        with patch("greek_offices.query",return_value=[]) as query:
+            self.assertEqual(collect_next(self.db),1)
+            self.assertEqual(collect_next(self.db),0)
+            self.assertIn("wd:Q123",query.call_args.args[0])
+            self.assertNotIn("wd:Q124",query.call_args.args[0])
 if __name__=="__main__": unittest.main()

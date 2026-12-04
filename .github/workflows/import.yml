@@ -58,7 +58,10 @@ jobs:
           from wikidata_import import RateLimited
           with sqlite3.connect('data/atlas.sqlite') as db:
               try:
-                  print('Office subjects processed:', collect_next(db))
+                  for _ in range(4):
+                      n = collect_next(db, batch=150)
+                      print('Office subjects processed:', n)
+                      if not n: break
               except RateLimited as exc:
                   print('Office collection deferred:', exc)
           PY

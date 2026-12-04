@@ -8,7 +8,7 @@ def init(db):
         statement TEXT PRIMARY KEY, person_id TEXT NOT NULL REFERENCES people(id),
         office_qid TEXT NOT NULL, office_name TEXT NOT NULL, starts TEXT, ends TEXT,
         cabinet_qid TEXT, evidence_url TEXT NOT NULL)""")
-    db.execute("CREATE TABLE IF NOT EXISTS office_done_v2(qid TEXT PRIMARY KEY)")
+    db.execute("CREATE TABLE IF NOT EXISTS office_done_v3_v2(qid TEXT PRIMARY KEY)")
 
 def ingest(db,row):
     val=lambda k:row.get(k,{}).get("value")
@@ -34,7 +34,7 @@ def ingest(db,row):
 def collect_next(db,batch=25):
     init(db)
     qs=[r[0] for r in db.execute("""SELECT DISTINCT g.qid FROM wd_entity_groups g JOIN people p ON p.id=g.entity_id
-        WHERE g.group_name GLOB 'gr_*' AND NOT EXISTS(SELECT 1 FROM office_done d WHERE d.qid=g.qid)
+        WHERE g.group_name IN ('gr_politicians','gr_parliamentarians_v2','gr_prime_ministers_v2','gr_foreign_ministers','gr_education_ministers','gr_presidency_ministers') AND NOT EXISTS(SELECT 1 FROM office_done_v3 d WHERE d.qid=g.qid)
         ORDER BY g.qid LIMIT ?""",(batch,))]
     if not qs:return 0
     if not all(QID.fullmatch(q) for q in qs): raise ValueError("invalid batch")
@@ -52,5 +52,5 @@ def collect_next(db,batch=25):
         SERVICE wikibase:label {{ bd:serviceParam wikibase:language "el,en". }}
     }}"""
     for row in query(sparql): ingest(db,row)
-    with db: db.executemany("INSERT OR IGNORE INTO office_done VALUES (?)",[(q,) for q in qs])
+    with db: db.executemany("INSERT OR IGNORE INTO office_done_v3 VALUES (?)",[(q,) for q in qs])
     return len(qs)
