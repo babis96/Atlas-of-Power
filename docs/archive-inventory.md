@@ -16,3 +16,6 @@ This is a research-source inventory, not a register of people or inferred relati
 | [Hellenic Maritime Museum historical archive](https://www.hmmuseum.gr/en-us/Collections/Archives/Historical-Archive) | Revolution through late 20th century | Publisher reports over 25,000 pages; pages are not independent businesses or verified records. Reference only. |
 
 No archival images, personal records or full-text transcriptions are reproduced here. The catalog counts are not added to the SQLite or economic observation totals.
+
+## Certified industrial archive inventory
+The official OAI endpoint returned 1,644 distinct live records over 17 pages, matching the catalog's reported 1,644. No deleted headers; no server completeListSize was provided. The six tests and live inventory completed successfully in [run 47429000301](https://github.com/babis96/Atlas-of-Power/actions/runs/47429000301). See the [verification receipt and page hashes](ekt-industrial-receipt.json). Raw records were not persisted, and this result is not a census of firms or individuals.
