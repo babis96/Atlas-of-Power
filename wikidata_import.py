@@ -18,7 +18,8 @@ ENDPOINT="https://query.wikidata.org/sparql"
 GROUPS={"businesspeople":("P106","Q43845","person"),"companies":("P31","Q783794","organization")}
 GROUPS.update({"gr_politicians":("P106","Q82955","person"),"gr_businesspeople":("P106","Q43845","person"),"gr_companies":("P31","Q783794","organization")})
 GROUPS.update({"gr_bankers":("P106","Q806798","person"),"gr_industrialists":("P106","Q15911314","person"),"gr_banks":("P31","Q22687","organization"),"gr_newspapers":("P31","Q11032","organization")})
-GROUPS.update({"gr_parliamentarians":("P39","Q18991360","person"),"gr_prime_ministers":("P39","Q1918276","person"),"gr_tv":("P31","Q1616075","organization"),"gr_shipping":("P31","Q1058914","organization")})
+GROUPS.update({"gr_parliamentarians_v2":("P39","Q18915989","person"),"gr_prime_ministers":("P39","Q1918276","person"),"gr_tv":("P31","Q1616075","organization"),"gr_shipping":("P31","Q1058914","organization")})
+GROUPS.update({"gr_cabinets":("P31","Q15260617","organization"),"gr_foreign_ministers":("P39","Q16147098","person"),"gr_education_ministers":("P39","Q19858443","person"),"gr_presidency_ministers":("P39","Q19858568","person")})
 def setup(db):
     db.executescript(SCHEMA)
     db.execute("CREATE TABLE IF NOT EXISTS wd_entity_groups(qid TEXT NOT NULL, group_name TEXT NOT NULL, entity_id TEXT NOT NULL, PRIMARY KEY(qid,group_name))")
@@ -63,6 +64,7 @@ def ingest_page(db,group,rows):
 def collect(db,group,pages=10,limit=250):
     prop,cls,kind=GROUPS[group]
     scope = ("?item wdt:P27 wd:Q41." if kind=="person" else "?item wdt:P17 wd:Q41.") if group.startswith("gr_") else ""
+    if group=="gr_cabinets" or (group.startswith("gr_") and prop=="P39"): scope=""
     for _ in range(pages):
         row=db.execute("SELECT cursor FROM wd_progress WHERE group_name=?",(group,)).fetchone()
         cursor=row[0] if row else ""
