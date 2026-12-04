@@ -71,14 +71,14 @@ def collect_ownership(db,qs):
 def collect_ownership_next(db,batch_size=25):
     """Track completed organizations individually, including empty results."""
     setup(db)
-    db.execute("CREATE TABLE IF NOT EXISTS ownership_done(qid TEXT PRIMARY KEY)")
+    db.execute("CREATE TABLE IF NOT EXISTS ownership_done_v2(qid TEXT PRIMARY KEY)")
     qs=[r[0] for r in db.execute("""SELECT DISTINCT g.qid FROM wd_entity_groups g
         JOIN organizations o ON o.id=g.entity_id
         WHERE g.group_name GLOB 'gr_*' AND NOT EXISTS
-        (SELECT 1 FROM ownership_done d WHERE d.qid=g.qid)
+        (SELECT 1 FROM ownership_done_v2 d WHERE d.qid=g.qid)
         ORDER BY g.qid LIMIT ?""",(batch_size,))]
     if not qs: return 0
     collect_ownership(db,qs)
     with db:
-        db.executemany("INSERT OR IGNORE INTO ownership_done VALUES (?)",[(q,) for q in qs])
+        db.executemany("INSERT OR IGNORE INTO ownership_done_v2 VALUES (?)",[(q,) for q in qs])
     return len(qs)
