@@ -8,6 +8,7 @@ on:
       - wikidata_claims.py
       - popolo_import.py
       - test_expansion.py
+      - atlas_metrics.py
       - test_atlas.py
       - bulk_sources.json
       - requirements.txt
@@ -23,6 +24,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -34,6 +37,8 @@ jobs:
         run: python atlas.py --db data/atlas.sqlite
       - name: Collect Wikidata entities
         run: python wikidata_import.py --db data/atlas.sqlite --pages 5
+      - name: Count verified identities
+        run: python atlas_metrics.py --db data/atlas.sqlite
       - name: Verify expanded database
         run: |
           python - <<'PY'
