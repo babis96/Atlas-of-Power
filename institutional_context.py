@@ -20,8 +20,8 @@ def fetch(url):
 def parse(raw):
     reader=csv.DictReader(io.StringIO(raw.decode("utf-8-sig"),newline=""))
     fields=reader.fieldnames or []
-    if len(fields)!=4 or fields[:3]!=["Entity","Code","Year"]: raise ValueError("unexpected schema")
-    value=fields[3]
+    value="Electoral democracy index (central estimate)"
+    if fields[:3]!=["Entity","Code","Year"] or value not in fields or len(fields)!=len(set(fields)): raise ValueError("unexpected schema")
     rows={}
     for row in reader:
         if row.get("Code")!="GRC": continue
@@ -38,9 +38,9 @@ def parse(raw):
 def extract(raw,metadata):
     meta=json.loads(metadata)
     columns=meta.get("columns",{})
-    if len(columns)!=1: raise ValueError("unexpected metadata columns")
-    col=next(iter(columns.values()))
-    evidence=json.dumps(meta,ensure_ascii=False).lower()
+    col=columns.get("Electoral democracy index (central estimate)",{})
+    if col.get("owidVariableId")!=1209753: raise ValueError("unexpected indicator metadata")
+    evidence=json.dumps(col,ensure_ascii=False).lower()
     if "v-dem" not in evidence or "2026" not in evidence or "v16" not in evidence: raise ValueError("unexpected source version")
     rows=parse(raw)
     return {"schema":1,"country":"GRC","indicator":"v2x_polyarchy","license":"CC BY-SA 4.0","license_url":"https://creativecommons.org/licenses/by-sa/4.0/","attribution":ATTRIBUTION,"original":"https://doi.org/10.23696/vdemds26","source":BASE,"csv_sha256":hashlib.sha256(raw).hexdigest(),"metadata_sha256":hashlib.sha256(metadata).hexdigest(),"retrieved_utc":datetime.now(timezone.utc).isoformat(),"note":"Expert estimates; OWID historical territorial imputation may apply. No interpolation by Atlas of Power. Not a person or relationship count.","observations":rows}
