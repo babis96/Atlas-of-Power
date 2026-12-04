@@ -18,8 +18,8 @@ def collect_claims(db,qs):
         sparql=f"""SELECT DISTINCT ?person ?personLabel ?other ?otherLabel ?statement ?reference WHERE {{
         VALUES ?person {{ {values} }}
         {("?other p:P3320 ?statement. ?statement ps:P3320 ?person;" if prop=="P3320" else f"?person p:{prop} ?statement. ?statement ps:{prop} ?other;")} prov:wasDerivedFrom ?ref.
-        { ?ref pr:P854 ?reference. FILTER(STRSTARTS(STR(?reference), "https://")) }
-        UNION { ?ref pr:P248 ?publication. FILTER(REGEX(STR(?publication), "^http://www.wikidata.org/entity/Q[1-9][0-9]*$")) BIND(IRI(CONCAT("https://www.wikidata.org/wiki/",STRAFTER(STR(?publication),"/entity/"))) AS ?reference) }
+        {{ ?ref pr:P854 ?reference. FILTER(STRSTARTS(STR(?reference), "https://")) }}
+        UNION {{ ?ref pr:P248 ?publication. FILTER(REGEX(STR(?publication), "^http://www.wikidata.org/entity/Q[1-9][0-9]*$")) BIND(IRI(CONCAT("https://www.wikidata.org/wiki/",STRAFTER(STR(?publication),"/entity/"))) AS ?reference) }}
         FILTER NOT EXISTS {{ ?statement wikibase:rank wikibase:DeprecatedRank }}
         SERVICE wikibase:label {{ bd:serviceParam wikibase:language "en". }}
         }}"""
@@ -52,8 +52,8 @@ def collect_ownership(db,qs):
         sparql=f"""SELECT DISTINCT ?org ?orgLabel ?owner ?ownerLabel ?statement ?reference ?human WHERE {{
           VALUES ?org {{ {values} }}
           ?org p:{prop} ?statement. ?statement ps:{prop} ?owner; prov:wasDerivedFrom ?ref.
-          { ?ref pr:P854 ?reference. FILTER(STRSTARTS(STR(?reference), "https://")) }
-        UNION { ?ref pr:P248 ?publication. FILTER(REGEX(STR(?publication), "^http://www.wikidata.org/entity/Q[1-9][0-9]*$")) BIND(IRI(CONCAT("https://www.wikidata.org/wiki/",STRAFTER(STR(?publication),"/entity/"))) AS ?reference) }
+          {{ ?ref pr:P854 ?reference. FILTER(STRSTARTS(STR(?reference), "https://")) }}
+        UNION {{ ?ref pr:P248 ?publication. FILTER(REGEX(STR(?publication), "^http://www.wikidata.org/entity/Q[1-9][0-9]*$")) BIND(IRI(CONCAT("https://www.wikidata.org/wiki/",STRAFTER(STR(?publication),"/entity/"))) AS ?reference) }}
           FILTER NOT EXISTS {{ ?statement wikibase:rank wikibase:DeprecatedRank }}
           BIND(EXISTS {{ ?owner wdt:P31 wd:Q5 }} AS ?human)
           SERVICE wikibase:label {{ bd:serviceParam wikibase:language "el,en". }}
