@@ -31,4 +31,17 @@ class ExpansionTests(unittest.TestCase):
         for _ in range(2): ingest(self.db,doc,"fixture","GR","CC0","https://example.org/license")
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM people").fetchone()[0],1)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM terms").fetchone()[0],1)
+    def test_greek_provenance(self):
+        from atlas_metrics import metrics
+        row={"item":{"value":"http://www.wikidata.org/entity/Q123"},"label":{"value":"Fixture"}}
+        ingest_page(self.db,"gr_politicians",[row])
+        ingest_page(self.db,"gr_businesspeople",[row])
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM wd_entity_groups").fetchone()[0],2)
+        self.assertEqual(metrics(self.db)["greek_tracked_qids"],1)
+        self.assertEqual(metrics(self.db)["distinct_identity_keys"],1)
+    def test_page_rollback(self):
+        row={"item":{"value":"http://www.wikidata.org/entity/Q123"},"label":{"value":"Fixture"}}
+        with self.assertRaises(ValueError): ingest_page(self.db,"gr_politicians",[row,row])
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM wd_entity_groups").fetchone()[0],0)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM wd_progress").fetchone()[0],0)
 if __name__=="__main__": unittest.main()
