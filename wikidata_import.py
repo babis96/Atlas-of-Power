@@ -1,6 +1,18 @@
 """CC0 Wikidata importer; additive SQLite writes and resumable keyset pages."""
 import argparse, json, re, sqlite3, urllib.request, urllib.parse, time, hashlib
 from atlas import SCHEMA
+from urllib.error import HTTPError
+from email.utils import parsedate_to_datetime
+from datetime import datetime, timezone
+
+class RateLimited(RuntimeError): pass
+
+def retry_delay(value, attempt):
+    try: return max(5, int(value))
+    except (ValueError, TypeError):
+        try: return max(5, (parsedate_to_datetime(value)-datetime.now(timezone.utc)).total_seconds())
+        except (ValueError, TypeError, OverflowError): return min(120, 15*2**attempt)
+
 QID=re.compile(r"Q[1-9][0-9]*$")
 ENDPOINT="https://query.wikidata.org/sparql"
 GROUPS={"businesspeople":("P106","Q43845","person"),"companies":("P31","Q783794","organization")}
@@ -26,7 +38,15 @@ def resolve(db,q,name,kind):
     return ident
 def query(sparql):
     req=urllib.request.Request(ENDPOINT+"?"+urllib.parse.urlencode({"query":sparql,"format":"json"}),headers={"User-Agent":"Atlas-of-Power/1.0 (https://github.com/babis96/Atlas-of-Power)","Accept":"application/sparql-results+json"})
-    with urllib.request.urlopen(req,timeout=90) as r: return json.load(r)["results"]["bindings"]
+    for attempt in range(3):
+        time.sleep(5)
+        try:
+            with urllib.request.urlopen(req,timeout=90) as r: return json.load(r)["results"]["bindings"]
+        except HTTPError as exc:
+            if exc.code != 429: raise
+            delay=retry_delay(exc.headers.get("Retry-After"),attempt)
+            if attempt==2 or delay>120: raise RateLimited("Wikidata cooldown; resume in a later run") from exc
+            time.sleep(delay)
 def ingest_page(db,group,rows):
     _,_,kind=GROUPS[group]
     with db:
@@ -61,7 +81,10 @@ def main():
     p=argparse.ArgumentParser(); p.add_argument("--db",default="data/atlas.sqlite"); p.add_argument("--pages",type=int,default=10); p.add_argument("--scope",choices=["greece","global"],default="greece"); a=p.parse_args()
     with sqlite3.connect(a.db) as db:
         setup(db)
-        for group in GROUPS:
-            if group.startswith("gr_") == (a.scope=="greece"): collect(db,group,a.pages)
+        try:
+            for group in GROUPS:
+                if group.startswith("gr_") == (a.scope=="greece"): collect(db,group,a.pages)
+        except RateLimited as exc:
+            print(str(exc))
         print(db.execute("SELECT COUNT(*) FROM people").fetchone(),db.execute("SELECT COUNT(*) FROM organizations").fetchone())
 if __name__=="__main__": main()
