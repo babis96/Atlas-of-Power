@@ -1,9 +1,9 @@
 """Read-only inspection of licensed national economic aggregates."""
 import io, json, hashlib, urllib.request, math
-from openpyxl import load_workbook
 URL="https://dataverse.nl/api/access/datafile/421302"
 LIMIT=24*1024*1024
 def inspect(raw):
+    from openpyxl import load_workbook
     book=load_workbook(io.BytesIO(raw),read_only=True,data_only=True)
     try:
         out={"sha256":hashlib.sha256(raw).hexdigest(),"sheets":book.sheetnames,"headers":{},"source_rows":[]}

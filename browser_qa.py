@@ -95,4 +95,19 @@ class BrowserTests(unittest.TestCase):
         self.page.locator("#context-start").press("Tab")
         self.assertEqual(self.page.locator("#context-rows tr").count(),0)
         self.assertIn("έγκυρο διάστημα",self.page.locator("#context-status").inner_text())
+    def test_economy_historical(self):
+        self.assertEqual(self.page.locator("#economy-rows tr").count(),67)
+        self.assertIn("2011",self.page.locator("#economy-unit").inner_text())
+    def test_economy_population(self):
+        self.page.locator("#economy-indicator").select_option("population_thousands")
+        self.assertEqual(self.page.locator("#economy-rows tr").count(),79)
+        self.page.locator("#economy-period").select_option("1821-2022")
+        self.assertEqual(self.page.locator("#economy-rows tr").count(),202)
+    def test_economy_missing(self):
+        self.page.locator("#economy-period").select_option("1821-2022")
+        self.assertIn("12 έτη χωρίς τιμή",self.page.locator("#economy-status").inner_text())
+    def test_economy_invalid(self):
+        self.page.locator("#economy-start").fill("2023")
+        self.page.locator("#economy-start").press("Tab")
+        self.assertEqual(self.page.locator("#economy-rows tr").count(),0)
 if __name__=="__main__": unittest.main()

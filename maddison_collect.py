@@ -1,6 +1,5 @@
 """Extract only country-year economic aggregates from pinned MPD 2023."""
 import hashlib,io,json,math,urllib.request
-from openpyxl import load_workbook
 from maddison_inspect import URL,LIMIT
 PIN="ecc5916ca12789b983fc4be437f8a354bbf4291323605324ac3e0aea4c57cbb6"
 def number(value):
@@ -33,6 +32,7 @@ def wide_series(sheet):
 def extract(raw):
     sha=hashlib.sha256(raw).hexdigest()
     if sha!=PIN: raise ValueError("workbook hash mismatch")
+    from openpyxl import load_workbook
     book=load_workbook(io.BytesIO(raw),read_only=True,data_only=True)
     try:
         records=parse_rows(book["Full data"].iter_rows(values_only=True))
