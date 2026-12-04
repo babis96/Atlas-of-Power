@@ -47,8 +47,8 @@ jobs:
           from wikidata_import import RateLimited
           with sqlite3.connect('data/atlas.sqlite') as db:
               try:
-                  print('Relationship subjects processed:', collect_next(db))
-                  print('Ownership subjects processed:', collect_ownership_next(db))
+                  print('Relationship subjects processed:', collect_next(db, batch_size=100))
+                  print('Ownership subjects processed:', collect_ownership_next(db, batch_size=100))
               except RateLimited as exc:
                   print('Relationship collection deferred:', exc)
           PY
