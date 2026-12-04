@@ -21,7 +21,7 @@ def parse(raw):
     reader=csv.DictReader(io.StringIO(raw.decode("utf-8-sig"),newline=""))
     fields=reader.fieldnames or []
     value="Electoral democracy index (central estimate)"
-    if fields[:3]!=["Entity","Code","Year"] or value not in fields or len(fields)!=len(set(fields)): raise ValueError("unexpected schema")
+    if fields[:3]!=["Entity","Code","Year"] or value not in fields or len(fields)!=len(set(fields)): raise ValueError("unexpected CSV header: "+repr(fields))
     rows={}
     for row in reader:
         if row.get("Code")!="GRC": continue
