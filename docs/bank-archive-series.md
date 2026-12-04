@@ -1,0 +1,3 @@
+# Greek historical banking archives
+
+Selected factual catalogue references from the [National Bank of Greece historical archive](https://www.nbg.gr/en/historical-archive/explore/archives/ha-archives/seires) and institutional facts from the [Piraeus Bank Group Cultural Foundation](https://www.piop.gr/en/historical-archives/collections/archives-of-banks-and-organisations/). Sixteen archival ranges describe document holdings, not corporate lifespans. Two additional institutional facts have their own source. No archive documents or images reproduced, no blanket licence assumed. See [JSON register](bank-archive-series.json).
