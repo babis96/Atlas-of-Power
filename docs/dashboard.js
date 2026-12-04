@@ -11,6 +11,13 @@ const byId=id=>document.getElementById(id);
 const fmt=n=>n.toLocaleString("el-GR");
 const fields={distinct_identity_keys:"Διακριτά αναγνωριστικά",greek_tracked_qids:"Ελληνικά QID",people_rows:"Πρόσωπα (γραμμές)",organization_rows:"Οργανισμοί (γραμμές)",political_offices:"Πολιτικά αξιώματα",terms:"Κοινοβουλευτικές θητείες",distinct_edges:"Διακριτές συνδέσεις",claims:"Τεκμήρια σχέσεων",connected_entity_ids:"Συνδεδεμένα αναγνωριστικά"};
 function elem(tag,text){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;}
+const aggregate=window.ATLAS_AGGREGATE;
+if(aggregate&&aggregate.schema===1){
+ const opt=elem("option","Τρέχουσα δημοσιευμένη βάση · "+aggregate.database_sha256.slice(0,12));
+ opt.value=String(DATA.snapshots.length);
+ DATA.snapshots.push({id:null,metrics:aggregate.metrics});
+ byId("snapshot").append(opt);byId("snapshot").value=opt.value;
+}
 function render(){
  const s=DATA.snapshots[Number(byId("snapshot").value)],m=s.metrics;
  const cards=Object.entries(fields).map(([key,label])=>{const box=elem("div");box.className="stat";box.append(elem("span",label),elem("strong",m[key]===undefined?"—":fmt(m[key])));return box;});
@@ -20,8 +27,8 @@ function render(){
  const body=byId("relationship-rows");
  body.replaceChildren(...rows.map(r=>{const tr=elem("tr");const th=elem("th",r.label);th.scope="row";const td=elem("td");const meter=elem("meter");meter.min=0;meter.max=Math.max(1,m.distinct_edges);meter.value=r.edges;meter.setAttribute("aria-label",r.label+": "+r.edges);td.append(meter);tr.append(th,elem("td",fmt(r.edges)),elem("td",fmt(r.claims)),td);return tr;}));
  const t=totals(rows);byId("results").textContent=rows.length?fmt(rows.length)+" τύποι · "+fmt(t.edges)+" ακμές · "+fmt(t.claims)+" τεκμήρια":"Δεν βρέθηκαν τύποι συνδέσεων.";
- byId("snapshot-link").href="https://github.com/babis96/Atlas-of-Power/actions/runs/"+s.id;
- byId("snapshot-link").textContent="Workflow "+s.id;
+ byId("snapshot-link").href=s.id?"https://github.com/babis96/Atlas-of-Power/actions/runs/"+s.id:"https://github.com/babis96/Atlas-of-Power/commits/main/docs/aggregate-data.js";
+ byId("snapshot-link").textContent=s.id?"Workflow "+s.id:"Ιστορικό συγκεντρωτικής εξαγωγής";
 }
 for(const id of ["snapshot","category","order"])byId(id).addEventListener("change",render);
 byId("search").addEventListener("input",render);

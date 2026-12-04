@@ -1,0 +1,42 @@
+name: Refresh aggregate dashboard
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - data/atlas.sqlite
+      - aggregate_export.py
+      - .github/workflows/aggregate-publish.yml
+  workflow_run:
+    workflows: ["Verified public data import"]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: atlas-aggregate-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest -v test_aggregate_export test_timeline_export
+      - run: python aggregate_export.py
+      - run: |
+          git diff --exit-code -- data/atlas.sqlite
+          git add -- docs/aggregate-data.js
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Data: refresh aggregate dashboard"
+          git push origin HEAD:main

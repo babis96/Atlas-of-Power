@@ -12,3 +12,6 @@ Run `python -m unittest -v` then `python atlas.py --db data/atlas.sqlite`. Requi
 
 ## Public progress preview
 Open [the aggregate progress dashboard](docs/index.html). It is an interactive Greek-language overview of two verified snapshots (49ce774 and 85d2080), with links to the certification runs. It is not a live graph and does not include pending CSV imports.
+
+## Aggregate dashboard refresh
+`python aggregate_export.py` creates `docs/aggregate-data.js` from a read-only database. The Refresh aggregate dashboard workflow tests the exporter, verifies the database is unchanged, and commits only this generated aggregate file when data changes. The older snapshot and historical timeline views remain explicitly pinned.
