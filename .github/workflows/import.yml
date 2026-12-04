@@ -1,0 +1,38 @@
+name: Verified public data import
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - atlas.py
+      - test_atlas.py
+      - bulk_sources.json
+      - requirements.txt
+      - .github/workflows/import.yml
+permissions:
+  contents: write
+concurrency:
+  group: atlas-import
+  cancel-in-progress: false
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest -v
+      - name: Import and replay pinned source
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python atlas.py --db data/atlas.sqlite
+      - name: Store verified snapshot
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/atlas.sqlite
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Data: verified historical Congress snapshot"
+          git push origin HEAD:main

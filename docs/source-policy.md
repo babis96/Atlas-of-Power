@@ -1,0 +1,2 @@
+# Source policy
+Only publicly documented roles and relationships of public figures and organizations. No private addresses, contacts, private relatives or inferred friendships. Each claim needs source, license and evidence URL; distinguish office, directorship, ownership, public family relationship, and unsupported allegation. No name-only merging. The six-source manifest from TB-030 is unavailable; the reconstruction lists only the independently retrieved pinned Congress source. EveryPolitician and business datasets are pending separate license and schema validation.
