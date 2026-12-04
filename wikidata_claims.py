@@ -18,7 +18,8 @@ def collect_claims(db,qs):
         sparql=f"""SELECT DISTINCT ?person ?personLabel ?other ?otherLabel ?statement ?reference WHERE {{
         VALUES ?person {{ {values} }}
         {("?other p:P3320 ?statement. ?statement ps:P3320 ?person;" if prop=="P3320" else f"?person p:{prop} ?statement. ?statement ps:{prop} ?other;")} prov:wasDerivedFrom ?ref.
-        ?ref pr:P854 ?reference.
+        { ?ref pr:P854 ?reference. FILTER(STRSTARTS(STR(?reference), "https://")) }
+        UNION { ?ref pr:P248 ?publication. FILTER(REGEX(STR(?publication), "^http://www.wikidata.org/entity/Q[1-9][0-9]*$")) BIND(IRI(CONCAT("https://www.wikidata.org/wiki/",STRAFTER(STR(?publication),"/entity/"))) AS ?reference) }
         FILTER NOT EXISTS {{ ?statement wikibase:rank wikibase:DeprecatedRank }}
         SERVICE wikibase:label {{ bd:serviceParam wikibase:language "en". }}
         }}"""
@@ -30,16 +31,16 @@ def collect_claims(db,qs):
 def collect_next(db,batch_size=15):
     """Use local Greek identities; mark only fully processed batches."""
     setup(db)
-    db.execute("CREATE TABLE IF NOT EXISTS relationship_done_v2(qid TEXT PRIMARY KEY)")
+    db.execute("CREATE TABLE IF NOT EXISTS relationship_done_v3(qid TEXT PRIMARY KEY)")
     qs=[r[0] for r in db.execute("""SELECT DISTINCT g.qid FROM wd_entity_groups g
         JOIN people p ON p.id=g.entity_id
         WHERE g.group_name GLOB 'gr_*' AND NOT EXISTS
-        (SELECT 1 FROM relationship_done_v2 d WHERE d.qid=g.qid)
+        (SELECT 1 FROM relationship_done_v3 d WHERE d.qid=g.qid)
         ORDER BY g.qid LIMIT ?""",(batch_size,))]
     if not qs: return 0
     collect_claims(db,qs)
     with db:
-        db.executemany("INSERT OR IGNORE INTO relationship_done_v2 VALUES (?)",[(q,) for q in qs])
+        db.executemany("INSERT OR IGNORE INTO relationship_done_v3 VALUES (?)",[(q,) for q in qs])
     return len(qs)
 
 def collect_ownership(db,qs):
@@ -51,7 +52,8 @@ def collect_ownership(db,qs):
         sparql=f"""SELECT DISTINCT ?org ?orgLabel ?owner ?ownerLabel ?statement ?reference ?human WHERE {{
           VALUES ?org {{ {values} }}
           ?org p:{prop} ?statement. ?statement ps:{prop} ?owner; prov:wasDerivedFrom ?ref.
-          ?ref pr:P854 ?reference.
+          { ?ref pr:P854 ?reference. FILTER(STRSTARTS(STR(?reference), "https://")) }
+        UNION { ?ref pr:P248 ?publication. FILTER(REGEX(STR(?publication), "^http://www.wikidata.org/entity/Q[1-9][0-9]*$")) BIND(IRI(CONCAT("https://www.wikidata.org/wiki/",STRAFTER(STR(?publication),"/entity/"))) AS ?reference) }
           FILTER NOT EXISTS {{ ?statement wikibase:rank wikibase:DeprecatedRank }}
           BIND(EXISTS {{ ?owner wdt:P31 wd:Q5 }} AS ?human)
           SERVICE wikibase:label {{ bd:serviceParam wikibase:language "el,en". }}
