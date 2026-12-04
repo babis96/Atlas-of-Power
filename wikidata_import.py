@@ -1,0 +1,58 @@
+"""CC0 Wikidata importer; additive SQLite writes and resumable keyset pages."""
+import argparse, json, re, sqlite3, urllib.request, urllib.parse, time, hashlib
+from atlas import SCHEMA
+QID=re.compile(r"Q[1-9][0-9]*$")
+ENDPOINT="https://query.wikidata.org/sparql"
+GROUPS={"businesspeople":("P106","Q43845","person"),"companies":("P31","Q783794","organization")}
+def setup(db):
+    db.executescript(SCHEMA)
+    db.execute("CREATE TABLE IF NOT EXISTS wd_progress(group_name TEXT PRIMARY KEY, cursor TEXT NOT NULL)")
+def resolve(db,q,name,kind):
+    if not QID.fullmatch(q) or not name.strip(): raise ValueError("invalid entity")
+    if kind=="person":
+        rows=db.execute("SELECT id FROM people WHERE wikidata=? ORDER BY id",(q,)).fetchall()
+        if len(rows)>1: raise ValueError("ambiguous QID "+q)
+        if rows: return rows[0][0]
+        ident="wikidata:"+q
+        db.execute("INSERT OR IGNORE INTO people VALUES (?,?,?)",(ident,name,q))
+    elif kind=="organization":
+        ident="wikidata:"+q
+        db.execute("INSERT OR IGNORE INTO organizations VALUES (?,?)",(ident,name))
+    else: raise ValueError("invalid kind")
+    return ident
+def query(sparql):
+    req=urllib.request.Request(ENDPOINT+"?"+urllib.parse.urlencode({"query":sparql,"format":"json"}),headers={"User-Agent":"Atlas-of-Power/1.0 (https://github.com/babis96/Atlas-of-Power)","Accept":"application/sparql-results+json"})
+    with urllib.request.urlopen(req,timeout=90) as r: return json.load(r)["results"]["bindings"]
+def ingest_page(db,group,rows):
+    _,_,kind=GROUPS[group]
+    with db:
+        cursor=db.execute("SELECT cursor FROM wd_progress WHERE group_name=?",(group,)).fetchone()
+        last=cursor[0] if cursor else ""
+        for row in rows:
+            q=row["item"]["value"].rsplit("/",1)[-1]
+            if q<=last: raise ValueError("unordered page")
+            resolve(db,q,row["label"]["value"],kind)
+            last=q
+        if rows: db.execute("INSERT INTO wd_progress VALUES (?,?) ON CONFLICT(group_name) DO UPDATE SET cursor=excluded.cursor",(group,last))
+    return len(rows)
+def collect(db,group,pages=10,limit=250):
+    prop,cls,_=GROUPS[group]
+    for _ in range(pages):
+        row=db.execute("SELECT cursor FROM wd_progress WHERE group_name=?",(group,)).fetchone()
+        cursor=row[0] if row else ""
+        if cursor and not QID.fullmatch(cursor): raise ValueError("bad cursor")
+        sparql=f'''SELECT ?item (SAMPLE(?name) AS ?label) WHERE {{
+          {{ SELECT DISTINCT ?item WHERE {{ ?item wdt:{prop} wd:{cls}. FILTER(STRAFTER(STR(?item), "/entity/") > "{cursor}") }} ORDER BY ?item LIMIT {int(limit)} }}
+          ?item rdfs:label ?name. FILTER(LANG(?name)="en")
+        }} GROUP BY ?item ORDER BY ?item'''
+        rows=query(sparql)
+        if not rows: break
+        ingest_page(db,group,rows)
+        time.sleep(2)
+def main():
+    p=argparse.ArgumentParser(); p.add_argument("--db",default="data/atlas.sqlite"); p.add_argument("--pages",type=int,default=10); a=p.parse_args()
+    with sqlite3.connect(a.db) as db:
+        setup(db)
+        for group in GROUPS: collect(db,group,a.pages)
+        print(db.execute("SELECT COUNT(*) FROM people").fetchone(),db.execute("SELECT COUNT(*) FROM organizations").fetchone())
+if __name__=="__main__": main()
