@@ -1,0 +1,23 @@
+name: Historical bank and port reference QA
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - test_historical_references.py
+      - docs/bank-archive-series.json
+      - docs/historical-port-events.json
+      - docs/ekt-history-coverage.json
+      - .github/workflows/historical-reference-qa.yml
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest -v test_historical_references
+      - run: git diff --exit-code -- data/atlas.sqlite
