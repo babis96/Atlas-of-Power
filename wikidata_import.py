@@ -4,6 +4,7 @@ from atlas import SCHEMA
 QID=re.compile(r"Q[1-9][0-9]*$")
 ENDPOINT="https://query.wikidata.org/sparql"
 GROUPS={"businesspeople":("P106","Q43845","person"),"companies":("P31","Q783794","organization")}
+GROUPS.update({"gr_politicians":("P106","Q82955","person"),"gr_businesspeople":("P106","Q43845","person"),"gr_companies":("P31","Q783794","organization")})
 def setup(db):
     db.executescript(SCHEMA)
     db.execute("CREATE TABLE IF NOT EXISTS wd_progress(group_name TEXT PRIMARY KEY, cursor TEXT NOT NULL)")
@@ -36,24 +37,27 @@ def ingest_page(db,group,rows):
         if rows: db.execute("INSERT INTO wd_progress VALUES (?,?) ON CONFLICT(group_name) DO UPDATE SET cursor=excluded.cursor",(group,last))
     return len(rows)
 def collect(db,group,pages=10,limit=250):
-    prop,cls,_=GROUPS[group]
+    prop,cls,kind=GROUPS[group]
+    scope = ("?item wdt:P27 wd:Q41." if kind=="person" else "?item wdt:P17 wd:Q41.") if group.startswith("gr_") else ""
     for _ in range(pages):
         row=db.execute("SELECT cursor FROM wd_progress WHERE group_name=?",(group,)).fetchone()
         cursor=row[0] if row else ""
         if cursor and not QID.fullmatch(cursor): raise ValueError("bad cursor")
         sparql=f'''SELECT ?item (SAMPLE(?name) AS ?label) WHERE {{
-          {{ SELECT DISTINCT ?item WHERE {{ ?item wdt:{prop} wd:{cls}. FILTER(STRAFTER(STR(?item), "/entity/") > "{cursor}") }} ORDER BY STR(?item) LIMIT {int(limit)} }}
+          {{ SELECT DISTINCT ?item WHERE {{ ?item wdt:{prop} wd:{cls}. {scope} FILTER(STRAFTER(STR(?item), "/entity/") > "{cursor}") }} ORDER BY STR(?item) LIMIT {int(limit)} }}
           OPTIONAL {{ ?item rdfs:label ?english. FILTER(LANG(?english)="en") }}
-          BIND(COALESCE(?english, STRAFTER(STR(?item), "/entity/")) AS ?name)
+          OPTIONAL {{ ?item rdfs:label ?greek. FILTER(LANG(?greek)="el") }}
+          BIND(COALESCE(?greek, ?english, STRAFTER(STR(?item), "/entity/")) AS ?name)
         }} GROUP BY ?item ORDER BY STR(?item)'''
         rows=query(sparql)
         if not rows: break
         ingest_page(db,group,rows)
         time.sleep(2)
 def main():
-    p=argparse.ArgumentParser(); p.add_argument("--db",default="data/atlas.sqlite"); p.add_argument("--pages",type=int,default=10); a=p.parse_args()
+    p=argparse.ArgumentParser(); p.add_argument("--db",default="data/atlas.sqlite"); p.add_argument("--pages",type=int,default=10); p.add_argument("--scope",choices=["greece","global"],default="greece"); a=p.parse_args()
     with sqlite3.connect(a.db) as db:
         setup(db)
-        for group in GROUPS: collect(db,group,a.pages)
+        for group in GROUPS:
+            if group.startswith("gr_") == (a.scope=="greece"): collect(db,group,a.pages)
         print(db.execute("SELECT COUNT(*) FROM people").fetchone(),db.execute("SELECT COUNT(*) FROM organizations").fetchone())
 if __name__=="__main__": main()
