@@ -39,7 +39,7 @@ function render(){
  renderOverview(m);
  const cards=Object.entries(fields).map(([key,label])=>{const box=elem("div");box.className="stat";box.append(elem("span",label),elem("strong",m[key]===undefined?"—":fmt(m[key])));return box;});
  byId("cards").replaceChildren(...cards);
- byId("target").value=m.distinct_identity_keys;byId("target-label").textContent=fmt(m.distinct_identity_keys)+" / 100.000";
+ byId("target-label").textContent=fmt(m.greek_tracked_qids)+" ελληνικά QID";
  const rows=selectRows(m,byId("category").value,byId("search").value,byId("order").value,DATA.labels,DATA.groups);
  const body=byId("relationship-rows");
  body.replaceChildren(...rows.map(r=>{const tr=elem("tr");const th=elem("th",r.label);th.scope="row";const td=elem("td");const meter=elem("meter");meter.min=0;meter.max=Math.max(1,m.distinct_edges);meter.value=r.edges;meter.setAttribute("aria-label",r.label+": "+r.edges);td.append(meter);tr.append(th,elem("td",fmt(r.edges)),elem("td",fmt(r.claims)),td);return tr;}));

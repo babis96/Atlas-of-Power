@@ -2,6 +2,9 @@
 
 Public-source historical relationship atlas. Relationships are documented claims, not evidence of wrongdoing.
 
+## Current scope — Modern Greece, 1821–present
+The former 100,000-identity target is retired. The primary goal is historical coverage of publicly documented institutions, officeholders and organizational leadership connected to modern Greece, measured against identified source inventories rather than a global entity count. Pre-1821 expansion and general international expansion are deferred; existing records are preserved. International material is relevant when it provides documented Greek historical context. See [the scope and coverage protocol](docs/greece-first-scope.md).
+
 ## Recovery status
 Previous local commit `8af60f87a09220ec1fd4920dc0c85f89959eb00b` and its six-source manifest have not been recovered. This repository starts a separately identified recovery baseline; it is not a copy of that commit. Preserve and reconcile it if the original becomes available.
 

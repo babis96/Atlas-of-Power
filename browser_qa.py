@@ -26,7 +26,9 @@ class BrowserTests(unittest.TestCase):
         self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
     def test_snapshot(self):
         self.page.locator("#snapshot").select_option("0")
-        self.assertEqual(self.page.locator("#target").get_attribute("value"),"20630")
+        self.assertIn("ελληνικά QID",self.page.locator("#target-label").inner_text())
+        self.assertNotIn("100.000",self.page.locator("#target-label").inner_text())
+        self.assertEqual(self.page.locator("#target").count(),0)
     def test_relationship_filter(self):
         self.page.locator("#category").select_option("economic")
         self.assertIn("17 ακμές",self.page.locator("#results").inner_text())
