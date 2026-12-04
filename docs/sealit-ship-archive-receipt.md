@@ -1,0 +1,3 @@
+# SeaLiT — List of Ships verification
+
+Athina Kritsotaki, Yannis Marketakis, Pavlos Fafalios (2022), SeaLiT Knowledge Graphs, DOI 10.5281/zenodo.6460841. CC BY 4.0. [Source](https://zenodo.org/records/6460841), [license](https://creativecommons.org/licenses/by/4.0/), [successful workflow](https://github.com/babis96/Atlas-of-Power/actions/runs/47433381909). The exact archive checksum was validated. There are 71 directories and 497 files, of which 71 are ships.trig. These counts describe the archive, not individual vessels, organizations, Greek entities or relationships. The compressed download was 21,698,594 bytes. No RDF payloads, person-level data or identities were published; no geographic selection yet. [Receipt](sealit-ship-archive-receipt.json).
