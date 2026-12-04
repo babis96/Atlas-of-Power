@@ -162,4 +162,14 @@ class ExpansionTests(unittest.TestCase):
         self.assertEqual(result["connected_entity_ids"],2)
         self.assertEqual(result["distinct_edges"],1)
         self.assertEqual(result["claims"],2)
+    def test_bad_office_does_not_abort_batch(self):
+        from unittest.mock import patch
+        from greek_offices import collect_next
+        ingest_page(self.db,"gr_politicians",[{"item":{"value":"http://www.wikidata.org/entity/Q123"},"label":{"value":"Fixture"}}])
+        bad={k:{"value":v} for k,v in {"person":"http://www.wikidata.org/entity/Q123","office":"http://www.wikidata.org/entity/Q4377230","statement":"http://www.wikidata.org/entity/statement/Q123-bad","start":"1901-01-01","end":"1900-01-01"}.items()}
+        good={**bad,"statement":{"value":"http://www.wikidata.org/entity/statement/Q123-good"},"end":{"value":"1902-01-01"}}
+        with patch("greek_offices.query",return_value=[bad,good]):
+            self.assertEqual(collect_next(self.db),1)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM office_quarantine").fetchone()[0],1)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM political_offices").fetchone()[0],1)
 if __name__=="__main__": unittest.main()

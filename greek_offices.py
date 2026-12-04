@@ -1,5 +1,5 @@
 """Dated political offices; preserve statement provenance and explicit cabinet qualifiers."""
-import hashlib
+import hashlib, json
 from wikidata_import import GROUPS, QID, query, resolve, setup
 
 def init(db):
@@ -9,6 +9,7 @@ def init(db):
         office_qid TEXT NOT NULL, office_name TEXT NOT NULL, starts TEXT, ends TEXT,
         cabinet_qid TEXT, evidence_url TEXT NOT NULL)""")
     db.execute("CREATE TABLE IF NOT EXISTS office_done_v3(qid TEXT PRIMARY KEY)")
+    db.execute("CREATE TABLE IF NOT EXISTS office_quarantine(id TEXT PRIMARY KEY, payload TEXT NOT NULL, reason TEXT NOT NULL)")
 
 def ingest(db,row):
     val=lambda k:row.get(k,{}).get("value")
@@ -54,7 +55,14 @@ def collect_next(db,batch=25):
     from wikidata_claims import bounded_batch
     def run(db, subset):
         subset_values = ' '.join('wd:'+q for q in subset)
-        for row in query(sparql.replace('VALUES ?person { '+values+' }','VALUES ?person { '+subset_values+' }')): ingest(db,row)
+        for row in query(sparql.replace('VALUES ?person { '+values+' }','VALUES ?person { '+subset_values+' }')):
+            try:
+                ingest(db,row)
+            except ValueError as exc:
+                payload=json.dumps(row,sort_keys=True,ensure_ascii=False)
+                with db:
+                    db.execute("INSERT OR IGNORE INTO office_quarantine VALUES (?,?,?)",(hashlib.sha256(payload.encode()).hexdigest(),payload,str(exc)))
+                print("Office row quarantined:",str(exc))
     qs=bounded_batch(db,qs,run)
     with db: db.executemany("INSERT OR IGNORE INTO office_done_v3 VALUES (?)",[(q,) for q in qs])
     return len(qs)
