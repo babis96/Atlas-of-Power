@@ -42,11 +42,12 @@ jobs:
         run: |
           python - <<'PY'
           import sqlite3
-          from wikidata_claims import collect_next
+          from wikidata_claims import collect_next, collect_ownership_next
           from wikidata_import import RateLimited
           with sqlite3.connect('data/atlas.sqlite') as db:
               try:
                   print('Relationship subjects processed:', collect_next(db))
+                  print('Ownership subjects processed:', collect_ownership_next(db))
               except RateLimited as exc:
                   print('Relationship collection deferred:', exc)
           PY
