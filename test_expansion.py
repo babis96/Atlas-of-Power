@@ -145,4 +145,8 @@ class ExpansionTests(unittest.TestCase):
             self.assertEqual(collect_next(self.db),0)
             self.assertIn("wd:Q123",query.call_args.args[0])
             self.assertNotIn("wd:Q124",query.call_args.args[0])
+    def test_office_checkpoint_schema(self):
+        from greek_offices import init
+        init(self.db)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM office_done_v3").fetchone()[0],0)
 if __name__=="__main__": unittest.main()

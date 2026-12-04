@@ -8,7 +8,7 @@ def init(db):
         statement TEXT PRIMARY KEY, person_id TEXT NOT NULL REFERENCES people(id),
         office_qid TEXT NOT NULL, office_name TEXT NOT NULL, starts TEXT, ends TEXT,
         cabinet_qid TEXT, evidence_url TEXT NOT NULL)""")
-    db.execute("CREATE TABLE IF NOT EXISTS office_done_v3_v2(qid TEXT PRIMARY KEY)")
+    db.execute("CREATE TABLE IF NOT EXISTS office_done_v3(qid TEXT PRIMARY KEY)")
 
 def ingest(db,row):
     val=lambda k:row.get(k,{}).get("value")
