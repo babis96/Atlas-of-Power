@@ -1,0 +1,22 @@
+name: Industrial historical coverage QA
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ekt_history_coverage.py
+      - test_ekt_history_coverage.py
+      - .github/workflows/ekt-history-coverage.yml
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest -v test_ekt_history_coverage test_ekt_industrial_inventory
+      - run: python ekt_history_coverage.py
+      - run: git diff --exit-code -- data/atlas.sqlite
