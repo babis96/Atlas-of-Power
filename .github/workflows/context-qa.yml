@@ -1,0 +1,22 @@
+name: Greek institutional context QA
+on:
+  push:
+    paths:
+      - institutional_context.py
+      - test_institutional_context.py
+      - .github/workflows/context-qa.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest -v test_institutional_context
+      - run: python institutional_context.py
+      - run: git diff --exit-code -- data/atlas.sqlite
