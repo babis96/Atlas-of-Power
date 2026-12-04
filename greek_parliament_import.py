@@ -1,5 +1,5 @@
 """Pinned Greek parliamentary records; no name-only identity merges."""
-import argparse,csv,hashlib,io,json,sqlite3,urllib.request,base64
+import argparse,csv,hashlib,io,json,sqlite3,urllib.request,base64,os
 from datetime import datetime
 from atlas import SCHEMA
 UPSTREAM="Dritsa-Konstantina/Greek_Parliament_Proceedings_Dataset"
@@ -14,6 +14,8 @@ def blob_sha(data):
     return hashlib.sha1(("blob "+str(len(data))+"\\0").encode().replace(b"\\0",bytes([0]))+data).hexdigest()
 def download(sha):
     req=urllib.request.Request("https://api.github.com/repos/"+UPSTREAM+"/git/blobs/"+sha,headers={"User-Agent":"Atlas-of-Power/1.0","Accept":"application/vnd.github+json"})
+    token=os.environ.get("GITHUB_TOKEN")
+    if token: req.add_header("Authorization","Bearer "+token)
     with urllib.request.urlopen(req,timeout=60) as response:
         payload=json.load(response)
     data=base64.b64decode(payload["content"])
