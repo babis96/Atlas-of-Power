@@ -75,4 +75,20 @@ class ExpansionTests(unittest.TestCase):
         with patch("wikidata_claims.collect_ownership",side_effect=RateLimited("fixture")):
             with self.assertRaises(RateLimited): collect_ownership_next(self.db)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM ownership_done").fetchone()[0],0)
+    def test_dated_office_replay(self):
+        from greek_offices import init, ingest
+        from atlas_metrics import metrics
+        init(self.db)
+        row={k:{"value":v} for k,v in {"person":"http://www.wikidata.org/entity/Q123","office":"http://www.wikidata.org/entity/Q4377230","cabinet":"http://www.wikidata.org/entity/Q456","statement":"http://www.wikidata.org/entity/statement/Q123-fixture","start":"1900-01-01","end":"1901-01-01"}.items()}
+        ingest(self.db,row)
+        ingest(self.db,row)
+        self.assertEqual(metrics(self.db)["political_offices"],1)
+        self.assertEqual(metrics(self.db)["cabinet_memberships"],1)
+        self.assertEqual(self.db.execute("SELECT starts,ends FROM political_offices").fetchone(),("1900-01-01","1901-01-01"))
+    def test_reversed_office_dates(self):
+        from greek_offices import init, ingest
+        init(self.db)
+        row={k:{"value":v} for k,v in {"person":"http://www.wikidata.org/entity/Q123","office":"http://www.wikidata.org/entity/Q4377230","statement":"http://www.wikidata.org/entity/statement/Q123-fixture","start":"1901-01-01","end":"1900-01-01"}.items()}
+        with self.assertRaises(ValueError): ingest(self.db,row)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM political_offices").fetchone()[0],0)
 if __name__=="__main__": unittest.main()
