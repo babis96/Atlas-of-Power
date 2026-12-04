@@ -17,7 +17,7 @@ def collect_claims(db,qs):
     for prop in PROPERTIES:
         sparql=f"""SELECT DISTINCT ?person ?personLabel ?other ?otherLabel ?statement ?reference WHERE {{
         VALUES ?person {{ {values} }}
-        ?person p:{prop} ?statement. ?statement ps:{prop} ?other; prov:wasDerivedFrom ?ref.
+        {("?other p:P3320 ?statement. ?statement ps:P3320 ?person;" if prop=="P3320" else f"?person p:{prop} ?statement. ?statement ps:{prop} ?other;")} prov:wasDerivedFrom ?ref.
         ?ref pr:P854 ?reference.
         FILTER NOT EXISTS {{ ?statement wikibase:rank wikibase:DeprecatedRank }}
         SERVICE wikibase:label {{ bd:serviceParam wikibase:language "en". }}
