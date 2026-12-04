@@ -1,0 +1,52 @@
+name: Publish certified Greek economic aggregates
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/worldbank-publish.yml
+permissions:
+  contents: read
+concurrency:
+  group: atlas-wdi-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest -v test_worldbank_collect
+      - name: Retrieve exact verified source versions
+        run: |
+          python worldbank_collect.py --out docs/wdi-data.json
+          python - <<'PY'
+          import json
+          with open('docs/wdi-data.json',encoding='utf-8') as f:
+              data=json.load(f)
+          expected={
+              "NE.GDI.TOTL.CD": (66,"bd7f5ca70b762d31dc86f6b36564beede2a15d24135d446c426874e27ac75b1c"),
+              "NV.IND.MANF.ZS": (31,"812c79d3825b3de05536c9ccc960ba81866072ec3cd158f16ff64598100f7a64"),
+              "FS.AST.PRVT.GD.ZS": (24,"dcdabddf4ef5aa45f004b630e58ff445ef3d7ccd53587e3e8b1474fa5e6714cb")}
+          assert data["country"]=="GRC"
+          assert {s["indicator"]:(len(s["observations"]),s["response_sha256"]) for s in data["series"]}==expected, "Source revision changed; review before publishing"
+          assert all(s["license"]=="CC BY 4.0" and s["attribution"] for s in data["series"])
+          print("121 certified national annual observations")
+          PY
+      - name: Publish only the aggregate JSON
+        run: |
+          git diff --exit-code -- data/atlas.sqlite
+          git add -- docs/wdi-data.json
+          if git diff --cached --quiet; then exit 0; fi
+          test "$(git diff --cached --name-only)" = "docs/wdi-data.json"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Data: publish 121 certified Greek WDI observations"
+          git push origin HEAD:main
