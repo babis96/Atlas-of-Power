@@ -1,0 +1,3 @@
+# RICardo historical Greek trade inventory
+
+Source: Béatrice Dedinger and Paul Girard, RICardo project, DOI https://doi.org/10.5281/zenodo.1119592. Exact pinned upstream revision: https://github.com/medialab/ricardo_data/tree/67dd2425c4e91eb0e4a4cfcb8cf823383b71b51d. Database license [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), contents [DbCL 1.0](https://opendatacommons.org/licenses/dbcl/1-0/), per upstream README. This separate aggregate inventory counts source rows without copying trade amounts; no sum of monetary values. Raw transcriptions are not yet published here. The selected file names do not constitute an exhaustive Greek trade dataset.
