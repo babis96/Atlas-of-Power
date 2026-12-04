@@ -38,7 +38,7 @@ def collect_next(db,batch_size=15):
         (SELECT 1 FROM relationship_done_v3 d WHERE d.qid=g.qid)
         ORDER BY g.qid LIMIT ?""",(batch_size,))]
     if not qs: return 0
-    collect_claims(db,qs)
+    qs=bounded_batch(db,qs,collect_claims)
     with db:
         db.executemany("INSERT OR IGNORE INTO relationship_done_v3 VALUES (?)",[(q,) for q in qs])
     return len(qs)
@@ -78,7 +78,17 @@ def collect_ownership_next(db,batch_size=25):
         (SELECT 1 FROM ownership_done_v2 d WHERE d.qid=g.qid)
         ORDER BY g.qid LIMIT ?""",(batch_size,))]
     if not qs: return 0
-    collect_ownership(db,qs)
+    qs=bounded_batch(db,qs,collect_ownership)
     with db:
         db.executemany("INSERT OR IGNORE INTO ownership_done_v2 VALUES (?)",[(q,) for q in qs])
     return len(qs)
+
+def bounded_batch(db,qs,collector):
+    """Split only explicit oversized requests; never retry a throttled endpoint."""
+    from urllib.error import HTTPError
+    try:
+        collector(db,qs)
+        return qs
+    except HTTPError as exc:
+        if exc.code != 414 or len(qs)<=1: raise
+        return bounded_batch(db,qs[:max(1,len(qs)//2)],collector)

@@ -122,4 +122,17 @@ class ExpansionTests(unittest.TestCase):
             self.assertIn("pr:P248",request.call_args_list[0].args[0])
             self.assertIn("pr:P854",request.call_args_list[0].args[0])
         self.assertEqual(self.db.execute("SELECT evidence_url FROM relationship_claims").fetchone()[0],"https://www.wikidata.org/wiki/Q789")
+    def test_adaptive_request_size(self):
+        from unittest.mock import Mock
+        from urllib.error import HTTPError
+        from wikidata_claims import bounded_batch
+        collector=Mock(side_effect=[HTTPError("https://example.org",414,"oversized",{},None),None])
+        self.assertEqual(bounded_batch(self.db,["Q1","Q2"],collector),["Q1"])
+    def test_adaptive_respects_cooldown(self):
+        from unittest.mock import Mock
+        from wikidata_claims import bounded_batch
+        from wikidata_import import RateLimited
+        collector=Mock(side_effect=RateLimited("cooldown"))
+        with self.assertRaises(RateLimited): bounded_batch(self.db,["Q1","Q2"],collector)
+        self.assertEqual(collector.call_count,1)
 if __name__=="__main__": unittest.main()
