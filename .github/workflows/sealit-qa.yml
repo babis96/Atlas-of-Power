@@ -1,0 +1,22 @@
+name: SeaLiT maritime archive QA
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - sealit_archive_inspect.py
+      - test_sealit_archive_inspect.py
+      - .github/workflows/sealit-qa.yml
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest -v test_sealit_archive_inspect
+      - run: python sealit_archive_inspect.py
+      - run: git diff --exit-code -- data/atlas.sqlite
