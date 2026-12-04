@@ -44,3 +44,27 @@ def collect_next(db,batch_size=15):
     with db:
         db.execute("INSERT INTO claim_progress VALUES ('greece',?) ON CONFLICT(scope) DO UPDATE SET cursor=excluded.cursor",(qs[-1],))
     return len(qs)
+
+def collect_ownership(db,qs):
+    """Collect referenced ownership and founder claims for known organizations."""
+    from wikidata_import import QID
+    if not qs or any(not QID.fullmatch(q) for q in qs): raise ValueError("invalid batch")
+    values=" ".join("wd:"+q for q in qs)
+    for prop,predicate in (("P127","owned_by"),("P112","founded_by")):
+        sparql=f"""SELECT DISTINCT ?org ?orgLabel ?owner ?ownerLabel ?statement ?reference ?human WHERE {{
+          VALUES ?org {{ {values} }}
+          ?org p:{prop} ?statement. ?statement ps:{prop} ?owner; prov:wasDerivedFrom ?ref.
+          ?ref pr:P854 ?reference.
+          FILTER NOT EXISTS {{ ?statement wikibase:rank wikibase:DeprecatedRank }}
+          BIND(EXISTS {{ ?owner wdt:P31 wd:Q5 }} AS ?human)
+          SERVICE wikibase:label {{ bd:serviceParam wikibase:language "el,en". }}
+        }}"""
+        for row in query(sparql):
+            v=lambda k:row[k]["value"]
+            if not v("reference").startswith("https://"): continue
+            with db:
+                subject=resolve(db,v("org").rsplit("/",1)[-1],v("orgLabel"),"organization")
+                obj=resolve(db,v("owner").rsplit("/",1)[-1],v("ownerLabel"),"person" if v("human")=="true" else "organization")
+                db.execute("INSERT OR IGNORE INTO sources VALUES (?,?,?,?,?)",("wikidata-cc0","Wikidata","live","CC0","https://www.wikidata.org/wiki/Wikidata:Licensing"))
+                ident=hashlib.sha256((v("statement")+"|"+v("reference")).encode()).hexdigest()
+                db.execute("INSERT OR IGNORE INTO relationship_claims VALUES (?,?,?,?,?,?,?,?)",(ident,subject,predicate,obj,"wikidata-cc0",v("reference"),None,None))
