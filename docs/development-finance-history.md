@@ -1,0 +1,3 @@
+# Development finance institutional history
+
+Source: [PIOP archival catalogue](https://www.piop.gr/istoriko-arheio/katalogos-sullogon/arheia-trapezon-kai-organismon/). Eleven organizational references, seven explicit establishment years and six institutional succession/merger/absorption statements. Two absorptions occurred after the establishment of ATE in 1929, exact year not given. Local identifiers are deliberately separate from the existing SQLite. The ATE establishment is already recorded in bank-archive-series.json and is not new historical evidence. Original short factual index, not a copy of the archive and not a blanket open licence for documents. See [JSON](development-finance-history.json).
