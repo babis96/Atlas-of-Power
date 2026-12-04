@@ -37,6 +37,14 @@ jobs:
         run: python atlas.py --db data/atlas.sqlite
       - name: Collect Wikidata entities
         run: python wikidata_import.py --db data/atlas.sqlite --pages 5
+      - name: Collect referenced Greek relationships
+        run: |
+          python - <<'PY'
+          import sqlite3
+          from wikidata_claims import collect_next
+          with sqlite3.connect('data/atlas.sqlite') as db:
+              print('Relationship subjects processed:', collect_next(db))
+          PY
       - name: Count verified identities
         run: python atlas_metrics.py --db data/atlas.sqlite
       - name: Verify expanded database
