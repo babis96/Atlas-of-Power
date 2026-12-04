@@ -1,0 +1,3 @@
+# Greek historical vessel reference index
+
+Eleven Greek-registered merchant ships from the example table in [SeaLiT Ship Voyages](https://sealitproject.eu/ship-voyages). Factual technical fields, construction year, registry and logbook coverage; explicit GRT/NRT only. Attribution: SeaLiT project; Greek ship data curated by Thomas Kalesios. The archive field identifies the source listed by the project where explicitly matched. Null means not recorded in this selection. No logbook text or images copied; no blanket open licence asserted for the separate website. This index is distinct from the Zenodo RDF dataset and the SQLite.
