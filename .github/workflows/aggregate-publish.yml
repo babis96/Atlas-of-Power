@@ -6,6 +6,8 @@ on:
     paths:
       - data/atlas.sqlite
       - aggregate_export.py
+      - source_coverage.py
+      - test_source_coverage.py
       - .github/workflows/aggregate-publish.yml
   workflow_run:
     workflows: ["Verified public data import"]
@@ -30,7 +32,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m unittest -v test_aggregate_export test_timeline_export
+      - run: python -m unittest -v test_aggregate_export test_timeline_export test_source_coverage
       - run: python aggregate_export.py
       - run: |
           git diff --exit-code -- data/atlas.sqlite

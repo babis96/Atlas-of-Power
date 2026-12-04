@@ -3,6 +3,7 @@ import argparse, hashlib, json, sqlite3
 from pathlib import Path
 from atlas_metrics import metrics
 from timeline_export import export, year
+from source_coverage import source_coverage, office_periods
 
 def institutional(db):
     result=[]
@@ -25,7 +26,11 @@ def collect(db):
     if sum(r["records"] for r in groups)!=m["political_offices"]: raise ValueError("office totals disagree")
     if t["greek_offices"] and sum(r["dated"] for r in groups)!=t["greek_offices"]["total"]-t["greek_offices"]["unknown"]: raise ValueError("date totals disagree")
     if sum(m["claims_by_type"].values())!=m["claims"] or sum(m["distinct_edges_by_type"].values())!=m["distinct_edges"]: raise ValueError("relationship totals disagree")
-    return {"schema":1,"metrics":m,"history":t,"institutions":groups}
+    sources=source_coverage(db)
+    periods=office_periods(db)
+    if sources and (sum(r["terms"] for r in sources)!=m["terms"] or sum(r["claims"] for r in sources)!=m["claims"]): raise ValueError("source counts disagree")
+    if periods and sum(r["records"] for r in periods)!=m["political_offices"]: raise ValueError("period totals disagree")
+    return {"schema":1,"metrics":m,"history":t,"institutions":groups,"source_coverage":sources,"office_periods":periods}
 
 def generate(path):
     path=Path(path).resolve()
