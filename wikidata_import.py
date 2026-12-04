@@ -45,9 +45,9 @@ def query(sparql):
         try:
             with urllib.request.urlopen(req,timeout=90) as r: return json.load(r)["results"]["bindings"]
         except HTTPError as exc:
-            if exc.code != 429: raise
+            if exc.code not in (429, 502, 503, 504): raise
             delay=retry_delay(exc.headers.get("Retry-After"),attempt)
-            if attempt==2 or delay>120: raise RateLimited("Wikidata cooldown; resume in a later run") from exc
+            if attempt==2 or delay>120: raise RateLimited("Wikidata temporarily unavailable; resume in a later run") from exc
             time.sleep(delay)
 def ingest_page(db,group,rows):
     _,_,kind=GROUPS[group]
