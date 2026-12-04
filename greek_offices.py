@@ -8,7 +8,7 @@ def init(db):
         statement TEXT PRIMARY KEY, person_id TEXT NOT NULL REFERENCES people(id),
         office_qid TEXT NOT NULL, office_name TEXT NOT NULL, starts TEXT, ends TEXT,
         cabinet_qid TEXT, evidence_url TEXT NOT NULL)""")
-    db.execute("CREATE TABLE IF NOT EXISTS office_done(qid TEXT PRIMARY KEY)")
+    db.execute("CREATE TABLE IF NOT EXISTS office_done_v2(qid TEXT PRIMARY KEY)")
 
 def ingest(db,row):
     val=lambda k:row.get(k,{}).get("value")
@@ -43,8 +43,8 @@ def collect_next(db,batch=25):
     allowed=" ".join("wd:"+q for q in offices)
     sparql=f"""SELECT DISTINCT ?person ?personLabel ?office ?officeLabel ?statement ?start ?end ?cabinet ?cabinetLabel WHERE {{
         VALUES ?person {{ {values} }}
-        VALUES ?office {{ {allowed} }}
         ?person p:P39 ?statement. ?statement ps:P39 ?office.
+        {{ VALUES ?office {{ {allowed} }} }} UNION {{ ?statement pq:P5054 ?greekCabinet. ?greekCabinet wdt:P31 wd:Q15260617. }}
         FILTER NOT EXISTS {{ ?statement wikibase:rank wikibase:DeprecatedRank }}
         OPTIONAL {{ ?statement pq:P580 ?start }}
         OPTIONAL {{ ?statement pq:P582 ?end }}
