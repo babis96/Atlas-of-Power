@@ -3,6 +3,8 @@ on:
   push:
     paths:
       - maddison_inspect.py
+      - maddison_collect.py
+      - test_maddison_collect.py
       - .github/workflows/maddison-qa.yml
   workflow_dispatch:
 permissions:
@@ -17,5 +19,6 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install openpyxl==3.1.5
-      - run: python maddison_inspect.py
+      - run: python -m unittest -v test_maddison_collect
+      - run: python maddison_collect.py
       - run: git diff --exit-code -- data/atlas.sqlite
