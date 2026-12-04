@@ -1,0 +1,21 @@
+name: Maddison historical source inspection
+on:
+  push:
+    paths:
+      - maddison_inspect.py
+      - .github/workflows/maddison-qa.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install openpyxl==3.1.5
+      - run: python maddison_inspect.py
+      - run: git diff --exit-code -- data/atlas.sqlite
