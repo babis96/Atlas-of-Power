@@ -112,4 +112,26 @@ class BrowserTests(unittest.TestCase):
         self.page.locator("#economy-start").fill("2023")
         self.page.locator("#economy-start").press("Tab")
         self.assertEqual(self.page.locator("#economy-rows tr").count(),0)
+    def test_wdi_investment(self):
+        self.page.wait_for_function("document.querySelectorAll('#wdi-rows tr').length === 66")
+        self.assertIn("66 διαθέσιμες",self.page.locator("#wdi-status").inner_text())
+        self.assertIn("τρέχοντα",self.page.locator("#wdi-unit").inner_text().lower())
+    def test_wdi_manufacturing(self):
+        self.page.wait_for_function("document.querySelectorAll('#wdi-rows tr').length === 66")
+        self.page.locator("#wdi-series").select_option("NV.IND.MANF.ZS")
+        self.assertEqual(self.page.locator("#wdi-rows tr").count(),31)
+        self.assertIn("36 έτη χωρίς τιμή",self.page.locator("#wdi-status").inner_text())
+    def test_wdi_credit_range(self):
+        self.page.wait_for_function("document.querySelectorAll('#wdi-rows tr').length === 66")
+        self.page.locator("#wdi-series").select_option("FS.AST.PRVT.GD.ZS")
+        self.page.locator("#wdi-start").fill("2024")
+        self.page.locator("#wdi-start").press("Tab")
+        self.assertEqual(self.page.locator("#wdi-rows tr").count(),1)
+        self.assertIn("48,54",self.page.locator("#wdi-rows").inner_text())
+    def test_wdi_invalid(self):
+        self.page.wait_for_function("document.querySelectorAll('#wdi-rows tr').length === 66")
+        self.page.locator("#wdi-start").fill("1959")
+        self.page.locator("#wdi-start").press("Tab")
+        self.assertIn("έγκυρο διάστημα",self.page.locator("#wdi-status").inner_text())
+        self.assertEqual(self.page.locator("#wdi-rows tr").count(),0)
 if __name__=="__main__": unittest.main()
