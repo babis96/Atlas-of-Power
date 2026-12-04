@@ -28,21 +28,18 @@ def collect_claims(db,qs):
             ingest_claim(db,v("person").rsplit("/",1)[-1],v("personLabel"),v("other").rsplit("/",1)[-1],v("otherLabel"),prop,v("statement"),v("reference"))
 
 def collect_next(db,batch_size=15):
-    """Advance only after a complete batch; replay partial batches safely."""
+    """Use local Greek identities; mark only fully processed batches."""
     setup(db)
-    db.execute("CREATE TABLE IF NOT EXISTS claim_progress(scope TEXT PRIMARY KEY, cursor TEXT NOT NULL)")
-    row=db.execute("SELECT cursor FROM claim_progress WHERE scope='greece'").fetchone()
-    cursor=row[0] if row else ""
-    rows=query(f"""SELECT DISTINCT ?item WHERE {{
-      ?item wdt:P27 wd:Q41; wdt:P106 ?occupation.
-      VALUES ?occupation {{ wd:Q82955 wd:Q43845 }}
-      FILTER(STRAFTER(STR(?item), "/entity/") > "{cursor}")
-    }} ORDER BY STR(?item) LIMIT {int(batch_size)}""")
-    qs=[r["item"]["value"].rsplit("/",1)[-1] for r in rows]
+    db.execute("CREATE TABLE IF NOT EXISTS relationship_done_v2(qid TEXT PRIMARY KEY)")
+    qs=[r[0] for r in db.execute("""SELECT DISTINCT g.qid FROM wd_entity_groups g
+        JOIN people p ON p.id=g.entity_id
+        WHERE g.group_name GLOB 'gr_*' AND NOT EXISTS
+        (SELECT 1 FROM relationship_done_v2 d WHERE d.qid=g.qid)
+        ORDER BY g.qid LIMIT ?""",(batch_size,))]
     if not qs: return 0
     collect_claims(db,qs)
     with db:
-        db.execute("INSERT INTO claim_progress VALUES ('greece',?) ON CONFLICT(scope) DO UPDATE SET cursor=excluded.cursor",(qs[-1],))
+        db.executemany("INSERT OR IGNORE INTO relationship_done_v2 VALUES (?)",[(q,) for q in qs])
     return len(qs)
 
 def collect_ownership(db,qs):
