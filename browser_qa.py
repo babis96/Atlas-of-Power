@@ -42,4 +42,32 @@ class BrowserTests(unittest.TestCase):
     def test_desktop(self):
         self.page.set_viewport_size({"width":1280,"height":900})
         self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+    def test_chart_filter_toggle(self):
+        tiles=self.page.locator("#relation-overview button")
+        self.assertEqual(tiles.count(),3)
+        tile=tiles.filter(has_text="Οικονομικές")
+        tile.click()
+        self.assertEqual(self.page.locator("#category").input_value(),"economic")
+        self.assertEqual(tile.get_attribute("aria-pressed"),"true")
+        self.assertIn("17 ακμές",self.page.locator("#results").inner_text())
+        tile.click()
+        self.assertEqual(self.page.locator("#category").input_value(),"all")
+    def test_chart_snapshot(self):
+        self.page.locator("#snapshot").select_option("0")
+        self.assertIn("4 ακμές",self.page.locator("#relation-overview button").filter(has_text="Θεσμικές").inner_text())
+    def test_history_invalid_range(self):
+        self.page.locator("#history-start").fill("2027")
+        self.page.locator("#history-start").press("Tab")
+        self.assertIn("έγκυρο διάστημα",self.page.locator("#history-summary").inner_text())
+        self.page.locator("#history-reset").click()
+        self.assertIn("280 στο διάστημα",self.page.locator("#history-summary").inner_text())
+    def test_mobile_navigation(self):
+        self.page.set_viewport_size({"width":320,"height":700})
+        self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+        self.page.locator('nav a[href="#quality"]').click()
+        self.assertTrue(self.page.url.endswith("#quality"))
+    def test_no_script_collisions(self):
+        self.assertEqual(self.errors,[])
+        self.assertGreater(self.page.locator("#history-bars tr").count(),0)
+        self.assertGreater(self.page.locator("#relation-overview button").count(),0)
 if __name__=="__main__": unittest.main()
