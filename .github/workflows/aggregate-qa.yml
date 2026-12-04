@@ -1,0 +1,23 @@
+name: Aggregate dashboard export QA
+on:
+  push:
+    paths:
+      - aggregate_export.py
+      - test_aggregate_export.py
+      - .github/workflows/aggregate-qa.yml
+      - data/atlas.sqlite
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest -v test_aggregate_export
+      - run: python aggregate_export.py --output /tmp/aggregate-data.js
+      - run: git diff --exit-code -- data/atlas.sqlite
