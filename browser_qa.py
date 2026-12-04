@@ -70,4 +70,17 @@ class BrowserTests(unittest.TestCase):
         self.assertEqual(self.errors,[])
         self.assertGreater(self.page.locator("#history-bars tr").count(),0)
         self.assertGreater(self.page.locator("#relation-overview button").count(),0)
+    def test_source_coverage(self):
+        self.assertEqual(self.page.locator("#source-cards article").count(),2)
+        self.assertIn("CC0",self.page.locator("#source-cards").inner_text())
+        self.assertIn("42.749 θητείες",self.page.locator("#source-status").inner_text())
+    def test_period_selection(self):
+        self.assertEqual(self.page.locator("#period-buttons button").count(),7)
+        self.page.locator("#period-buttons button").filter(has_text="1821–1843").click()
+        self.assertEqual(self.page.locator("#history-start").input_value(),"1821")
+        self.assertEqual(self.page.locator("#history-end").input_value(),"1843")
+        self.assertIn("3 στο διάστημα",self.page.locator("#history-summary").inner_text())
+    def test_source_period_status(self):
+        self.assertIn("534 χωρίς έγκυρη ημερομηνία",self.page.locator("#period-status").inner_text())
+        self.assertIn("1 εκτός περιόδων",self.page.locator("#period-status").inner_text())
 if __name__=="__main__": unittest.main()
