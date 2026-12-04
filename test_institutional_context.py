@@ -23,5 +23,8 @@ class ContextTests(unittest.TestCase):
     def test_additional_region_column(self):
         data=b"Entity,Code,Year,Electoral democracy index (central estimate),World region according to OWID\nGreece,GRC,1830,0.2,Europe\n"
         self.assertEqual(parse(data),[{"year":1830,"value":0.2}])
+    def test_observed_csv_header(self):
+        data=b"Entity,Code,Year,Electoral democracy index,World region according to OWID\nGreece,GRC,1830,0.2,Europe\n"
+        self.assertEqual(parse(data),[{"year":1830,"value":0.2}])
     def test_version_gate(self):
         with self.assertRaises(ValueError): extract(raw("Greece,GRC,1830,0.2\n"),b'{"columns":{"index":{"citation":"other"}}}')

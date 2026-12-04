@@ -20,8 +20,9 @@ def fetch(url):
 def parse(raw):
     reader=csv.DictReader(io.StringIO(raw.decode("utf-8-sig"),newline=""))
     fields=reader.fieldnames or []
-    value="Electoral democracy index (central estimate)"
-    if fields[:3]!=["Entity","Code","Year"] or value not in fields or len(fields)!=len(set(fields)): raise ValueError("unexpected CSV header: "+repr(fields))
+    candidates=[x for x in ("Electoral democracy index (central estimate)","Electoral democracy index") if x in fields]
+    if fields[:3]!=["Entity","Code","Year"] or len(candidates)!=1 or len(fields)!=len(set(fields)): raise ValueError("unexpected CSV header: "+repr(fields))
+    value=candidates[0]
     rows={}
     for row in reader:
         if row.get("Code")!="GRC": continue
