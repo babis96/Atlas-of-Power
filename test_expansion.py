@@ -101,4 +101,16 @@ class ExpansionTests(unittest.TestCase):
                 with patch("wikidata_import.time.sleep"), patch("wikidata_import.urllib.request.urlopen",side_effect=error) as request:
                     with self.assertRaises(RateLimited): query("SELECT * WHERE {}")
                     self.assertEqual(request.call_count,3)
+    def test_completed_group_and_refresh(self):
+        from unittest.mock import patch
+        from wikidata_import import collect, refresh_completed
+        row={"item":{"value":"http://www.wikidata.org/entity/Q123"},"label":{"value":"Fixture"}}
+        with patch("wikidata_import.query",side_effect=[[row],[]]) as query, patch("wikidata_import.time.sleep"):
+            collect(self.db,"gr_politicians",pages=2)
+            collect(self.db,"gr_politicians",pages=2)
+            self.assertEqual(query.call_count,2)
+        self.assertEqual(refresh_completed(self.db,"global"),0)
+        self.assertEqual(refresh_completed(self.db,"greece"),1)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM people").fetchone()[0],1)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM wd_progress").fetchone()[0],0)
 if __name__=="__main__": unittest.main()
