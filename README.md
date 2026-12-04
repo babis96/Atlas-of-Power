@@ -15,3 +15,6 @@ Open [the aggregate progress dashboard](docs/index.html). It is an interactive G
 
 ## Aggregate dashboard refresh
 `python aggregate_export.py` creates `docs/aggregate-data.js` from a read-only database. The Refresh aggregate dashboard workflow tests the exporter, verifies the database is unchanged, and commits only this generated aggregate file when data changes. The older snapshot and historical timeline views remain explicitly pinned.
+
+## Public preview deployment (free GitHub Pages)
+The frontend is static and needs no server, API key, paid service or build step. An administrator can open repository Settings → Pages, select Deploy from a branch, main and /docs, and save. Use the URL reported by GitHub once deployment succeeds. Pages is not enabled at the time of this note. Browser QA is available under Actions → Browser dashboard QA. The preview is an aggregate historical dashboard, not yet the complete atlas.
