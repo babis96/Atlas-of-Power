@@ -4,3 +4,6 @@ Béatrice Dedinger and Paul Girard, RICardo project, [reference dataset](https:/
 
 ## Port-level transcriptions
 Syros, Patras and Piraeus CSVs contain all 408 exact reporter-label matches in the 13 pinned Greek source files, in source order. The original reporter spelling, partner, flow, multiplier, currency and statistical qualifiers remain unchanged. Free-text notes omitted; flags identify numeric/temporal uncertainties. Source blob and one-based CSV data-row identify the original record (see ../../docs/ricardo-inventory.json). The separated port database is under ODbL 1.0; contents DbCL 1.0. No annual or cross-port totals inferred. See ports-manifest.json.
+
+## Complete selected source coverage
+national.csv contains all 325 exact national reporter rows. Together with the three port files it partitions all 733 records from the 13 selected files. national-totals.json is a 15-row subset and must not be added to the 733 count. The same attribution, ODbL 1.0 / DbCL 1.0, provenance and transformation rules apply. See full-selection-manifest.json.
