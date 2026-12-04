@@ -74,7 +74,7 @@ class ExpansionTests(unittest.TestCase):
         ingest_page(self.db,"gr_companies",[row])
         with patch("wikidata_claims.collect_ownership",side_effect=RateLimited("fixture")):
             with self.assertRaises(RateLimited): collect_ownership_next(self.db)
-        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM ownership_done").fetchone()[0],0)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM ownership_done_v2").fetchone()[0],0)
     def test_dated_office_replay(self):
         from greek_offices import init, ingest
         from atlas_metrics import metrics
@@ -113,4 +113,13 @@ class ExpansionTests(unittest.TestCase):
         self.assertEqual(refresh_completed(self.db,"greece"),1)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM people").fetchone()[0],1)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM wd_progress").fetchone()[0],0)
+    def test_bibliographic_reference(self):
+        from unittest.mock import patch
+        from wikidata_claims import collect_claims
+        row={k:{"value":v} for k,v in {"person":"http://www.wikidata.org/entity/Q123","other":"http://www.wikidata.org/entity/Q456","personLabel":"Fixture A","otherLabel":"Fixture B","statement":"http://www.wikidata.org/entity/statement/Q123-test","reference":"https://www.wikidata.org/wiki/Q789"}.items()}
+        with patch("wikidata_claims.query",side_effect=[[row]]+[[]]*6) as request:
+            collect_claims(self.db,["Q123"])
+            self.assertIn("pr:P248",request.call_args_list[0].args[0])
+            self.assertIn("pr:P854",request.call_args_list[0].args[0])
+        self.assertEqual(self.db.execute("SELECT evidence_url FROM relationship_claims").fetchone()[0],"https://www.wikidata.org/wiki/Q789")
 if __name__=="__main__": unittest.main()
