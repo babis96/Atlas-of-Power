@@ -44,4 +44,17 @@ class ExpansionTests(unittest.TestCase):
         with self.assertRaises(ValueError): ingest_page(self.db,"gr_politicians",[row,row])
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM wd_entity_groups").fetchone()[0],0)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM wd_progress").fetchone()[0],0)
+    def test_retry_delay(self):
+        from wikidata_import import retry_delay
+        self.assertEqual(retry_delay("60",0),60)
+        self.assertEqual(retry_delay(None,0),15)
+        self.assertEqual(retry_delay(None,2),60)
+    def test_rate_limit(self):
+        from unittest.mock import patch
+        from urllib.error import HTTPError
+        from wikidata_import import query, RateLimited
+        error=HTTPError("https://query.wikidata.org/sparql",429,"limited",{"Retry-After":"300"},None)
+        with patch("wikidata_import.time.sleep"), patch("wikidata_import.urllib.request.urlopen",side_effect=error) as request:
+            with self.assertRaises(RateLimited): query("SELECT * WHERE {}")
+            self.assertEqual(request.call_count,1)
 if __name__=="__main__": unittest.main()
