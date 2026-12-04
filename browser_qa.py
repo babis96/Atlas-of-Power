@@ -134,4 +134,19 @@ class BrowserTests(unittest.TestCase):
         self.page.locator("#wdi-start").press("Tab")
         self.assertIn("έγκυρο διάστημα",self.page.locator("#wdi-status").inner_text())
         self.assertEqual(self.page.locator("#wdi-rows tr").count(),0)
+    def test_constitution_count(self):
+        self.page.wait_for_function("document.querySelectorAll('#constitution-rows tr').length === 24")
+        self.assertIn("24 τεκμήρια",self.page.locator("#constitution-status").inner_text())
+    def test_constitution_nineteenth(self):
+        self.page.wait_for_function("document.querySelectorAll('#constitution-rows tr').length === 24")
+        self.page.locator("#constitution-period").select_option("1821-1899")
+        self.assertEqual(self.page.locator("#constitution-rows tr").count(),13)
+        self.page.locator("#constitution-kind").select_option("local")
+        self.assertEqual(self.page.locator("#constitution-rows tr").count(),6)
+    def test_constitution_dictatorship(self):
+        self.page.wait_for_function("document.querySelectorAll('#constitution-rows tr').length === 24")
+        self.page.locator("#constitution-kind").select_option("dictatorship_text")
+        self.assertEqual(self.page.locator("#constitution-rows tr").count(),2)
+        self.assertIn("1968",self.page.locator("#constitution-rows").inner_text())
+        self.assertIn("1973",self.page.locator("#constitution-rows").inner_text())
 if __name__=="__main__": unittest.main()
