@@ -1,0 +1,21 @@
+name: Constitutional history index QA
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - docs/constitutional-data.json
+      - test_constitutional_index.py
+      - .github/workflows/constitutional-qa.yml
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest -v test_constitutional_index
+      - run: git diff --exit-code -- data/atlas.sqlite
