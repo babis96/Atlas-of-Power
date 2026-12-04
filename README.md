@@ -9,3 +9,6 @@ No paid services required. Store only public professional or historical facts, w
 
 ## Running the recovery importer
 Run `python -m unittest -v` then `python atlas.py --db data/atlas.sqlite`. Requires PyYAML 6.0.2. The public GitHub Actions workflow runs tests, downloads the exact pinned source, checks its Git blob hash and counts, and saves the verified SQLite snapshot. No private contact data or inferred wrongdoing is included. Additional sources are pending recovery and licensing checks.
+
+## Public progress preview
+Open [the aggregate progress dashboard](docs/index.html). It is a static Greek-language preview of the verified 85d2080 snapshot, with links to the certification runs. It is not a live graph and does not include pending CSV imports.
