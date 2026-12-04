@@ -83,4 +83,16 @@ class BrowserTests(unittest.TestCase):
     def test_source_period_status(self):
         self.assertIn("534 χωρίς έγκυρη ημερομηνία",self.page.locator("#period-status").inner_text())
         self.assertIn("1 εκτός περιόδων",self.page.locator("#period-status").inner_text())
+    def test_context_historical(self):
+        self.assertEqual(self.page.locator("#context-rows tr").count(),79)
+        self.assertIn("79 διαθέσιμες",self.page.locator("#context-status").inner_text())
+    def test_context_period(self):
+        self.page.locator("#context-period").select_option("1821-2025")
+        self.assertEqual(self.page.locator("#context-rows tr").count(),203)
+        self.assertIn("2 έτη χωρίς τιμή",self.page.locator("#context-status").inner_text())
+    def test_context_invalid(self):
+        self.page.locator("#context-start").fill("2026")
+        self.page.locator("#context-start").press("Tab")
+        self.assertEqual(self.page.locator("#context-rows tr").count(),0)
+        self.assertIn("έγκυρο διάστημα",self.page.locator("#context-status").inner_text())
 if __name__=="__main__": unittest.main()
