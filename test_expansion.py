@@ -149,4 +149,17 @@ class ExpansionTests(unittest.TestCase):
         from greek_offices import init
         init(self.db)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM office_done_v3").fetchone()[0],0)
+    def test_collection_metrics_empty(self):
+        from atlas_metrics import metrics
+        result=metrics(self.db)
+        self.assertEqual(result["connected_entity_ids"],0)
+        self.assertEqual(result["collection_checkpoints"]["office_done_v3"],0)
+    def test_collection_metrics_duplicate_evidence(self):
+        from atlas_metrics import metrics
+        for ref in ("https://example.org/a","https://example.org/b"):
+            ingest_claim(self.db,"Q123","A","Q124","B","P108","http://www.wikidata.org/entity/statement/Q123-test",ref)
+        result=metrics(self.db)
+        self.assertEqual(result["connected_entity_ids"],2)
+        self.assertEqual(result["distinct_edges"],1)
+        self.assertEqual(result["claims"],2)
 if __name__=="__main__": unittest.main()

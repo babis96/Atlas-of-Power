@@ -51,6 +51,10 @@ def collect_next(db,batch=25):
         OPTIONAL {{ ?statement pq:P5054 ?cabinet. ?cabinet wdt:P31 wd:Q15260617. }}
         SERVICE wikibase:label {{ bd:serviceParam wikibase:language "el,en". }}
     }}"""
-    for row in query(sparql): ingest(db,row)
+    from wikidata_claims import bounded_batch
+    def run(db, subset):
+        subset_values = ' '.join('wd:'+q for q in subset)
+        for row in query(sparql.replace('VALUES ?person { '+values+' }','VALUES ?person { '+subset_values+' }')): ingest(db,row)
+    qs=bounded_batch(db,qs,run)
     with db: db.executemany("INSERT OR IGNORE INTO office_done_v3 VALUES (?)",[(q,) for q in qs])
     return len(qs)
