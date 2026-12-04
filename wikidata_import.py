@@ -6,8 +6,10 @@ ENDPOINT="https://query.wikidata.org/sparql"
 GROUPS={"businesspeople":("P106","Q43845","person"),"companies":("P31","Q783794","organization")}
 GROUPS.update({"gr_politicians":("P106","Q82955","person"),"gr_businesspeople":("P106","Q43845","person"),"gr_companies":("P31","Q783794","organization")})
 GROUPS.update({"gr_bankers":("P106","Q806798","person"),"gr_industrialists":("P106","Q15911314","person"),"gr_banks":("P31","Q22687","organization"),"gr_newspapers":("P31","Q11032","organization")})
+GROUPS.update({"gr_parliamentarians":("P39","Q18991360","person"),"gr_prime_ministers":("P39","Q1918276","person"),"gr_tv":("P31","Q1616075","organization"),"gr_shipping":("P31","Q1058914","organization")})
 def setup(db):
     db.executescript(SCHEMA)
+    db.execute("CREATE TABLE IF NOT EXISTS wd_entity_groups(qid TEXT NOT NULL, group_name TEXT NOT NULL, entity_id TEXT NOT NULL, PRIMARY KEY(qid,group_name))")
     db.execute("CREATE TABLE IF NOT EXISTS wd_progress(group_name TEXT PRIMARY KEY, cursor TEXT NOT NULL)")
 def resolve(db,q,name,kind):
     if not QID.fullmatch(q) or not name.strip(): raise ValueError("invalid entity")
@@ -33,7 +35,8 @@ def ingest_page(db,group,rows):
         for row in rows:
             q=row["item"]["value"].rsplit("/",1)[-1]
             if q<=last: raise ValueError("unordered page")
-            resolve(db,q,row["label"]["value"],kind)
+            ident=resolve(db,q,row["label"]["value"],kind)
+            db.execute("INSERT OR IGNORE INTO wd_entity_groups VALUES (?,?,?)",(q,group,ident))
             last=q
         if rows: db.execute("INSERT INTO wd_progress VALUES (?,?) ON CONFLICT(group_name) DO UPDATE SET cursor=excluded.cursor",(group,last))
     return len(rows)
