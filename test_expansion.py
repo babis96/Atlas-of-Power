@@ -91,4 +91,14 @@ class ExpansionTests(unittest.TestCase):
         row={k:{"value":v} for k,v in {"person":"http://www.wikidata.org/entity/Q123","office":"http://www.wikidata.org/entity/Q4377230","statement":"http://www.wikidata.org/entity/statement/Q123-fixture","start":"1901-01-01","end":"1900-01-01"}.items()}
         with self.assertRaises(ValueError): ingest(self.db,row)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM political_offices").fetchone()[0],0)
+    def test_gateway_errors(self):
+        from unittest.mock import patch
+        from urllib.error import HTTPError
+        from wikidata_import import query, RateLimited
+        for code in (502,503,504):
+            with self.subTest(code=code):
+                error=HTTPError("https://query.wikidata.org/sparql",code,"temporary",{},None)
+                with patch("wikidata_import.time.sleep"), patch("wikidata_import.urllib.request.urlopen",side_effect=error) as request:
+                    with self.assertRaises(RateLimited): query("SELECT * WHERE {}")
+                    self.assertEqual(request.call_count,3)
 if __name__=="__main__": unittest.main()
