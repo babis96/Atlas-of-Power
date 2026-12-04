@@ -1,0 +1,23 @@
+name: Maritime and chamber history QA
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - test_maritime_chamber_history.py
+      - docs/historical-vessels.json
+      - docs/crete-trade-registers.json
+      - docs/chambers-industry-history.json
+      - .github/workflows/maritime-chamber-qa.yml
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest -v test_maritime_chamber_history
+      - run: git diff --exit-code -- data/atlas.sqlite
