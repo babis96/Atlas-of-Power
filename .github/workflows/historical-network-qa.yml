@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - historical_network_sqlite.py
+      - historical_federation.py
+      - test_historical_federation.py
       - test_historical_network_sqlite.py
       - docs/military-political-1941-1974.json
       - docs/military-political-1941-1974.html
@@ -16,8 +18,9 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - run: python3 -m unittest -v test_historical_network_sqlite
+      - run: python3 -m unittest -v test_historical_network_sqlite test_historical_federation
       - run: python3 historical_network_sqlite.py --out /tmp/atlas-historical.sqlite
+      - run: python3 historical_federation.py
       - name: Check embedded JavaScript syntax
         run: |
           python3 -c 'from pathlib import Path; import re; h=Path("docs/military-political-1941-1974.html").read_text(); Path("/tmp/atlas-history.js").write_text(re.search(r"<script>(.*?)</script>",h,re.S)[1])'
