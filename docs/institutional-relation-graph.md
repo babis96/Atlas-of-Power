@@ -1,0 +1,3 @@
+# Institutional relation graph — historical source-local export
+
+31 source-local nodes and 19 documented relationship statements from four published institutional datasets. Not 31 unique legal entities. The old and later Bank of Athens remain distinct. No implied ownership from financial support or completed acquisition from an acquisition decision. Every statement links to a source URL and original JSON record pointer. Existing SQLite remains unchanged. [Generated graph JSON](institutional-relation-graph.json) · [Certified generation run](https://github.com/babis96/Atlas-of-Power/actions/runs/47465780729).
