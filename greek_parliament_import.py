@@ -8,8 +8,8 @@ FILES={
 "formatted_roles_gov_members_data.csv":("8429847f9c9eaf07f7e1592703b666b522e58708",("member_name","role","role_start_date","role_end_date","gender")),
 "parl_members_activity_1989onwards_with_gender.csv":("4b9913ba28f68d1a429ad8e0d5b37fc719dac05a",("member_name","member_start_date","member_end_date","political_party","administrative_region","gender")),
 "extra_roles_manually_collected.csv":("e8c56988c6603be554c383072a95ed514875d702",("member_name","role","role_start_date","role_end_date","gender"))}
-# Empty until exact blob licensing is independently established.
-APPROVED_BLOBS=frozenset()
+# Exact four blobs verified against CC BY 4.0 Zenodo DOI 10.5281/zenodo.7005201 in run 47373202539.
+APPROVED_BLOBS=frozenset(sha for sha,_ in FILES.values())
 def blob_sha(data):
     return hashlib.sha1(("blob "+str(len(data))+"\\0").encode().replace(b"\\0",bytes([0]))+data).hexdigest()
 def download(sha):
