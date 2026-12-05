@@ -69,6 +69,23 @@ def get(url):
             raise ValueError("unexpected redirect")
         return r.read(12_000_001)
 
+# Verified alternate URLs of the same two biographical entries, not person-name matching.
+ALIASES={"Χούτας Στυλιανός":"houtas_eie","Ριζιώτης Ιάσων":"eie_bio_riziotis"}
+
+def reconcile(entries, existing, sources, previous):
+    old={e["url"]:e for e in previous}
+    for entry in entries:
+        key=existing.get(entry["url"])
+        alias=ALIASES.get(entry["title"])
+        if not key and alias in sources:
+            key=alias
+            entry["verified_source_alias"]=sources[key]["url"]
+        entry["graph_source_key"]=key
+        prior=old.get(entry["url"],{})
+        entry["review_status"]="previously_cited" if key else "not_reviewed"
+        if key and prior.get("graph_source_key")==key and prior.get("review_status")=="reviewed_public_facts":
+            entry["review_status"]="reviewed_public_facts"
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--out",type=Path,required=True)
@@ -95,9 +112,9 @@ def main():
         raise ValueError(f"catalogue count {len(entries)} != expected {EXPECTED}; no publication")
     d=json.loads(args.graph.read_text())
     existing={normalize_url(v["url"]):k for k,v in d["sources"].items() if v["url"].startswith(ROOT)}
-    for entry in entries:
-        entry["graph_source_key"]=existing.get(entry["url"])
-        entry["review_status"]="previously_cited" if entry["graph_source_key"] else "not_reviewed"
+    previous_path=Path("docs/eie-catalogue.json")
+    previous=json.loads(previous_path.read_text()) if previous_path.exists() else {"entries":[]}
+    reconcile(entries, existing, d["sources"], previous["entries"])
     data={"schema":1,"retrieved":datetime.datetime.now(datetime.timezone.utc).isoformat(),
           "source":INDEX,"terms":TERMS,"attribution":"Βιογραφικό Λεξικό Ελλήνων Βουλευτών 1946–1956, Αναβαθμίς – Ινστιτούτο Ιστορικών Ερευνών/ΕΙΕ, Αθήνα 2020",
           "reuse":"Noncommercial, attribution, share-alike; metadata only; no biography prose or inferred affiliation",
