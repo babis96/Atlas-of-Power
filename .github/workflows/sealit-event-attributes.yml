@@ -1,0 +1,36 @@
+name: SeaLiT historical event attributes
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/sealit-event-attributes.yml
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: pip install rdflib==7.1.4
+      - run: python sealit_event_attributes.py > /tmp/attributes.json
+      - run: |
+          python - <<'PY'
+          import json,collections
+          d=json.load(open("/tmp/attributes.json"))
+          assert d["count"]==len(d["records"])>0
+          assert len({json.dumps(x,sort_keys=True) for x in d["records"]})==d["count"]
+          assert d["license"]=="CC BY 4.0"
+          print(json.dumps({"count":d["count"],"predicates":dict(collections.Counter(x["predicate"] for x in d["records"]))},indent=2))
+          PY
+          git diff --exit-code -- data/atlas.sqlite
+          cp /tmp/attributes.json docs/sealit-relations/attributes.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/sealit-relations/attributes.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Publish source-declared maritime event attributes"
+          git pull --rebase origin main
+          git push origin HEAD:main
