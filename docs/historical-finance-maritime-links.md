@@ -1,0 +1,3 @@
+# Banking, shipping and marine insurance institutional links
+
+Nine dated event references and seven sourced institutional statements. The museum and research project document the 1856 Greek steamship company; the National Bank's timeline documents its support for the Corinth Canal and the Bank of Greece; MareHist documents marine insurance and register activity. The 1861 shipyard milestone overlaps a previous index. The sources are institutional accounts and historical research, not a blanket open licence for underlying material. No source prose or images reproduced. See [JSON](historical-finance-maritime-links.json).
