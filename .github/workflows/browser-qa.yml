@@ -4,6 +4,7 @@ on:
     paths:
       - docs/**
       - browser_qa.py
+      - historical_browser_qa.py
       - .github/workflows/browser-qa.yml
   workflow_dispatch:
 permissions:
@@ -19,5 +20,6 @@ jobs:
           python-version: '3.12'
       - run: pip install playwright==1.51.0
       - run: python -m playwright install --with-deps chromium
+      - run: python historical_browser_qa.py -v
       - run: python browser_qa.py -v
       - run: git diff --exit-code -- data/atlas.sqlite
