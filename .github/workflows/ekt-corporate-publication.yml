@@ -1,0 +1,44 @@
+name: EKT corporate licensed publication
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/ekt-corporate-publication.yml
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install rdflib==7.1.4
+      - run: python ekt_corporate_extract.py > /tmp/ekt-corporate.json
+      - run: |
+          python - <<'PY'
+          import json
+          d=json.load(open("/tmp/ekt-corporate.json"))
+          ids={r["uri"] for r in d["records"]}
+          assert len(ids)==len(d["records"])==4156
+          edges={(r["subject"],r["predicate"],r["object"]) for r in d["relations"]}
+          assert len(edges)==len(d["relations"])==8197
+          assert all(s in ids for s,p,o in edges)
+          assert d["license"]=="CC BY-SA 4.0"
+          print(d["counts"])
+          PY
+          git diff --exit-code -- data/atlas.sqlite
+          mkdir -p docs/ekt-corporate
+          cp /tmp/ekt-corporate.json docs/ekt-corporate/data.json
+          printf '%s\n' 'Derived from National Documentation Centre (EKT), Corporate Bodies, https://www.semantics.gr/authorities/vocabularies/organizations/vocabulary-entries. CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/. Selected RDF fields converted to JSON; no inferred identities. This collection retains CC BY-SA 4.0.' > docs/ekt-corporate/LICENSE.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/ekt-corporate
+          git diff --cached --quiet && exit 0
+          git commit -m "Publish licensed EKT corporate authority collection"
+          git pull --rebase origin main
+          git push origin HEAD:main
