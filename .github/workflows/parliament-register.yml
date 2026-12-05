@@ -1,0 +1,23 @@
+name: Parliament register format probe
+on:
+  push:
+    paths:
+      - .github/workflows/parliament-register.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch official register
+        run: |
+          curl --fail --location --max-time 120 --max-filesize 150000000 'https://www.hellenicparliament.gr/UserFiles/f3c70a23-7696-49db-9148-f24dce6a27c8/1929-1974.pdf' -o /tmp/register.pdf
+          sha256sum /tmp/register.pdf
+          pdfinfo /tmp/register.pdf
+          pdftotext -layout -f 1 -l 4 /tmp/register.pdf /tmp/sample.txt
+          wc -m /tmp/sample.txt
+          pdftotext -layout -f 50 -l 52 /tmp/register.pdf /tmp/table.txt
+          wc -m /tmp/table.txt
+          head -c 5000 /tmp/table.txt
