@@ -2,10 +2,10 @@
 import json, hashlib, urllib.request, urllib.parse, xml.etree.ElementTree as ET
 BASE="https://aggregator.ekt.gr/aggregator-oai/request"
 NS={"o":"http://www.openarchives.org/OAI/2.0/","dc":"http://purl.org/dc/elements/1.1/","dct":"http://purl.org/dc/terms/","rdf":"http://www.w3.org/1999/02/22-rdf-syntax-ns#"}
-def harvest():
-    params={"verb":"ListRecords","metadataPrefix":"edm","set":"pandektis_industrial"}
+def harvest(set_id="pandektis_industrial",catalog="https://data-admin.ekt.gr/dataset/pandektis-industrial"):
+    params={"verb":"ListRecords","metadataPrefix":"edm","set":set_id}
     rows={}; tokens=set(); hashes=[]
-    for page in range(100):
+    for page in range(500):
         with urllib.request.urlopen(BASE+"?"+urllib.parse.urlencode(params),timeout=60) as response:
             if urllib.parse.urlparse(response.geturl()).hostname!="aggregator.ekt.gr":raise ValueError("unexpected host")
             raw=response.read(12*1024*1024+1)
@@ -30,5 +30,9 @@ def harvest():
         tokens.add(token);params={"verb":"ListRecords","resumptionToken":token}
     else:raise ValueError("page budget exceeded")
     if not rows or not any(r["fields"]["dc:title"] for r in rows.values()):raise ValueError("no title metadata")
-    return {"source":"https://data-admin.ekt.gr/dataset/pandektis-industrial","license":"CC0-1.0","provider":"Institute of Historical Research / National Hellenic Research Foundation; SearchCulture.gr / EKT","scope":"Archival item metadata, including dates outside 1821–1974; not distinct companies or evidence of relationships","page_sha256":hashes,"count":len(rows),"records":list(rows.values())}
-if __name__=="__main__":print(json.dumps(harvest(),ensure_ascii=False,indent=2))
+    return {"source":catalog,"collection":set_id,"license":"CC0-1.0","provider":"SearchCulture.gr / EKT; original provider identified in source catalogue","scope":"Archival item metadata, including dates outside 1821–1974; not distinct companies or evidence of relationships","page_sha256":hashes,"count":len(rows),"records":list(rows.values())}
+if __name__=="__main__":
+    import argparse
+    p=argparse.ArgumentParser();p.add_argument("--collection",choices=("pandektis_industrial","HELEXPO"),default="pandektis_industrial");a=p.parse_args()
+    catalog={"pandektis_industrial":"pandektis-industrial","HELEXPO":"helexpo"}[a.collection]
+    print(json.dumps(harvest(a.collection,"https://data-admin.ekt.gr/dataset/"+catalog),ensure_ascii=False,indent=2))
