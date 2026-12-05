@@ -1,0 +1,1 @@
+Derived from National Documentation Centre (EKT), Corporate Bodies, https://www.semantics.gr/authorities/vocabularies/organizations/vocabulary-entries. CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/. Selected RDF fields converted to JSON; no inferred identities. This collection retains CC BY-SA 4.0.
