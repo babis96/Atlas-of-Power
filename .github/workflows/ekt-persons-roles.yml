@@ -1,0 +1,43 @@
+name: EKT historical persons and roles publication
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/ekt-persons-roles.yml
+permissions:
+  contents: write
+concurrency:
+  group: ekt-persons-roles
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: pip install rdflib==7.1.4
+      - run: python ekt_persons_roles_extract.py > /tmp/ekt-persons-roles.json
+      - run: |
+          python - <<'PY'
+          import json, pathlib
+          d=json.load(open("/tmp/ekt-persons-roles.json"))
+          root=pathlib.Path("docs/ekt-persons-roles")
+          root.mkdir(exist_ok=True)
+          for k,v in d.items():
+              assert v["license"]=="CC BY 4.0"
+              assert v["count"]==len(v["records"])==len({r["uri"] for r in v["records"]})
+              assert v["count"]>0
+              assert sum(v["predicates"].values())>0
+              print(k,v["count"],v["source_sha256"],v["predicates"])
+              (root/(k+".json")).write_text(json.dumps(v,ensure_ascii=False),encoding="utf-8")
+          PY
+          git diff --exit-code -- data/atlas.sqlite
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/ekt-persons-roles
+          git diff --cached --quiet && exit 0
+          git commit -m "Publish EKT historical persons and roles with attribution"
+          git pull --rebase origin main
+          git push origin HEAD:main
