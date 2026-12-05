@@ -14,7 +14,7 @@
 - License: CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ (verified on Zenodo record).
 - Exact four verified CSVs are listed below. The combined all_members_activity.csv is not covered by this verification.
 - Archive MD5: 81b2db432707334f85bd6feb44caac79. Archive approximately 1.4 GB; prefer individual upstream support files after verifying provenance and license. No need to import speech text.
-- Do not infer cabinet membership merely from overlapping dates or a government being in power during a parliamentary speech. Do not merge people by name alone. Import remains pending; the published database does not include these records.
+- Do not infer cabinet membership merely from overlapping dates or a government being in power during a parliamentary speech. Do not merge people by name alone. Imported and published in commit 79a55f6f500f702f69e001a4c84c4ce22c8c0d71; 6,330 normalized and 9 retained for review. See greek-import-report.json.
 
 ## Verification record — 4 December 2026
 Read-only [workflow 47373202539](https://github.com/babis96/Atlas-of-Power/actions/runs/47373202539) reported CC BY 4.0, four exact Git blob matches, 11 passing tests and 79,136 bytes transferred.
@@ -26,4 +26,4 @@ Read-only [workflow 47373202539](https://github.com/babis96/Atlas-of-Power/actio
 | parl_members_activity_1989onwards_with_gender.csv | `4b9913ba28f68d1a429ad8e0d5b37fc719dac05a` | 4962 |
 | extra_roles_manually_collected.csv | `e8c56988c6603be554c383072a95ed514875d702` | 170 |
 
-Total: 6,339 source rows, not unique people. This is a documentation record only, not a change to the import gate or the database.
+Total: 6,339 source rows, not unique people. The subsequent publication workflow 47467904359 certified the additive database import.
