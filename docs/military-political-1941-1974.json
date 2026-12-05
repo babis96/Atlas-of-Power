@@ -343,6 +343,16 @@
       "url": "https://greek-parliament-members.anavathmis.eu/διάμεσης-ηλίας/",
       "kind": "EIE academic biographical lexicon",
       "rights": "public factual summaries"
+    },
+    "dictatorship_kallivretakis": {
+      "url": "https://www.helioskiosk.gr/resource.ashx?a=d4J7WbjWYqBPAZpvQ4EdbVayIdtnQWhJ",
+      "kind": "historical study, Η στρατιωτική δικτατορία 1967–1974, p.29 and note 19; page image checked",
+      "rights": "original short factual summaries"
+    },
+    "eds_leaders_roster": {
+      "url": "https://stratistoria.wordpress.com/1945/05/04/1945-oplarhigoi-edes/",
+      "kind": "online historical roster; underlying original not verified",
+      "rights": "public names and roles only"
     }
   },
   "nodes": [
@@ -5522,7 +5532,13 @@
       "id": "eie_eena:nikolopoulos",
       "label": "Πέτρος Νικολόπουλος",
       "kind": "person",
-      "identity_status": "source_local"
+      "identity_status": "source_local",
+      "biographical_notes": [
+        {
+          "source": "dictatorship_kallivretakis",
+          "text": "Ο ιστορικός τον αναφέρει ρητά ως μη μέλος του ΙΔΕΑ."
+        }
+      ]
     },
     {
       "id": "eie_eena:protopapadakis",
@@ -5696,6 +5712,24 @@
       "id": "national_liberals",
       "label": "Κόμμα Εθνικών Φιλελευθέρων",
       "kind": "organization",
+      "identity_status": "source_local"
+    },
+    {
+      "id": "eena_lazaris_study",
+      "label": "Ιωάννης Λάζαρης",
+      "kind": "person",
+      "identity_status": "source_local"
+    },
+    {
+      "id": "idea_ballas_study",
+      "label": "Γ. Μπάλλας",
+      "kind": "person",
+      "identity_status": "source_local"
+    },
+    {
+      "id": "agoros_roster",
+      "label": "Γεώργιος Αγόρος",
+      "kind": "person",
       "identity_status": "source_local"
     }
   ],
@@ -19050,6 +19084,72 @@
       "source": "diamesis_eie",
       "note": "Δεν εξελέγη.",
       "status": "documented"
+    },
+    {
+      "subject": "eie_eena:nikolopoulos",
+      "predicate": "office_observed",
+      "object": "edes",
+      "start": null,
+      "end": null,
+      "source": "dictatorship_kallivretakis",
+      "note": "Επιτελάρχης κατά την Κατοχή σύμφωνα με τη μελέτη.",
+      "source_locator": "σ.29",
+      "status": "documented"
+    },
+    {
+      "subject": "eie_eena:nikolopoulos",
+      "predicate": "office_observed",
+      "object": "ges",
+      "start": "1956",
+      "end": null,
+      "source": "dictatorship_kallivretakis",
+      "note": "Αρχηγός ΓΕΣ από το 1956.",
+      "source_locator": "σ.29",
+      "status": "documented"
+    },
+    {
+      "subject": "eena_lazaris_study",
+      "predicate": "reported_subject_of_inquiry",
+      "object": "eena_inquiry",
+      "start": "1957",
+      "end": null,
+      "source": "dictatorship_kallivretakis",
+      "note": "Αναφέρεται μεταξύ όσων φέρονταν αναμεμειγμένοι.",
+      "source_locator": "σ.29",
+      "status": "reported"
+    },
+    {
+      "subject": "idea_ballas_study",
+      "predicate": "reported_governing_member",
+      "object": "idea",
+      "start": "1944",
+      "end": "1950",
+      "source": "dictatorship_kallivretakis",
+      "note": "Μέλος Διοικούσας Δέσμης κατά την παραπομπή στο πόρισμα Ζωγραφάκη.",
+      "source_locator": "σημ.19",
+      "status": "reported"
+    },
+    {
+      "subject": "agoros_roster",
+      "predicate": "reported_commander",
+      "object": "zr1949:o:004",
+      "start": null,
+      "end": null,
+      "source": "eds_leaders_roster",
+      "note": "Ταγματάρχης κατά τον κατάλογο.",
+      "source_locator": "πρώτη εγγραφή",
+      "status": "reported"
+    },
+    {
+      "subject": "agoros_roster",
+      "predicate": "reported_associated_with",
+      "object": "anagnostou_eie_p",
+      "start": null,
+      "end": null,
+      "source": "anagnostou_eie",
+      "note": "Ο Αναγνώστου συνέβαλε στη συγκρότηση ομάδων υπό τη διοίκηση Αγόρου κατά την Κατοχή.",
+      "source_locator": "βιογραφικό, γραμμή 14",
+      "status": "documented"
     }
   ],
   "research_queue": [
@@ -19869,6 +19969,35 @@
         ],
         "status": "corroborated",
         "basis": "Academic lexicon identifies the same resistance role or organization and postwar public career; preserve source-local IDs."
+      },
+      {
+        "ids": [
+          "zr1949:p:037",
+          "ges_register:48",
+          "eie_eena:nikolopoulos"
+        ],
+        "status": "corroborated",
+        "basis": "Historical study explicitly connects EDES staff service, GES leadership in 1956 and EENA inquiry in 1957; precise EDES portfolio in 1949 transcription differs from general staff designation.",
+        "evidence_sources": [
+          "dictatorship_kallivretakis",
+          "ges_register",
+          "zervas_report_1949"
+        ]
+      },
+      {
+        "ids": [
+          "zr1949:p:003",
+          "agoros_roster",
+          "kyp_register:3"
+        ],
+        "status": "unverified",
+        "basis": "1949 transcription uses abbreviated Γερ.; independent EIE lexicon and roster use Γεώργιος for Tzoumerka commander. KYP roster name match not independently bridged.",
+        "evidence_sources": [
+          "eds_leaders_roster",
+          "anagnostou_eie",
+          "zervas_report_1949",
+          "kyp_roster"
+        ]
       }
     ]
   },
