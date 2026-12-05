@@ -1,0 +1,38 @@
+name: EKT geography publication
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/ekt-geography.yml
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: pip install rdflib==7.1.4
+      - run: python ekt_geography_extract.py > /tmp/geo.json
+      - run: |
+          python - <<'PY'
+          import json,collections
+          d=json.load(open("/tmp/geo.json"))
+          ids={r["uri"] for r in json.load(open("docs/ekt-corporate/data.json"))["records"]}
+          assert d["license"]=="CC BY-SA 4.0"
+          assert d["count"]==len(d["records"])==len({json.dumps(r,sort_keys=True) for r in d["records"]})
+          assert all(r["uri"] in ids and r["path"][-1] in ("http://www.loc.gov/mads/rdf/v1#country","http://www.loc.gov/mads/rdf/v1#city") for r in d["records"])
+          assert d["count"]>0
+          print(collections.Counter(r["path"][-1] for r in d["records"]))
+          PY
+          git diff --exit-code -- data/atlas.sqlite
+          cp /tmp/geo.json docs/ekt-corporate/geography.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/ekt-corporate/geography.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Publish EKT country and city affiliations"
+          git pull --rebase origin main
+          git push origin HEAD:main
