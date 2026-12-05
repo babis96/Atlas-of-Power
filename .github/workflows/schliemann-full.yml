@@ -1,0 +1,35 @@
+name: Schliemann checkpointed archival collection
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/schliemann-full.yml
+permissions:
+  contents: write
+concurrency:
+  group: schliemann-checkpoint
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Collect and preserve checkpoint
+        run: |
+          mkdir -p docs/schliemann/pages
+          rc=0
+          python schliemann_checkpoint_harvest.py --dir docs/schliemann/pages --pages 60 > /tmp/receipt.json || rc=$?
+          if [ "$rc" = 0 ]; then cp /tmp/receipt.json docs/schliemann/receipt.json; fi
+          git diff --exit-code -- data/atlas.sqlite
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/schliemann
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish Schliemann archival metadata checkpoint"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
+          exit "$rc"
