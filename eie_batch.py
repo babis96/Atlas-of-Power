@@ -1,6 +1,7 @@
 """Resumable metadata-only retrieval of EIE catalogue entries; no graph claims."""
 import argparse
 import hashlib
+import datetime
 import json
 import time
 import urllib.error
@@ -41,7 +42,7 @@ def process(catalogue, state, path, robots, fetch=get, sleep=time.sleep, limit=1
             raise
         if not raw or len(raw) > 12_000_000:
             raise ValueError("invalid response size")
-        state["entries"][url] = {"title": entry["title"], "sha256": hashlib.sha256(raw).hexdigest(), "status": "retrieved_unreviewed"}
+        state["entries"][url] = {"title": entry["title"], "sha256": hashlib.sha256(raw).hexdigest(), "status": "retrieved_unreviewed", "retrieved_at": datetime.datetime.now(datetime.timezone.utc).isoformat()}
         save(path, state)
     return state
 
