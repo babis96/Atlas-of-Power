@@ -1,0 +1,17 @@
+name: EKT historical scope audit
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/ekt-scope.yml
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install rdflib==7.1.4
+      - run: python ekt_corporate_scope_audit.py
+      - run: git diff --exit-code -- data/atlas.sqlite
