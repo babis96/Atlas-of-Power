@@ -1,0 +1,23 @@
+name: Institutional graph generation QA
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - build_institutional_relation_graph.py
+      - test_institutional_relation_graph.py
+      - .github/workflows/institutional-relation-graph-qa.yml
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest -v test_institutional_relation_graph
+      - run: python build_institutional_relation_graph.py
+      - run: git diff --exit-code -- data/atlas.sqlite
+      - run: cat docs/institutional-relation-graph.json
