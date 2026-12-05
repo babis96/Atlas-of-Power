@@ -1,0 +1,38 @@
+name: Greek historical additive publication
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/greek-historical-publication.yml
+permissions:
+  contents: write
+concurrency:
+  group: greek-historical-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python -m unittest -v test_greek_parliament_import test_zenodo_history test_historical_stage test_banking_history
+      - run: python build_greek_candidate.py --out /tmp/atlas-candidate.sqlite > /tmp/greek-report.json
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - run: cat /tmp/greek-report.json
+      - name: Publish certified additive candidate
+        run: |
+          git diff --exit-code
+          test "$(git rev-parse HEAD)" = "$(git ls-remote origin refs/heads/main | cut -f1)"
+          cp /tmp/atlas-candidate.sqlite data/atlas.sqlite
+          cp /tmp/greek-report.json docs/greek-import-report.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/atlas.sqlite docs/greek-import-report.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Publish certified additive Greek history snapshot"
+          git push origin HEAD:main
