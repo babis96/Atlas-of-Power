@@ -1,0 +1,30 @@
+name: EKT persons roles SQLite publication
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/ekt-persons-sqlite.yml
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: python ekt_persons_roles_sqlite.py --out /tmp/persons.sqlite --catalog /tmp/economic.json > /tmp/persons-report.json
+      - run: |
+          cat /tmp/persons-report.json
+          git diff --exit-code -- data/atlas.sqlite
+          cp /tmp/persons.sqlite docs/ekt-persons-roles/persons.sqlite
+          cp /tmp/economic.json docs/ekt-persons-roles/economic.json
+          cp /tmp/persons-report.json docs/ekt-persons-roles/sqlite-report.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/ekt-persons-roles/persons.sqlite docs/ekt-persons-roles/economic.json docs/ekt-persons-roles/sqlite-report.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Publish certified EKT persons and economic candidates"
+          git pull --rebase origin main
+          git push origin HEAD:main
