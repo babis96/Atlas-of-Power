@@ -1,0 +1,38 @@
+name: EIE parliamentary periods QA
+on:
+  push:
+    paths:
+      - eie_periods.py
+      - test_eie_periods.py
+      - .github/workflows/eie-periods.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: eie-periods-main
+  cancel-in-progress: false
+jobs:
+  census:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest -v test_eie_periods
+      - run: python eie_periods.py --out docs/eie-periods-index.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eie-periods-index
+          path: docs/eie-periods-index.json
+      - name: Persist validated inventory
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/eie-periods-index.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Persist validated parliamentary period inventory"
+            git push origin HEAD:main
+          fi
