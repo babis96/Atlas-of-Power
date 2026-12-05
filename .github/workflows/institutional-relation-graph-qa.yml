@@ -5,6 +5,11 @@ on:
     paths:
       - build_institutional_relation_graph.py
       - test_institutional_relation_graph.py
+      - docs/institutional-relation-graph.json
+      - docs/historical-finance-maritime-links.json
+      - docs/bank-athens-identity-history.json
+      - docs/electricity-consolidation-history.json
+      - docs/development-finance-history.json
       - .github/workflows/institutional-relation-graph-qa.yml
 permissions:
   contents: read
@@ -20,4 +25,4 @@ jobs:
       - run: python -m unittest -v test_institutional_relation_graph
       - run: python build_institutional_relation_graph.py
       - run: git diff --exit-code -- data/atlas.sqlite
-      - run: cat docs/institutional-relation-graph.json
+      - run: git diff --exit-code -- docs/institutional-relation-graph.json

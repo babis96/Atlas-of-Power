@@ -29,3 +29,6 @@ class GraphTests(unittest.TestCase):
     def test_share_not_ownership(self):
         r=next(r for r in self.d["edges"] if r["share_percent"]==90)
         self.assertEqual(r["predicate"],"decided_to_acquire_share_of")
+    def test_published_export_matches_source(self):
+        published=json.loads(Path("docs/institutional-relation-graph.json").read_text(encoding="utf-8"))
+        self.assertEqual(published,self.d)
