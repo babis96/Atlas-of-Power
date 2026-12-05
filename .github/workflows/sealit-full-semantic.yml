@@ -1,0 +1,29 @@
+name: SeaLiT full semantic comparison
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/sealit-full-semantic.yml
+permissions:
+  contents: write
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install rdflib==7.1.4
+      - run: python sealit_compare_archive.py > /tmp/sealit-report.json
+      - run: |
+          python -c 'import json; d=json.load(open("/tmp/sealit-report.json")); assert all(len(v["rdf_files"])==426 and v["classes"] for v in d["versions"].values())'
+          git diff --exit-code -- data/atlas.sqlite
+          cp /tmp/sealit-report.json docs/sealit-semantic-report.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/sealit-semantic-report.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Publish SeaLiT aggregate semantic audit"
+          git push origin HEAD:main
