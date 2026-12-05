@@ -5,6 +5,8 @@ on:
     paths:
       - test_maritime_chamber_history.py
       - test_banking_history.py
+      - historical_stage.py
+      - test_historical_stage.py
       - docs/banking-development-history.json
       - docs/historical-vessels.json
       - docs/crete-trade-registers.json
@@ -21,5 +23,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m unittest -v test_maritime_chamber_history test_banking_history
+      - run: python -m unittest -v test_maritime_chamber_history test_banking_history test_historical_stage
+      - run: cp data/atlas.sqlite /tmp/atlas-stage.sqlite
+      - run: python historical_stage.py --db /tmp/atlas-stage.sqlite
       - run: git diff --exit-code -- data/atlas.sqlite
