@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "note": "Distinct source-local identities; the reused Bank of Athens name does not imply continuity. The later bank originated in 1924 and was renamed in 1992, whereas the older bank was founded in 1893 and merged in 1953. No automatic SQLite merge. Post-1974 facts retained to disambiguate. No archival documents reproduced.",
+  "sources": {
+    "old": "https://www.nbg.gr/el/istoriko-archeio/periigisi/arxeia/arxeia-stin-katoxi-tou-ia-ete/seires",
+    "later": "https://www.eurobank.gr/en/omilos/poioi-eimaste/to-istoriko-arxeio-eurobank/arxeia/arxeio-trapezas-athinon"
+  },
+  "organizations": [
+    {
+      "id": "bank-athens-1893",
+      "label": "Τράπεζα Αθηνών",
+      "established": 1893,
+      "source": "old"
+    },
+    {
+      "id": "bank-athens-1924",
+      "label": "Τράπεζα Αθηνών (επωνυμία από 1992)",
+      "established": 1924,
+      "source": "later"
+    },
+    {
+      "id": "nbg",
+      "label": "Εθνική Τράπεζα",
+      "established": null,
+      "source": "old"
+    },
+    {
+      "id": "athens-trust-ny",
+      "label": "The Bank of Athens Trust Company",
+      "established": null,
+      "source": "old"
+    },
+    {
+      "id": "eurobank",
+      "label": "Eurobank",
+      "established": null,
+      "source": "later"
+    }
+  ],
+  "names": [
+    {
+      "organization": "bank-athens-1893",
+      "label": "Τράπεζα Αθηνών",
+      "from": 1893,
+      "source": "old"
+    },
+    {
+      "organization": "bank-athens-1924",
+      "label": "V. Karavasilis Tobacco Company and Bank SA",
+      "from": 1924,
+      "source": "later"
+    },
+    {
+      "organization": "bank-athens-1924",
+      "label": "Karavasilis Bank SA",
+      "from": 1937,
+      "source": "later"
+    },
+    {
+      "organization": "bank-athens-1924",
+      "label": "Professional Credit Bank SA",
+      "from": 1952,
+      "source": "later"
+    },
+    {
+      "organization": "bank-athens-1924",
+      "label": "Bank of Athens",
+      "from": 1992,
+      "source": "later"
+    }
+  ],
+  "relations": [
+    {
+      "subject": "bank-athens-1893",
+      "predicate": "merged_with",
+      "object": "nbg",
+      "year": 1953,
+      "source": "old"
+    },
+    {
+      "subject": "bank-athens-1893",
+      "predicate": "established",
+      "object": "athens-trust-ny",
+      "year": null,
+      "source": "old"
+    },
+    {
+      "subject": "nbg",
+      "predicate": "acquired",
+      "object": "bank-athens-1924",
+      "year": 1964,
+      "source": "later"
+    },
+    {
+      "subject": "bank-athens-1924",
+      "predicate": "merged_with",
+      "object": "eurobank",
+      "year": 1999,
+      "source": "later"
+    }
+  ],
+  "non_equivalence": [
+    {
+      "left": "bank-athens-1893",
+      "right": "bank-athens-1924",
+      "reason": "Distinct incorporation chronology and documented different merger histories",
+      "source_refs": [
+        "old",
+        "later"
+      ]
+    }
+  ]
+}

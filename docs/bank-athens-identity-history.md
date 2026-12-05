@@ -1,0 +1,3 @@
+# The two Banks of Athens
+
+The [NBG historical archive](https://www.nbg.gr/el/istoriko-archeio/periigisi/arxeia/arxeia-stin-katoxi-tou-ia-ete/seires) documents the institution created in 1893 and merged with NBG in 1953. The [Eurobank archive](https://www.eurobank.gr/en/omilos/poioi-eimaste/to-istoriko-arxeio-eurobank/arxeia/arxeio-trapezas-athinon) documents a different bank incorporated in 1924, renamed Bank of Athens in 1992 and merged with Eurobank in 1999. Do not equate these entities by name. Original factual index, source-local IDs; no source archival documents reproduced. See [JSON](bank-athens-identity-history.json).
