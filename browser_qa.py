@@ -183,4 +183,14 @@ class BrowserTests(unittest.TestCase):
         self.assertEqual(self.page.locator("#sea-rows tr").count(),60)
         self.page.locator("#sea-search").fill("zzzz-no-match-98765")
         self.assertEqual(self.page.locator("#sea-rows tr").count(),0)
+    def test_corporate_geography(self):
+        import json
+        d=json.loads(Path("docs/ekt-corporate/geography.json").read_text())
+        record=next(r for r in d["records"] if r["value"] and r["kind"]=="literal")
+        value=record["value"]
+        self.page.wait_for_function("document.querySelector('#corp-status').textContent.includes('4156')")
+        self.page.locator("#corp-search").fill(value)
+        self.assertGreater(self.page.locator("#corp-nodes button").count(),0)
+        self.page.locator("#corp-nodes button").first.click()
+        self.assertTrue(self.page.locator("#corp-geography").inner_text())
 if __name__=="__main__": unittest.main()
