@@ -1,0 +1,37 @@
+name: SeaLiT selected relations publication
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/sealit-selected.yml
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: pip install rdflib==7.1.4
+      - run: python sealit_selected_relations.py > /tmp/relations.json
+      - run: |
+          python - <<'PY'
+          import json
+          d=json.load(open("/tmp/relations.json"))
+          assert d["count"]==len(d["relations"])>0
+          assert len({tuple(sorted(x.items())) for x in d["relations"]})==d["count"]
+          assert d["license"]=="CC BY 4.0"
+          print(d["count"])
+          PY
+          git diff --exit-code -- data/atlas.sqlite
+          mkdir -p docs/sealit-relations
+          cp /tmp/relations.json docs/sealit-relations/data.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/sealit-relations
+          git diff --cached --quiet && exit 0
+          git commit -m "Publish selected source-declared maritime relations"
+          git pull --rebase origin main
+          git push origin HEAD:main
