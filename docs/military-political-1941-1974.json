@@ -553,6 +553,16 @@
       "url": "https://anemi.lib.uoc.gr/metadata/3/4/4/metadata-01-0001378.tkl",
       "kind": "University of Crete library metadata for NBG Historical Archive 1999 publication; indexed title reviewed, direct page inaccessible",
       "rights": "bibliographic metadata only"
+    },
+    "eliamep_kostopoulos_bio": {
+      "url": "https://www.eliamep.gr/projects/erevnitiki-edra-stavros-kostopoulos/",
+      "kind": "ELIAMEP institutional biography, full relevant section reviewed",
+      "rights": "factual public offices only"
+    },
+    "miet_mavros_bio": {
+      "url": "https://mietbookstore.gr/o-ioannis-kai-o-georgios-mavros-mesa-apo-ta-archeia-tou-miet/",
+      "kind": "MIET institutional archival article; indexed relevant text reviewed",
+      "rights": "factual public offices only"
     }
   },
   "nodes": [
@@ -7643,6 +7653,34 @@
       "id": "nbg1999:triantafyllopoulos",
       "label": "Κωνσταντίνος Δ. Τριανταφυλλόπουλος",
       "kind": "person",
+      "identity_status": "source_local"
+    },
+    {
+      "id": "eliamep:kostopoulos",
+      "label": "Σταύρος Ι. Κωστόπουλος",
+      "kind": "person",
+      "identity_status": "source_local",
+      "birth_year": 1900,
+      "death_year": 1968
+    },
+    {
+      "id": "miet:mavros",
+      "label": "Γεώργιος Μαύρος",
+      "kind": "person",
+      "identity_status": "source_local",
+      "birth_year": 1909,
+      "death_year": 1995
+    },
+    {
+      "id": "eliamep:commercial_credit",
+      "label": "Τράπεζα Εμπορικής Πίστεως",
+      "kind": "organization",
+      "identity_status": "source_local"
+    },
+    {
+      "id": "miet:foundation",
+      "label": "Μορφωτικό Ίδρυμα Εθνικής Τραπέζης",
+      "kind": "organization",
       "identity_status": "source_local"
     }
   ],
@@ -25338,6 +25376,94 @@
       "source_locator": "Bibliographic title of 1999 NBG edition",
       "note": "Ακριβής περίοδος που αναγράφεται στον τίτλο της έκδοσης.",
       "status": "documented"
+    },
+    {
+      "subject": "eliamep:kostopoulos",
+      "predicate": "director_of",
+      "object": "nbg1979:bank",
+      "start": "1951",
+      "end": "1953",
+      "source": "eliamep_kostopoulos_bio",
+      "source_locator": "Biographical section, lines 87–89",
+      "note": "",
+      "status": "documented"
+    },
+    {
+      "subject": "eliamep:kostopoulos",
+      "predicate": "president_of",
+      "object": "eliamep:commercial_credit",
+      "start": "1953",
+      "end": "1968",
+      "source": "eliamep_kostopoulos_bio",
+      "source_locator": "Biographical section, lines 87–89",
+      "note": "Πρόεδρος ΔΣ.",
+      "status": "documented"
+    },
+    {
+      "subject": "eliamep:kostopoulos",
+      "predicate": "minister_of",
+      "object": "mfa",
+      "start": "1964",
+      "end": "1965",
+      "source": "eliamep_kostopoulos_bio",
+      "source_locator": "Biographical section, lines 87–89",
+      "note": "",
+      "status": "documented"
+    },
+    {
+      "subject": "eliamep:kostopoulos",
+      "predicate": "minister_of",
+      "object": "defmin",
+      "start": "1965",
+      "end": "1966",
+      "source": "eliamep_kostopoulos_bio",
+      "source_locator": "Biographical section, lines 87–89",
+      "note": "",
+      "status": "documented"
+    },
+    {
+      "subject": "miet:mavros",
+      "predicate": "director_of",
+      "object": "nbg1979:bank",
+      "start": "1964",
+      "end": "1966",
+      "source": "miet_mavros_bio",
+      "source_locator": "Biographical paragraph",
+      "note": "",
+      "status": "documented"
+    },
+    {
+      "subject": "miet:mavros",
+      "predicate": "founded",
+      "object": "miet:foundation",
+      "start": "1966",
+      "end": null,
+      "source": "miet_mavros_bio",
+      "source_locator": "Biographical paragraph",
+      "note": "",
+      "status": "documented"
+    },
+    {
+      "subject": "miet:mavros",
+      "predicate": "minister_of",
+      "object": "defmin",
+      "start": "1952",
+      "end": null,
+      "source": "miet_mavros_bio",
+      "source_locator": "Biographical paragraph",
+      "note": "",
+      "status": "documented"
+    },
+    {
+      "subject": "miet:mavros",
+      "predicate": "minister_of",
+      "object": "mfa",
+      "start": "1974",
+      "end": null,
+      "source": "miet_mavros_bio",
+      "source_locator": "Biographical paragraph",
+      "note": "",
+      "status": "documented"
     }
   ],
   "research_queue": [
@@ -26384,6 +26510,30 @@
         "evidence_sources": [
           "nbg_staff_roster_1979",
           "nbg_triantafyllopoulos_anemi"
+        ]
+      },
+      {
+        "ids": [
+          "nbg1979:kostopoulos",
+          "eliamep:kostopoulos"
+        ],
+        "status": "strong_candidate",
+        "basis": "Same surname and initial, identical bank and years in institutional biography; no automatic merge.",
+        "evidence_sources": [
+          "nbg_staff_roster_1979",
+          "eliamep_kostopoulos_bio"
+        ]
+      },
+      {
+        "ids": [
+          "nbg1979:mavros",
+          "miet:mavros"
+        ],
+        "status": "strong_candidate",
+        "basis": "Same surname and initial, identical bank and years in institutional biography; no automatic merge.",
+        "evidence_sources": [
+          "nbg_staff_roster_1979",
+          "miet_mavros_bio"
         ]
       }
     ]
