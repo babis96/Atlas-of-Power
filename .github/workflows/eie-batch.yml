@@ -1,0 +1,40 @@
+name: EIE bounded batch QA
+on:
+  push:
+    paths:
+      - eie_batch.py
+      - test_eie_batch.py
+      - .github/workflows/eie-batch.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: eie-batch-main
+  cancel-in-progress: false
+jobs:
+  batch:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest -v test_eie_batch
+      - name: First bounded batch and resume
+        run: |
+          python eie_batch.py --limit 3 --delay 5
+          python eie_batch.py --limit 2 --delay 5
+      - name: Persist checkpoints
+        if: always()
+        run: |
+          if [ -f docs/eie-batch-state.json ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add docs/eie-batch-state.json
+            if ! git diff --cached --quiet; then
+              git commit -m "Persist bounded EIE retrieval checkpoints"
+              git push origin HEAD:main
+            fi
+          fi
