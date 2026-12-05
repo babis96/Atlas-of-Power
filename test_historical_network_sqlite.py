@@ -37,6 +37,15 @@ class HistoricalNetworkTests(unittest.TestCase):
             export(DEFAULT,out)
         self.assertEqual(out.read_bytes(),b"keep")
 
+    def test_duplicate_claim_is_atomic(self):
+        self.data["claims"].append(dict(self.data["claims"][0]))
+        src=self.root/"duplicate.json"
+        src.write_text(json.dumps(self.data),encoding="utf-8")
+        out=self.root/"duplicate.sqlite"
+        with self.assertRaises(sqlite3.IntegrityError):
+            export(src,out)
+        self.assertFalse(out.exists())
+
     def test_invalid_claim_is_atomic(self):
         self.data["claims"][0]["subject"]="missing-id"
         src=self.root/"bad.json"

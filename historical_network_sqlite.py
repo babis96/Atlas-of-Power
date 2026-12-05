@@ -33,6 +33,7 @@ def export(source, output):
                     start TEXT,end TEXT,source TEXT NOT NULL REFERENCES source(id),
                     status TEXT NOT NULL CHECK(status IN ('reported','documented')),
                     payload TEXT NOT NULL,CHECK(start IS NULL OR end IS NULL OR start<=end));
+                CREATE UNIQUE INDEX claim_exact_payload ON claim(payload);
                 CREATE INDEX claim_subject ON claim(subject,status);
                 CREATE INDEX claim_object ON claim(object,status);
                 CREATE INDEX claim_source ON claim(source);
