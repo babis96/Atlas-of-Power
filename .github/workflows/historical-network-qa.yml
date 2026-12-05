@@ -1,0 +1,24 @@
+name: Historical network QA
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - historical_network_sqlite.py
+      - test_historical_network_sqlite.py
+      - docs/military-political-1941-1974.json
+      - docs/military-political-1941-1974.html
+      - .github/workflows/historical-network-qa.yml
+permissions:
+  contents: read
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest -v test_historical_network_sqlite
+      - run: python3 historical_network_sqlite.py --out /tmp/atlas-historical.sqlite
+      - name: Check embedded JavaScript syntax
+        run: |
+          python3 -c 'from pathlib import Path; import re; h=Path("docs/military-political-1941-1974.html").read_text(); Path("/tmp/atlas-history.js").write_text(re.search(r"<script>(.*?)</script>",h,re.S)[1])'
+          node --check /tmp/atlas-history.js
