@@ -1,0 +1,23 @@
+name: SeaLiT public class alias diagnosis
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - sealit_class_alias_probe.py
+      - test_sealit_class_alias_probe.py
+      - .github/workflows/sealit-alias-qa.yml
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install rdflib==7.1.4
+      - run: python -m unittest -v test_sealit_class_alias_probe
+      - run: python sealit_class_alias_probe.py
+      - run: git diff --exit-code -- data/atlas.sqlite
