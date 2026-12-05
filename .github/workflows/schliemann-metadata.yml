@@ -1,0 +1,48 @@
+name: Schliemann economic archive metadata sample
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/schliemann-metadata.yml
+permissions:
+  contents: write
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          python - <<'PY'
+          import urllib.request,urllib.parse,xml.etree.ElementTree as ET,json,hashlib
+          from pandektis_industrial_harvest import BASE,NS
+          url=BASE+"?"+urllib.parse.urlencode({"verb":"ListRecords","metadataPrefix":"edm","set":"DigASKSA"})
+          with urllib.request.urlopen(url,timeout=60) as r:
+              assert urllib.parse.urlparse(r.geturl()).hostname=="aggregator.ekt.gr"
+              raw=r.read(12*1024*1024+1)
+          assert len(raw)<=12*1024*1024 and b"<!DOCTYPE" not in raw.upper()
+          root=ET.fromstring(raw);assert root.find("o:error",NS) is None
+          rows=[]
+          for record in root.findall("o:ListRecords/o:record",NS):
+              h=record.find("o:header",NS)
+              if h.get("status")=="deleted":continue
+              key=h.findtext("o:identifier",namespaces=NS)
+              m=record.find("o:metadata",NS)
+              fields={k:sorted({(x.text or "").strip() for x in m.findall(".//"+k,NS) if (x.text or "").strip()}) for k in ("dc:title","dc:date","dct:created","dct:temporal","dc:type","dct:spatial")}
+              rows.append({"id":key,"fields":fields,"source":BASE+"?"+urllib.parse.urlencode({"verb":"GetRecord","metadataPrefix":"edm","identifier":key})})
+          assert rows and len({r["id"] for r in rows})==len(rows)
+          d={"source":"https://data-admin.ekt.gr/dataset/digasksa","provider":"American School of Classical Studies at Athens / EKT SearchCulture.gr","license":"CC0-1.0","scope":"First OAI page only; archival metadata, not necessarily economic documents or distinct companies.","page_sha256":hashlib.sha256(raw).hexdigest(),"count":len(rows),"records":rows}
+          open("/tmp/schliemann.json","w").write(json.dumps(d,ensure_ascii=False,indent=2))
+          print(d["count"])
+          PY
+          git diff --exit-code -- data/atlas.sqlite
+          cp /tmp/schliemann.json docs/schliemann-metadata-sample.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/schliemann-metadata-sample.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Publish first CC0 Schliemann archival metadata page"
+          git pull --rebase origin main
+          git push origin HEAD:main
