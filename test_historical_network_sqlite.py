@@ -1,6 +1,7 @@
 """Regression tests for source-local historical graph export."""
 import json
 import sqlite3
+from contextlib import closing
 import tempfile
 import unittest
 from pathlib import Path
@@ -22,7 +23,7 @@ class HistoricalNetworkTests(unittest.TestCase):
         self.assertEqual(result["identity_candidate"],len(self.data["identity_review"]["candidates"]))
         self.assertEqual(result["integrity"],"ok")
         self.assertEqual(result["foreign_key_violations"],0)
-        with sqlite3.connect(out) as db:
+        with closing(sqlite3.connect(out)) as db:
             rows=[json.loads(r[0]) for r in db.execute("SELECT payload FROM claim ORDER BY id")]
             self.assertEqual(rows,self.data["claims"])
             self.assertEqual(db.execute("SELECT COUNT(*) FROM node").fetchone()[0],len(self.data["nodes"]))

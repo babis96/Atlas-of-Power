@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 import sqlite3
+from contextlib import closing
 import tempfile
 from pathlib import Path
 
@@ -21,7 +22,7 @@ def export(source, output):
         raise FileExistsError(output)
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
         staged = Path(tmp) / "historical.sqlite"
-        with sqlite3.connect(staged) as db:
+        with closing(sqlite3.connect(staged)) as db, db:
             db.execute("PRAGMA foreign_keys=ON")
             db.executescript("""
                 CREATE TABLE metadata(key TEXT PRIMARY KEY,value TEXT NOT NULL);
