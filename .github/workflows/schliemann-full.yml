@@ -21,7 +21,7 @@ jobs:
         run: |
           mkdir -p docs/schliemann/pages
           rc=0
-          python schliemann_checkpoint_harvest.py --dir docs/schliemann/pages --pages 60 > /tmp/receipt.json || rc=$?
+          python schliemann_checkpoint_harvest.py --dir docs/schliemann/pages --pages 120 > /tmp/receipt.json || rc=$?
           if [ "$rc" = 0 ]; then cp /tmp/receipt.json docs/schliemann/receipt.json; fi
           git diff --exit-code -- data/atlas.sqlite
           git config user.name "github-actions[bot]"
