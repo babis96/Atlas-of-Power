@@ -1,0 +1,23 @@
+name: SeaLiT exact ontology compatibility QA
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - sealit_ontology_match.py
+      - test_sealit_ontology_match.py
+      - .github/workflows/sealit-ontology-qa.yml
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install rdflib==7.1.4
+      - run: python -m unittest -v test_sealit_ontology_match
+      - run: python sealit_ontology_match.py
+      - run: git diff --exit-code -- data/atlas.sqlite
