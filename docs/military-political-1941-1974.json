@@ -408,6 +408,21 @@
       "url": "https://greekarchivesinventory.gak.gr/index.php/116",
       "kind": "GAK finding aid GRGSA-CSA ADM415.05",
       "rights": "Public archival metadata only; no personal surveillance records reproduced"
+    },
+    "edes_order_16445_1944": {
+      "url": "https://stratistoria.wordpress.com/1944/10/13/19441013-edes-3merarhia-sheseis-edes-elas/",
+      "kind": "online transcription of General Headquarters order 16445 dated 13 October 1944; original archival image not checked",
+      "rights": "factual roles only, no source prose"
+    },
+    "nis_archive_portal": {
+      "url": "https://www.nis.gr/el/historical-archive",
+      "kind": "official historical archive discovery portal; indexed description only",
+      "rights": "metadata reference only"
+    },
+    "kyp_foundation_manifold": {
+      "url": "https://themanifoldfiles.org/gr/documents/kentriki-ypiresia-pliroforion/",
+      "kind": "document catalogue entry for ND 2421/1953 dated 9 May 1953; original PDF not checked",
+      "rights": "metadata reference only"
     }
   },
   "nodes": [
@@ -6892,6 +6907,36 @@
     {
       "id": "mea_karpenisi",
       "label": "Μονάδες Εθνοφυλακής Αμύνης Καρπενησίου",
+      "kind": "organization",
+      "identity_status": "source_local"
+    },
+    {
+      "id": "order16445:vlasis",
+      "label": "Γεώργιος Βλάσης",
+      "kind": "person",
+      "identity_status": "source_local"
+    },
+    {
+      "id": "order16445:papadimitriou",
+      "label": "Χαρίλαος Παπαδημητρίου",
+      "kind": "person",
+      "identity_status": "source_local"
+    },
+    {
+      "id": "order16445:vamvetsos",
+      "label": "Στυλ. Βαμβέτσος",
+      "kind": "person",
+      "identity_status": "source_local"
+    },
+    {
+      "id": "order16445:elas_hq",
+      "label": "Γενικό Στρατηγείο ΕΛΑΣ",
+      "kind": "organization",
+      "identity_status": "source_local"
+    },
+    {
+      "id": "order16445:edes_hq",
+      "label": "Γενικό Αρχηγείο ΕΔΕΣ/ΕΟΕΑ",
       "kind": "organization",
       "identity_status": "source_local"
     }
@@ -23004,6 +23049,39 @@
       "note": "Ονομασία μονάδων στο αρχειακό ευρετήριο.",
       "status": "documented",
       "source_locator": "παρουσίαση περιεχομένου"
+    },
+    {
+      "subject": "order16445:vlasis",
+      "predicate": "representative_at",
+      "object": "order16445:elas_hq",
+      "start": "1944-10-13",
+      "end": null,
+      "source": "edes_order_16445_1944",
+      "note": "Αντισυνταγματάρχης, αναφέρεται ως σύνδεσμος του Γενικού Αρχηγείου.",
+      "status": "reported",
+      "source_locator": "order 16445, transcription lines 37–38; observed appointment by this date, not necessarily commencement"
+    },
+    {
+      "subject": "order16445:papadimitriou",
+      "predicate": "representative_at",
+      "object": "order16445:elas_hq",
+      "start": "1944-10-13",
+      "end": null,
+      "source": "edes_order_16445_1944",
+      "note": "Λοχαγός, αναφέρεται ως σύνδεσμος του Γενικού Αρχηγείου.",
+      "status": "reported",
+      "source_locator": "order 16445, transcription lines 37–38; observed appointment by this date, not necessarily commencement"
+    },
+    {
+      "subject": "order16445:vamvetsos",
+      "predicate": "representative_at",
+      "object": "order16445:edes_hq",
+      "start": "1944-10-13",
+      "end": null,
+      "source": "edes_order_16445_1944",
+      "note": "Λοχαγός, αναφέρεται ως σύνδεσμος του Γενικού Στρατηγείου ΕΛΑΣ· το μικρό όνομα εμφανίζεται συντετμημένο ως Στυλ.",
+      "status": "reported",
+      "source_locator": "order 16445, transcription lines 37–38; observed appointment by this date, not necessarily commencement"
     }
   ],
   "research_queue": [
@@ -23991,6 +24069,30 @@
         "evidence_sources": [
           "papaioannou_eie"
         ]
+      },
+      {
+        "ids": [
+          "order16445:vlasis",
+          "edes_leaders:27"
+        ],
+        "status": "strong_candidate",
+        "basis": "Same full name, same rank and EDES context in a dated order and roster; both web transcriptions, original records not checked.",
+        "evidence_sources": [
+          "edes_order_16445_1944",
+          "eds_leaders_roster"
+        ]
+      },
+      {
+        "ids": [
+          "order16445:vlasis",
+          "inspector_register:19"
+        ],
+        "status": "unverified",
+        "basis": "Same name and plausible military career, no service record connecting 1944 and 1959.",
+        "evidence_sources": [
+          "edes_order_16445_1944",
+          "inspector_register"
+        ]
       }
     ]
   },
@@ -24450,6 +24552,16 @@
       "source": "gak_evrytania",
       "target": "GRGSA-CSA ADM415.05: έγγραφα ΜΕΑ Καρπενησίου κατά τον Εμφύλιο.",
       "status": "inventory_only_not_extracted"
+    },
+    {
+      "source": "nis_archive_portal",
+      "target": "Αποχαρακτηρισμένα δελτία ΚΥΠ 1953–1959 και Ιουλίου–Αυγούστου 1974· έλεγχος μόνο δημοσίων θεσμικών μεταδεδομένων και υπογραφών αξιωματούχων, όχι φακέλων ιδιωτών.",
+      "status": "inventory_only_not_extracted"
+    },
+    {
+      "source": "kyp_foundation_manifold",
+      "target": "ΝΔ 2421/1953, 9.5.1953, ΦΕΚ Α 126/1953: ανάκτηση πρωτοτύπου και έλεγχος χωριστών πράξεων διορισμού.",
+      "status": "inventory_only_not_extracted"
     }
   ],
   "register_coverage": {
@@ -24732,6 +24844,20 @@
       "No new independent life-course bridges for Vlasis, Giovannis, Bitsios, Soulis",
       "No new IDEA/EENA/ESA source rows in this round",
       "No SQLite integration or browser QA"
+    ]
+  },
+  "research_round_liaison_2026_12_05": {
+    "base": "1a6df0873ac80130b6451c2f2b55bc1dd2d180ed",
+    "initial": {
+      "nodes": 1033,
+      "claims": 1446,
+      "sources": 81,
+      "candidates": 101
+    },
+    "limitations": [
+      "No canonical merges; no verified postwar bridge for Vlasis, Giovannis, Bitsios or Soulis",
+      "Original KYP appointment gazettes not located",
+      "No SQLite or browser QA in this change"
     ]
   }
 }
