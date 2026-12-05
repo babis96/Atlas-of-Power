@@ -1,0 +1,33 @@
+name: Official historical archive metadata census
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - official_archive_index.py
+      - .github/workflows/official-archive-index.yml
+permissions:
+  contents: write
+concurrency:
+  group: official-archive-index
+  cancel-in-progress: false
+jobs:
+  census:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python official_archive_index.py --out /tmp/official-archive-index.json
+      - run: |
+          test "$(git rev-parse HEAD)" = "$(git ls-remote origin refs/heads/main | cut -f1)"
+          cp /tmp/official-archive-index.json docs/official-archive-index.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/official-archive-index.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Publish validated official historical archive link inventory"
+          git push origin HEAD:main
