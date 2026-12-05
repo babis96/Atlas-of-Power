@@ -1,0 +1,30 @@
+name: EIE catalogue census
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - eie_catalogue.py
+      - test_eie_catalogue.py
+      - .github/workflows/eie-catalogue.yml
+permissions:
+  contents: write
+concurrency:
+  group: eie-catalogue
+  cancel-in-progress: false
+jobs:
+  census:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest -v test_eie_catalogue
+      - run: python3 eie_catalogue.py --out /tmp/eie-catalogue.json
+      - run: |
+          test "$(git rev-parse HEAD)" = "$(git ls-remote origin refs/heads/main | cut -f1)"
+          cp /tmp/eie-catalogue.json docs/eie-catalogue.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/eie-catalogue.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Publish validated EIE catalogue metadata census"
+          git push origin HEAD:main
