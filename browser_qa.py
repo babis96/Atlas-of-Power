@@ -149,4 +149,12 @@ class BrowserTests(unittest.TestCase):
         self.assertEqual(self.page.locator("#constitution-rows tr").count(),2)
         self.assertIn("1968",self.page.locator("#constitution-rows").inner_text())
         self.assertIn("1973",self.page.locator("#constitution-rows").inner_text())
+    def test_banking_explorer(self):
+        self.page.wait_for_function("document.querySelectorAll('#banking-rows tr').length === 14")
+        self.page.locator("#banking-kind").select_option("merged_into")
+        self.assertEqual(self.page.locator("#banking-rows tr").count(),3)
+        self.page.locator("#banking-kind").select_option("")
+        self.page.locator("#banking-search").fill("National Mortgage")
+        self.assertEqual(self.page.locator("#banking-rows tr").count(),1)
+        self.assertEqual(self.page.locator("#banking-rows a").get_attribute("href"),"https://archives.piop.gr/Default.aspx?id=965&lang=2&nt=18")
 if __name__=="__main__": unittest.main()
