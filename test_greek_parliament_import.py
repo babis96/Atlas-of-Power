@@ -12,7 +12,8 @@ class GreekHistoryTests(unittest.TestCase):
         data=b"name,role\nA,minister\n"
         sha=g.blob_sha(data)
         with sqlite3.connect(":memory:") as db,patch.object(g,"FILES",{"fixture":(sha,("name","role"))}):
-            with self.assertRaises(PermissionError): g.ingest(db,"fixture",data)
+            with patch.object(g,"APPROVED_BLOBS",frozenset()):
+                with self.assertRaises(PermissionError): g.ingest(db,"fixture",data)
             with patch.object(g,"APPROVED_BLOBS",frozenset([sha])):
                 g.ingest(db,"fixture",data)
                 g.ingest(db,"fixture",data)
