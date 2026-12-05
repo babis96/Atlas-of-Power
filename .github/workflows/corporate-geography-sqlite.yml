@@ -1,0 +1,29 @@
+name: Corporate geography additive publication
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/corporate-geography-sqlite.yml
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: python corporate_geography_sqlite.py --out /tmp/corporate.sqlite > /tmp/geo-report.json
+      - run: |
+          cat /tmp/geo-report.json
+          git diff --exit-code -- data/atlas.sqlite
+          cp /tmp/corporate.sqlite docs/ekt-corporate/corporate.sqlite
+          cp /tmp/geo-report.json docs/ekt-corporate/sqlite-report.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/ekt-corporate/corporate.sqlite docs/ekt-corporate/sqlite-report.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Publish additive corporate geography SQLite"
+          git pull --rebase origin main
+          git push origin HEAD:main
