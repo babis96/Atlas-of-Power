@@ -423,6 +423,16 @@
       "url": "https://themanifoldfiles.org/gr/documents/kentriki-ypiresia-pliroforion/",
       "kind": "document catalogue entry for ND 2421/1953 dated 9 May 1953; original PDF not checked",
       "rights": "metadata reference only"
+    },
+    "tseva_1974_copy": {
+      "url": "https://blogs.sch.gr/zoot_/files/2021/11/Porisma_Tseva.pdf",
+      "kind": "digital transcription of prosecutorial preliminary report dated 14 October 1974; PDF page 39 checked visually; not original signed archival copy",
+      "rights": "public institutional facts in original summaries"
+    },
+    "nis_release_20260401": {
+      "url": "https://www.nis.gr/el/historical-archive/6794",
+      "kind": "official EYP press release dated 1 April 2026; catalogue level",
+      "rights": "factual metadata only"
     }
   },
   "nodes": [
@@ -6939,6 +6949,19 @@
       "label": "Γενικό Αρχηγείο ΕΔΕΣ/ΕΟΕΑ",
       "kind": "organization",
       "identity_status": "source_local"
+    },
+    {
+      "id": "tseva1974:giovanis",
+      "label": "Θρασύβουλος Γιοβάνης",
+      "kind": "person",
+      "identity_status": "source_local",
+      "biographical_notes": [
+        {
+          "source": "tseva_1974_copy",
+          "text": "Το πόρισμα της 14.10.1974 τον αναφέρει ως ταξίαρχο, προηγουμένως συνταγματάρχη κατά το 1973. Δεν συνδέει τον αξιωματικό με τον ομώνυμο φοιτητή του 1944.",
+          "source_locator": "PDF page 39, item 10"
+        }
+      ]
     }
   ],
   "claims": [
@@ -24093,6 +24116,18 @@
           "edes_order_16445_1944",
           "inspector_register"
         ]
+      },
+      {
+        "ids": [
+          "tseva1974:giovanis",
+          "polytech_trial:16"
+        ],
+        "status": "strong_candidate",
+        "basis": "Matching name with spelling variant, military rank and judicial historical context. No automatic transfer of judicial outcomes to other identities.",
+        "evidence_sources": [
+          "tseva_1974_copy",
+          "giovannis_trial_secondary"
+        ]
       }
     ]
   },
@@ -24562,6 +24597,11 @@
       "source": "kyp_foundation_manifold",
       "target": "ΝΔ 2421/1953, 9.5.1953, ΦΕΚ Α 126/1953: ανάκτηση πρωτοτύπου και έλεγχος χωριστών πράξεων διορισμού.",
       "status": "inventory_only_not_extracted"
+    },
+    {
+      "source": "nis_release_20260401",
+      "target": "123 έγγραφα, περίπου 2.000 σελίδες, 1953–1959. Δύο θεματικές ενότητες· στόχος μόνο θεσμικά μεταδεδομένα, ημερομηνίες και δημόσια αξιώματα, όχι καταγραφή παρακολουθούμενων ιδιωτών.",
+      "status": "release_metadata_verified_documents_not_extracted"
     }
   ],
   "register_coverage": {
@@ -24858,6 +24898,37 @@
       "No canonical merges; no verified postwar bridge for Vlasis, Giovannis, Bitsios or Soulis",
       "Original KYP appointment gazettes not located",
       "No SQLite or browser QA in this change"
+    ]
+  },
+  "research_round_2026_12_05_followup": {
+    "base": "766ff907d9a70428706e5947c8b17af72addaa61",
+    "review": [
+      {
+        "name": "Θρασύβουλος Γιοβάνης",
+        "result": "military rank independently supported by reproduced preliminary report; student identity unresolved"
+      },
+      {
+        "name": "Γεώργιος Βλάσης",
+        "result": "no new postwar career bridge"
+      },
+      {
+        "name": "Φωκίων Μπίτσιος",
+        "result": "no independent appointment decree found"
+      },
+      {
+        "name": "Αναστάσιος Σούλης",
+        "result": "no career bridge; unrelated nineteenth-century author not linked"
+      }
+    ],
+    "fek": {
+      "year": 1953,
+      "issue": 126,
+      "series": "A",
+      "url": "https://api.et.gr/apiFEK/1/1953/126/pdf",
+      "status": "direct fetch failed; no original verified"
+    },
+    "limitations": [
+      "No additional verified roster rows; no identity merge; no private surveillance data imported"
     ]
   }
 }
