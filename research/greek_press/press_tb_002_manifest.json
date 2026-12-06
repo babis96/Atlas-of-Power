@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "base_registry": "registry.json",
+  "batch": "PRESS-TB-002",
+  "verified_on": "2026-12-06",
+  "files": [
+    {
+      "name": "gge_holdings_2023_sample.json",
+      "sha": "295459ffa8c797ac16a9f0796c66b4aa38af59ff",
+      "qa": "PASS",
+      "count": 21
+    },
+    {
+      "name": "esiea_holdings_2024_sample.json",
+      "sha": "0e8bbddd7a8dc31670bbd34904861be1e00e8f64",
+      "qa": "PASS",
+      "count": 48
+    },
+    {
+      "name": "gak_regional_title_claims.json",
+      "sha": "3043be4ca7c47d7d0a94e342cb3cf7ff4f464432",
+      "qa": "PASS",
+      "count": 66
+    },
+    {
+      "name": "gak_issue_attestations.json",
+      "sha": "ea50dd92f8fdd3fddf0a40d06ce702e91cf9ba1b",
+      "qa": "PASS",
+      "count": 6
+    }
+  ],
+  "counts": {
+    "gge_catalogue_records": 21,
+    "esiea_holding_rows": 48,
+    "gak_title_attestations": 66,
+    "gak_exact_issue_attestations": 6,
+    "prior_digital_issue_metadata": 3,
+    "canonical_title_count": null,
+    "new_graph_edges": 0
+  },
+  "sources": [
+    {
+      "id": "vikelaia",
+      "url": "https://vikelaia.gr/τμήμα-αρχείων-και-εφημερίδων-περιοδι/",
+      "digital_url": "https://vikelaia-epapers.heraklion.gr",
+      "mixed_titles": 575,
+      "volumes_approx": 5400,
+      "digital_volumes_approx": 300,
+      "digital_from": 1880,
+      "digital_to": 1990,
+      "access": "discovery only; review reuse rights"
+    }
+  ],
+  "endpoints": [
+    {
+      "source_id": "gak",
+      "url": "https://greekarchivesinventory.gak.gr/index.php/xr36-5hh3-rb2p%3Bdc?sf_format=xml",
+      "format": "Dublin Core XML",
+      "status": "advertised_export_fetch_failed"
+    },
+    {
+      "source_id": "media_gov",
+      "url": "https://opac.media.gov.gr/",
+      "status": "advertised_opac_not_tested"
+    },
+    {
+      "source_id": "parliament",
+      "url": "https://library.parliament.gr/Portals/6/pdf/digitalmicrofilms.pdf",
+      "status": "fetch_failed"
+    }
+  ],
+  "rules": [
+    "No bulk text or images",
+    "Holding dates are not continuous coverage",
+    "Candidate titles never merged on name alone",
+    "No graph relationships from catalogue roles without corroboration",
+    "No inferred issue from aggregate count"
+  ]
+}
