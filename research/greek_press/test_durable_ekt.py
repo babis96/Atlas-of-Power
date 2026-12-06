@@ -21,4 +21,8 @@ class Durable(unittest.TestCase):
         self.assertEqual(d.classify(row(1,'Απόκομμα εφημερίδας, περιοδικού')),'press_clipping_candidate')
         self.assertEqual(d.classify(row(1,'Letter')),'non_press_or_unclassified')
         self.assertEqual(d.classify(row(1,'http://semantics.gr/authorities/ekt-item-types/efhmerida')),'newspaper_candidate')
+    def test_extra_types(self):
+        self.assertEqual(d.classify(row(1,'http://semantics.gr/authorities/ekt-item-types/apokomma246')),'press_clipping_candidate')
+        self.assertEqual(d.classify(row(1,'http://semantics.gr/authorities/ekt-item-types/Newspaper-part')),'other_press_candidate')
+        self.assertEqual(d.classify(row(1,'Periodical')),'other_press_candidate')
 if __name__=='__main__': unittest.main()
