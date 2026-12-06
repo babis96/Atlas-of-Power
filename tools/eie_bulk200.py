@@ -41,17 +41,49 @@ class PageBlocks(HTMLParser):
         if not self.skip and tag in self.BLOCKS: self.parts.append("\n")
     def handle_data(self,data):
         if not self.skip: self.parts.append(data)
+class HeadingBounded(HTMLParser):
+    """Match the actual heading; do not rely on an outer article/main wrapper."""
+    def __init__(self,title):
+        super().__init__()
+        self.title=norm(" ".join(title.split()))
+        self.heading=None; self.heading_parts=[]; self.matches=0
+        self.active=False; self.parts=[]; self.skip=0
+    def handle_starttag(self,tag,attrs):
+        if tag in ("script","style"):
+            self.skip+=1
+        if tag in ("h1","h2") and not self.skip:
+            self.heading=tag; self.heading_parts=[]
+        if self.active and not self.skip and tag in PageBlocks.BLOCKS:
+            self.parts.append("\n")
+    def handle_endtag(self,tag):
+        if tag in ("script","style"):
+            self.skip=max(0,self.skip-1)
+        if tag==self.heading:
+            heading=norm(" ".join("".join(self.heading_parts).split()))
+            if heading==self.title:
+                self.matches+=1
+                self.active=True; self.parts=[]; self.skip=0
+            self.heading=None
+        if self.active and not self.skip and tag in PageBlocks.BLOCKS:
+            self.parts.append("\n")
+    def handle_data(self,data):
+        if self.skip: return
+        if self.heading: self.heading_parts.append(data)
+        if self.active: self.parts.append(data)
 def biography_body(html,title):
-    p=PageBlocks(); p.feed(html)
+    p=HeadingBounded(title); p.feed(html)
+    if p.matches!=1: raise ValueError("unique biography heading not established")
     lines=[" ".join(x.split()) for x in "".join(p.parts).splitlines() if x.strip()]
-    indices=[i for i,x in enumerate(lines) if norm(x)==norm(title)]
-    for i in indices:
-        end=next((j for j in range(i+1,len(lines)) if norm(lines[j]).startswith("βιβλιογραφια")),None)
-        if end is not None and end-i<=150:
-            body="\n".join(lines[i:end])
-            if len(body)>=150 and re.search(r"\b(?:18|19|20)\d{2}\b",body):
-                return body
-    raise ValueError("article identity/content not established")
+    end=next((j for j,x in enumerate(lines) if norm(x).startswith("βιβλιογραφια")),None)
+    if end is None or end>150:
+        raise ValueError("biography bibliography boundary not established")
+    body="\n".join([title]+lines[:end])
+    if len(body)<150 or not re.search(r"\b(?:18|19|20)\d{2}\b",body):
+        raise ValueError("biography body not established")
+    visible=norm(body)
+    if any(x in visible for x in ("access denied","verify you are human","captcha","just a moment","forbidden")):
+        raise ValueError("visible access restriction; stop")
+    return body
 def extract(html,title):
     p=Article(); p.feed(html)
     body="".join(p.parts)
@@ -61,7 +93,7 @@ def extract(html,title):
     candidates=[]
     for position, line in enumerate(re.split(r"\n+|[.!;](?=\s|$)",body), 1):
         line=" ".join(line.split())
-        if re.search(r"εκλεγ|εκλέγ|βουλευ|υπουργ|διοικητ|πρόεδρ|ιδρυ|ίδρυ|βιομηχαν",line,re.I):
+        if re.search(r"εκλεγ|βουλευ|υπουργ|διοικητ|προεδρ|ιδρυ|βιομηχαν",norm(line)):
             years=sorted(set(re.findall(r"\b(?:18|19|20)\d{2}\b",line)))
             if years:
                 kinds = []
@@ -107,7 +139,10 @@ def main():
     if not args.terms_reviewed: ap.error("confirm source terms before live retrieval")
     state["batch"]=batch; save(path,state)
     try:
-        robots=RobotFileParser(); robots.parse(fetch("https://"+HOST+"/robots.txt").splitlines())
+        robots_text=fetch("https://"+HOST+"/robots.txt")
+        if "<html" in robots_text.lower() or "<!doctype" in robots_text.lower():
+            raise ValueError("invalid robots response")
+        robots=RobotFileParser(); robots.parse(robots_text.splitlines())
     except Exception as exc:
         state["blocker"]={"stage":"robots","detail":str(exc)}
         save(path,state)
@@ -137,6 +172,8 @@ def main():
             records[url]={"status":"error","detail":str(exc)}
             failures+=1
         save(path,state)
+        if records[url].get("detail","").startswith("visible access restriction"):
+            state["blocker"]={"stage":"visible_access_restriction","url":url}; save(path,state); break
         if failures>=3:
             state["blocker"]={"stage":"consecutive_errors","count":failures}; save(path,state); break
         time.sleep(delay)
