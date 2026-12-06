@@ -1,0 +1,54 @@
+name: Greek Press streaming OAI and licensed OCR pilot
+on:
+  push:
+    branches: [greek-press-archive]
+    paths: ['.github/workflows/greek-press-014.yml']
+permissions:
+  contents: write
+concurrency:
+  group: greek-press-ekt-durable
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/greek-press-archive'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: greek-press-archive
+      - name: Install open source OCR dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-ell tesseract-ocr-eng python3-pil
+          tesseract --list-langs
+      - name: Offline regression tests
+        working-directory: research/greek_press
+        run: /usr/bin/python3 -m unittest -v test_press_014 test_probe_medusa_jsonld test_probe_medusa_rdf test_press_012 test_press_010 test_probe_press_sources test_audit_ekt test_durable_ekt
+      - name: Licensed OCR pilot
+        working-directory: research/greek_press
+        run: /usr/bin/python3 ocr_medusa_014.py
+      - name: Persist OCR pilot diagnostics
+        run: |
+          test "$(git branch --show-current)" = greek-press-archive
+          git config user.name "Atlas Press metadata bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add research/greek_press/qa_014/ocr_summary.json
+          git commit -m "Greek Press: licensed OCR pilot diagnostics"
+          git push origin HEAD:refs/heads/greek-press-archive
+      - name: Resume large OAI response streaming
+        working-directory: research/greek_press
+        run: python3 medusa_stream_014.py --pages 5
+      - name: Persist OAI results
+        run: |
+          git add research/greek_press/qa_014/oai_summary.json research/greek_press/targeted_probe_009/medusa_metadata.json
+          git commit -m "Greek Press: streaming OAI checkpoint 014"
+          git push origin HEAD:refs/heads/greek-press-archive
+      - name: Targeted newspaper IIIF metadata expansion
+        working-directory: research/greek_press
+        run: python3 expand_medusa_014.py
+      - name: Persist page-level index
+        run: |
+          git add research/greek_press/iiif_014/
+          git commit -m "Greek Press: targeted IIIF page metadata expansion"
+          git push origin HEAD:refs/heads/greek-press-archive
