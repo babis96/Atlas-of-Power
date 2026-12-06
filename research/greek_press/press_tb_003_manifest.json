@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "batch": "PRESS-TB-003",
+  "previous_manifest": "press_tb_002_manifest.json",
+  "files": [
+    "gge_toc_2023.json",
+    "esiea_2024_additional_rows.json",
+    "gak_naxos_collection_claims.json",
+    "auth_digitized_newspaper_section.json",
+    "parliament_additional_issue_metadata.json"
+  ],
+  "collector": "import_metadata.mjs",
+  "counts": {
+    "gge_toc_2023.json": 265,
+    "esiea_2024_additional_rows.json": 113,
+    "gak_naxos_collection_claims.json": 72,
+    "auth_digitized_newspaper_section.json": 26,
+    "parliament_additional_issue_metadata.json": 6
+  },
+  "raw_added": 482,
+  "possible_prior_gge_overlap": 21,
+  "canonical_titles": null,
+  "graph_edges_added": 0,
+  "qa": {
+    "unique_batch_ids": true,
+    "all_source_urls": true,
+    "prior_issue_handle_collision": false,
+    "parser_function_checks": "9/9 passed in JS runtime; standalone CLI not executed"
+  },
+  "source_status": [
+    {
+      "id": "media_gov",
+      "status": "complete visible TOC; body metadata incomplete",
+      "url": "https://media.gov.gr/archeio-efimeridon/"
+    },
+    {
+      "id": "esiea",
+      "status": "partial rows; Excel fetch failed",
+      "url": "https://www.vivliothikiesiea.gr/efimerides/"
+    },
+    {
+      "id": "gak",
+      "status": "HTML discovery succeeds; XML retrieval failed",
+      "url": "https://greekarchivesinventory.gak.gr/index.php/xr36-5hh3-rb2p%3Bdc?sf_format=xml"
+    },
+    {
+      "id": "parliament",
+      "status": "six additional item metadata records; RDF/XML export advertised not tested",
+      "url": "https://digitallibrary.parliament.gr/en/newspapers/collections/600dfbb6-8605-454a-a4be-466882083dba"
+    },
+    {
+      "id": "vikelaia",
+      "status": "search-index discovery only; page fetch failed",
+      "url": "https://vikelaia-epapers.heraklion.gr/εφημερίδες/"
+    },
+    {
+      "id": "nlg",
+      "status": "gov.gr service discovery; archive fetch failed",
+      "url": "https://efimeris.nlg.gr/ns/main.html"
+    },
+    {
+      "id": "auth",
+      "status": "26 listed titles; item rights not reviewed",
+      "url": "https://www.lib.auth.gr/"
+    }
+  ],
+  "network": "direct DNS failed; no live automated harvesting",
+  "rights": "metadata only; no fulltext storage; review source-specific reuse before wider automation"
+}
