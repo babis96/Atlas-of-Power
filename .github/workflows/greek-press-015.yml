@@ -1,0 +1,55 @@
+name: Greek Press image diagnostics and OCR 015
+on:
+  push:
+    branches: [greek-press-archive]
+    paths: ['.github/workflows/greek-press-015.yml']
+permissions:
+  contents: write
+concurrency:
+  group: greek-press-ekt-durable
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/greek-press-archive'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: greek-press-archive
+      - name: Install open source OCR
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-ell tesseract-ocr-eng python3-pil
+      - name: Offline QA
+        working-directory: research/greek_press
+        run: /usr/bin/python3 -m unittest -v test_image_probe_015 test_press_014 test_probe_medusa_jsonld
+      - name: Probe declared painting images and licensed OCR
+        working-directory: research/greek_press
+        run: /usr/bin/python3 image_probe_015.py
+      - name: Persist diagnostics
+        run: |
+          test "$(git branch --show-current)" = greek-press-archive
+          git config user.name "Atlas Press metadata bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add research/greek_press/qa_015/
+          git commit -m "Greek Press: image and OCR diagnostics 015"
+          git push origin HEAD:refs/heads/greek-press-archive
+      - name: Resume bounded OAI
+        working-directory: research/greek_press
+        run: python3 medusa_stream_014.py --pages 5
+      - name: Persist OAI
+        run: |
+          git add research/greek_press/qa_014/oai_summary.json research/greek_press/targeted_probe_009/medusa_metadata.json
+          git commit -m "Greek Press: OAI checkpoint 015"
+          git push origin HEAD:refs/heads/greek-press-archive
+      - name: Expand next ten newspaper manifests
+        working-directory: research/greek_press
+        run: python3 expand_medusa_014.py
+      - name: Persist expanded index
+        run: |
+          git add research/greek_press/iiif_014/
+          if ! git diff --cached --quiet; then
+            git commit -m "Greek Press: next newspaper IIIF index 015"
+            git push origin HEAD:refs/heads/greek-press-archive
+          fi
