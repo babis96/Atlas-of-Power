@@ -1,0 +1,45 @@
+name: Greek Press durable EKT
+on:
+  push:
+    branches: [greek-press-archive]
+    paths:
+      - '.github/workflows/greek-press-ekt-durable.yml'
+      - 'research/greek_press/ekt_batch_plan.json'
+concurrency:
+  group: greek-press-ekt-durable
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  collect:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/greek-press-archive'
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: greek-press-archive
+      - name: Fixture QA
+        working-directory: research/greek_press
+        run: python3 -m unittest -v test_durable_ekt
+      - name: Live collection and checkpoint
+        id: harvest
+        continue-on-error: true
+        run: python3 research/greek_press/durable_ekt.py --root research/greek_press/ekt_metadata --plan research/greek_press/ekt_batch_plan.json --metadata-rights-reviewed
+      - name: Persist metadata and checkpoint
+        if: steps.harvest.outcome == 'success' || steps.harvest.outcome == 'failure'
+        run: |
+          test "$(git branch --show-current)" = greek-press-archive
+          test -f research/greek_press/ekt_metadata/last_run.json
+          git config user.name "Atlas Press metadata bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- research/greek_press/ekt_metadata/
+          if ! git diff --cached --quiet; then
+            git commit -m "Greek Press: durable EKT metadata checkpoint"
+            git push origin HEAD:refs/heads/greek-press-archive
+          fi
+          echo "PERSISTED_HEAD $(git rev-parse HEAD)"
+          cat research/greek_press/ekt_metadata/last_run.json
+      - name: Report partial failure
+        if: steps.harvest.outcome == 'failure'
+        run: exit 1
