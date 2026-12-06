@@ -21,7 +21,7 @@ jobs:
         run: |
           python3 -m py_compile tools/eie_bulk200.py tools/test_eie_bulk200.py
           python3 -m unittest discover -s tools -p test_eie_bulk200.py -v
-      - name: Select 200 and fetch permitted biographies
+      - name: Resume exact 200-person checkpoint with corrected parser
         id: collect
         run: |
           python3 tools/eie_bulk200.py --limit 200 --checkpoint docs/eie-bulk200-checkpoint.json --plan
@@ -34,6 +34,7 @@ jobs:
             exit 0
           fi
           python3 -m json.tool docs/eie-bulk200-checkpoint.json > /dev/null
+          python3 -c 'import json; d=json.load(open("docs/eie-bulk200-checkpoint.json")); print("Checkpoint records:",len(d["records"]),"active batch:",len(d["batch"]),"blocker:",d.get("blocker"))'
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -- docs/eie-bulk200-checkpoint.json
