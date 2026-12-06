@@ -1,0 +1,33 @@
+name: Greek Press targeted source probe
+on:
+  push:
+    branches: [greek-press-archive]
+    paths: ['.github/workflows/greek-press-source-probe.yml']
+permissions:
+  contents: write
+concurrency:
+  group: greek-press-ekt-durable
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/greek-press-archive'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: greek-press-archive
+      - name: Tests and bounded official source probe
+        working-directory: research/greek_press
+        run: |
+          python3 -m unittest -v test_probe_press_sources
+          python3 probe_press_sources.py --out source_probe_009 --pages 3
+      - name: Persist results
+        run: |
+          test "$(git branch --show-current)" = greek-press-archive
+          git config user.name "Atlas Press metadata bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add research/greek_press/source_probe_009/
+          git commit -m "Greek Press: targeted source probe results"
+          git push origin HEAD:refs/heads/greek-press-archive
+          echo "PERSISTED_HEAD $(git rev-parse HEAD)"
