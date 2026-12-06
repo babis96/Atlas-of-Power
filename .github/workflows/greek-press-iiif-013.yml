@@ -1,0 +1,33 @@
+name: Greek Press IIIF metadata certification
+on:
+  push:
+    branches: [greek-press-archive]
+    paths: ['.github/workflows/greek-press-iiif-013.yml']
+permissions:
+  contents: write
+concurrency:
+  group: greek-press-ekt-durable
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/greek-press-archive'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: greek-press-archive
+      - name: Tests and bounded metadata probes
+        working-directory: research/greek_press
+        run: |
+          python3 -m unittest -v test_probe_medusa_rdf test_probe_medusa_jsonld test_press_012
+          python3 probe_medusa_rdf.py
+          python3 probe_medusa_jsonld.py
+      - name: Persist results
+        run: |
+          test "$(git branch --show-current)" = greek-press-archive
+          git config user.name "Atlas Press metadata bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add research/greek_press/rdf_013/ research/greek_press/iiif_013/
+          git commit -m "Greek Press: RDF and IIIF metadata diagnostics"
+          git push origin HEAD:refs/heads/greek-press-archive
