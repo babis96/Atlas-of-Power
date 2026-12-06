@@ -1,0 +1,25 @@
+name: Greek Press EKT bounded smoke
+on:
+  push:
+    branches: [greek-press-archive]
+    paths: ['.github/workflows/greek-press-ekt-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Live metadata only
+        run: |
+          python3 research/greek_press/harvest_ekt.py --db /tmp/ekt.sqlite --max-pages 3 --delay 3 --metadata-rights-reviewed
+          python3 - <<'PY'
+          import sqlite3, json
+          db=sqlite3.connect('/tmp/ekt.sqlite')
+          rows=[json.loads(r[0]) for r in db.execute('select body from metadata order by id')]
+          assert rows, 'zero live records'
+          print('LIVE_COUNT',len(rows))
+          for r in [r for r in rows if r.get('press_candidate')][:20]:
+              print('PRESS_METADATA',json.dumps(r,ensure_ascii=False))
+          PY
