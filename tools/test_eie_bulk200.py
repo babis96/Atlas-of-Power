@@ -37,4 +37,15 @@ class BulkTests(unittest.TestCase):
             self.assertEqual(saved["records"],{})
             self.assertEqual(saved["blocker"]["stage"],"robots")
 
+    def test_theme_fallback_and_bibliography_boundary(self):
+        html="<main><h1>Δοκιμή Βουλευτής</h1><div>1900-1980</div><p>Ο Δοκιμή Βουλευτής εξελέγη το 1952. "+"Ιστορική πληροφορία. "*12+"</p><h2>Βιβλιογραφία</h2><p>Βουλευτές 1999</p></main>"
+        result=m.extract(html,"Δοκιμή Βουλευτής")
+        self.assertTrue(result)
+        self.assertIn("1952",result[0]["years"])
+        self.assertFalse(any("1999" in x["years"] for x in result))
+    def test_fallback_requires_matching_title_and_boundary(self):
+        html="<main><h1>Δοκιμή Βουλευτής</h1><p>"+"Ιστορική πληροφορία 1952. "*30+"</p></main>"
+        with self.assertRaises(ValueError):
+            m.extract(html,"Δοκιμή Βουλευτής")
+
 if __name__=="__main__": unittest.main()
