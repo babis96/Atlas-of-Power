@@ -1,0 +1,67 @@
+name: Greek Press manifest-native OCR and bounded expansion 016
+on:
+  push:
+    branches: [greek-press-archive]
+    paths: ['.github/workflows/greek-press-016.yml']
+permissions:
+  contents: write
+concurrency:
+  group: greek-press-ekt-durable
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/greek-press-archive'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: greek-press-archive
+      - name: Install open-source OCR
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-ell tesseract-ocr-eng python3-pil
+      - name: Offline QA
+        working-directory: research/greek_press
+        run: |
+          /usr/bin/python3 -m unittest -v test_native_canvas_015b test_image_probe_015 test_press_014 test_probe_medusa_jsonld
+          python3 audit_medusa_016.py
+      - name: Manifest-native image diagnostics and OCR
+        working-directory: research/greek_press
+        run: /usr/bin/python3 native_canvas_015b.py
+      - name: Persist diagnostics
+        run: |
+          test "$(git branch --show-current)" = greek-press-archive
+          git config user.name "Atlas Press metadata bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add research/greek_press/qa_015b/ research/greek_press/qa_016/
+          git commit -m "Greek Press: manifest-native OCR and full offline QA 016"
+          git push origin HEAD:refs/heads/greek-press-archive
+      - name: Resume OAI and expand newspaper indexes serially
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd research/greek_press
+          # If the image server explicitly denied access, do not continue requesting its manifests.
+          if python3 -c 'import json,sys;sys.exit(0 if json.load(open("qa_015b/summary.json"))["access_gate_stop"] else 1)'; then
+            echo "Access restriction observed; stop further live collection"
+            exit 0
+          fi
+          python3 medusa_stream_014.py --pages 5
+          git add qa_014/oai_summary.json targeted_probe_009/medusa_metadata.json
+          git commit -m "Greek Press: OAI checkpoint 016"
+          git push origin HEAD:refs/heads/greek-press-archive
+          for batch in 1 2 3; do
+            python3 expand_medusa_014.py
+            python3 audit_medusa_016.py
+            git add iiif_014/ qa_016/
+            if ! git diff --cached --quiet; then
+              git commit -m "Greek Press: certified IIIF expansion 016 batch $batch"
+              git push origin HEAD:refs/heads/greek-press-archive
+            fi
+            # Stop rather than repeatedly retrying any failed items.
+            if python3 -c 'import json,sys;sys.exit(0 if any(x["status"]!="metadata_pass" for x in json.load(open("iiif_014/summary.json"))["items"]) else 1)'; then
+              echo "Partial failure: stop further batches"
+              break
+            fi
+          done
