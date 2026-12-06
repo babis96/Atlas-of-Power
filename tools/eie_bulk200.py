@@ -2,7 +2,7 @@
 """Conservative EIE retrieval queue. No automatic historical certification."""
 import argparse, hashlib, json, re, time
 from pathlib import Path
-from urllib.request import Request, urlopen
+from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.parse import urlsplit
 from urllib.robotparser import RobotFileParser
 from urllib.error import HTTPError
@@ -32,20 +32,30 @@ def extract(html,title):
     if not all(w in norm(body) for w in norm(title).split()) or len(body)<150:
         raise ValueError("article identity/content not established")
     candidates=[]
-    for line in re.split(r"[\n.!;]+",body):
+    for position, line in enumerate(re.split(r"[\n.!;]+",body), 1):
         line=" ".join(line.split())
         if re.search(r"εκλεγ|εκλέγ|βουλευ|υπουργ|διοικητ|πρόεδρ|ιδρυ|ίδρυ|βιομηχαν",line,re.I):
             years=sorted(set(re.findall(r"\b(?:18|19|20)\d{2}\b",line)))
             if years:
-                candidates.append({"years":years,"category":"public_role_candidate","evidence_sha256":hashlib.sha256(line.encode()).hexdigest(),"status":"needs_review"})
+                kinds = []
+                low=norm(line)
+                for pattern, kind in [("βουλευ|εκλεγ", "parliamentary"),("υπουργ", "government"),("διοικητ|προεδρ", "administration"),("ιδρυ|βιομηχαν", "economic")]:
+                    if re.search(pattern,low): kinds.append(kind)
+                candidates.append({"years":years,"category":"public_role_candidate","role_categories":kinds,"sentence_index":position,"evidence_sha256":hashlib.sha256(line.encode()).hexdigest(),"status":"needs_review"})
     return candidates
 def save(path,data):
     temp=path.with_suffix(".tmp")
     temp.write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     temp.replace(path)
+class SameHostRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if urlsplit(newurl).scheme != "https" or urlsplit(newurl).hostname != HOST:
+            raise ValueError("redirect outside allowed source")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
 def fetch(url):
     if urlsplit(url).hostname!=HOST or urlsplit(url).scheme!="https": raise ValueError("unexpected URL")
-    with urlopen(Request(url,headers={"User-Agent":AGENT}),timeout=25) as r:
+    with build_opener(SameHostRedirect()).open(Request(url,headers={"User-Agent":AGENT}),timeout=25) as r:
         if urlsplit(r.geturl()).hostname!=HOST: raise ValueError("redirect outside source")
         raw=r.read(2000001)
         if len(raw)>2000000: raise ValueError("response too large")
@@ -68,21 +78,42 @@ def main():
     if args.plan:
         print(json.dumps({"selected":len(batch),"first":lookup[batch[0]]["title"] if batch else None,"last":lookup[batch[-1]]["title"] if batch else None},ensure_ascii=False)); return
     if not args.terms_reviewed: ap.error("confirm source terms before live retrieval")
-    robots=RobotFileParser(); robots.parse(fetch("https://"+HOST+"/robots.txt").splitlines())
     state["batch"]=batch; save(path,state)
+    try:
+        robots=RobotFileParser(); robots.parse(fetch("https://"+HOST+"/robots.txt").splitlines())
+    except Exception as exc:
+        state["blocker"]={"stage":"robots","detail":str(exc)}
+        save(path,state)
+        print(json.dumps({"selected":len(batch),"retrieved":0,"certified":0,"blocker":state["blocker"]}))
+        return 2
+    state.pop("blocker",None)
+    rate=robots.request_rate(AGENT) or robots.request_rate("*")
+    delay=max(2,robots.crawl_delay(AGENT) or robots.crawl_delay("*") or 0,rate.seconds/rate.requests if rate and rate.requests else 0)
+    if delay>60:
+        state["blocker"]={"stage":"crawl_delay","seconds":delay}; save(path,state); return 2
+    time.sleep(delay)
+    failures=0
     for url in batch:
         if records.get(url,{}).get("status")=="retrieved_unreviewed": continue
-        if not robots.can_fetch(AGENT,url): print("robots denied; stopping"); break
+        if not robots.can_fetch(AGENT,url):
+            state["blocker"]={"stage":"robots_denied","url":url}; save(path,state); break
         try:
             html=fetch(url); candidates=extract(html,lookup[url]["title"])
-            records[url]={"title":lookup[url]["title"],"status":"retrieved_unreviewed","sha256":hashlib.sha256(html.encode()).hexdigest(),"candidates":candidates}
+            records[url]={"title":lookup[url]["title"],"url":url,"status":"retrieved_unreviewed","sha256":hashlib.sha256(html.encode()).hexdigest(),"candidates":candidates}
+            failures=0
         except HTTPError as exc:
             records[url]={"status":"http_error","code":exc.code}; save(path,state)
-            if exc.code in (401,403,429,503): break
+            if exc.code in (401,403,429,503):
+                state["blocker"]={"stage":"http","code":exc.code,"url":url}; save(path,state); break
+            failures+=1
         except Exception as exc:
             records[url]={"status":"error","detail":str(exc)}
-        save(path,state); time.sleep(max(2,robots.crawl_delay(AGENT) or 0))
+            failures+=1
+        save(path,state)
+        if failures>=3:
+            state["blocker"]={"stage":"consecutive_errors","count":failures}; save(path,state); break
+        time.sleep(delay)
     done=sum(records.get(u,{}).get("status")=="retrieved_unreviewed" for u in batch)
-    print(json.dumps({"selected":len(batch),"retrieved":done,"certified":0}))
+    print(json.dumps({"selected":len(batch),"retrieved":done,"failed":sum(records.get(u,{}).get("status") in ("error","http_error") for u in batch),"candidates":sum(len(records.get(u,{}).get("candidates",[])) for u in batch),"certified":0,"blocker":state.get("blocker")}))
     if done==len(batch): state["batch"]=[]; save(path,state)
-if __name__=="__main__": main()
+if __name__=="__main__": raise SystemExit(main())
