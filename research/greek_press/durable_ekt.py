@@ -3,17 +3,17 @@ import argparse, hashlib, json, pathlib, sqlite3, tempfile, time, unicodedata, s
 from collections import Counter
 import harvest_ekt as h
 
-SETS = ('venizelosdig', 'ELIA', 'EDIK', 'KEINE')
+SETS = ('venizelosdig', 'ELIA', 'EDIK', 'KEINE', 'DigEpiroticStud', 'dig_ASKI', 'Palaiofaliro', 'ASKIrep')
 def fold(value):
     return ''.join(c for c in unicodedata.normalize('NFD', value.casefold()) if not unicodedata.combining(c)).replace('ς','σ')
 def classify(row):
     t = [fold(x) for x in row.get('types', [])]
     codes = {x.rsplit('/',1)[-1] for x in t if x.startswith('http')}
-    if 'apokomma' in codes or any('press clipping' in x or 'αποκομμ' in x for x in t):
+    if codes.intersection({'apokomma','apokomma246'}) or any('press clipping' in x or 'αποκομμ' in x for x in t):
         return 'press_clipping_candidate'
     if 'efhmerida' in codes or any(x in ('newspaper','newspapers','εφημεριδα','εφημεριδεσ') for x in t):
         return 'newspaper_candidate'
-    if any('εφημερ' in x or 'newspaper' in x for x in t):
+    if 'newspaper-part' in codes or any('εφημερ' in x or 'newspaper' in x or 'periodical' in x or 'περιοδικο' in x for x in t):
         return 'other_press_candidate'
     return 'non_press_or_unclassified'
 def canonical(row):
