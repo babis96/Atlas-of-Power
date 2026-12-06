@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "batch": "PRESS-TB-004",
+  "previous_manifest": "press_tb_003_manifest.json",
+  "files": [
+    "gak_naxos_coded_holdings.json",
+    "esiea_rows_80_112.json",
+    "parliament_press_objects_004.json"
+  ],
+  "source_registry": "ekt_open_metadata_sources.json",
+  "collector": "harvest_ekt.py",
+  "new_records": 109,
+  "total_raw_records": 735,
+  "counts": {
+    "gge_holdings_2023_sample.json": 21,
+    "esiea_holdings_2024_sample.json": 48,
+    "gak_regional_title_claims.json": 66,
+    "gak_issue_attestations.json": 6,
+    "gge_toc_2023.json": 265,
+    "esiea_2024_additional_rows.json": 113,
+    "gak_naxos_collection_claims.json": 72,
+    "auth_digitized_newspaper_section.json": 26,
+    "parliament_additional_issue_metadata.json": 6,
+    "gak_naxos_coded_holdings.json": 71,
+    "esiea_rows_80_112.json": 33,
+    "parliament_press_objects_004.json": 5
+  },
+  "qa": {
+    "all_ids_unique": true,
+    "previous_baseline_reconciled": true,
+    "all_new_ids_unique": true,
+    "handle_collision": false
+  },
+  "collector_fixture_qa": "9 checks passed locally; live fetch failed DNS; no imported OAI records",
+  "collector_live_status": "blocked",
+  "canonical_titles": null,
+  "graph_edges_added": 0,
+  "remaining": [
+    "GGE body metadata",
+    "ESIEA missing rows",
+    "GAK broader collection coverage and XML",
+    "Parliament RDF actual retrieval",
+    "AUTH individual objects and rights",
+    "EKT live OAI sample and type mapping"
+  ],
+  "notes": "Aggregate issue counts, source registrations and synthetic tests excluded from record totals. No fulltext saved."
+}
