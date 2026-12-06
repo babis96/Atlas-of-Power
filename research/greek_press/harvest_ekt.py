@@ -28,7 +28,7 @@ def parse_page(data, dataset):
         types = vals('.//dc:type','.//dct:type')
         labels = ' '.join(types).casefold()
         candidate = any(k in labels for k in ('newspaper','press clipping','εφημερ','απόκομμα τύπου','αποκόμμα'))
-        rows.append({'id':ident,'deleted':False,'dataset':dataset,'titles':titles,'types':types,'dates':vals('.//dc:date','.//dct:issued','.//dct:created'),'source_links':vals('.//edm:isShownAt'),'item_rights':vals('.//edm:rights'),'press_candidate':candidate,'metadata_license':'CC0-1.0','source_url':'https://data-admin.ekt.gr/dataset/'+dataset})
+        rows.append({'id':ident,'deleted':False,'dataset':dataset,'titles':titles,'types':types,'dates':vals('.//dc:date','.//dct:issued','.//dct:created'),'source_links':vals('.//edm:isShownAt'),'item_rights':vals('.//edm:rights'),'press_candidate':candidate,'metadata_license':'CC0-1.0','source_url':'https://data-admin.ekt.gr/dataset/'+dataset.lower()})
     token = listing.findtext('o:resumptionToken', default='', namespaces=NS).strip()
     return rows, token
 
@@ -44,7 +44,7 @@ def store(db,dataset,rows,token):
         db.execute('INSERT OR REPLACE INTO progress VALUES (?,?,?)',(dataset,token,int(not token)))
 
 def harvest(db, dataset, max_pages, delay):
-    if dataset != 'venizelosdig': raise ValueError('only documented endpoint approved')
+    if dataset not in {'venizelosdig', 'ELIA', 'EDIK', 'KEINE'}: raise ValueError('only documented endpoints approved')
     state=db.execute('SELECT token,done FROM progress WHERE dataset=?',(dataset,)).fetchone()
     if state and state[1]: return 0
     token=state[0] if state else ''
