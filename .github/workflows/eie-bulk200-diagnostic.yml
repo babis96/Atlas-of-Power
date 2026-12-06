@@ -1,0 +1,20 @@
+name: EIE bulk one-page diagnostic
+on:
+  push:
+    branches: [eie-next-20261206]
+    paths:
+      - '.github/workflows/eie-bulk200-diagnostic.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: eie-bulk200-eie-next-20261206
+  cancel-in-progress: false
+jobs:
+  diagnose:
+    if: github.ref == 'refs/heads/eie-next-20261206' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/eie_bulk200_diagnose.py
