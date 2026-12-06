@@ -17,4 +17,7 @@ jobs:
     timeout-minutes: 3
     steps:
       - uses: actions/checkout@v4
-      - run: python3 tools/eie_bulk200_diagnose.py
+      - name: Offline regression suite
+        run: python3 -m unittest discover -s tools -p test_eie_bulk200.py -v
+      - name: One-page live extraction validation
+        run: python3 tools/eie_bulk200_diagnose.py
