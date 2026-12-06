@@ -1,0 +1,42 @@
+name: EIE bulk 200
+on:
+  push:
+    branches: [eie-next-20261206]
+    paths:
+      - '.github/workflows/eie-bulk200.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: eie-bulk200-eie-next-20261206
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.ref == 'refs/heads/eie-next-20261206' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Offline collector QA
+        run: |
+          python3 -m py_compile tools/eie_bulk200.py tools/test_eie_bulk200.py
+          python3 -m unittest discover -s tools -p test_eie_bulk200.py -v
+      - name: Select 200 and fetch permitted biographies
+        id: collect
+        run: |
+          python3 tools/eie_bulk200.py --limit 200 --checkpoint docs/eie-bulk200-checkpoint.json --plan
+          timeout 25m python3 tools/eie_bulk200.py --limit 200 --checkpoint docs/eie-bulk200-checkpoint.json --terms-reviewed
+      - name: Save actual checkpoint, even on access failure
+        if: always() && steps.collect.outcome != 'skipped'
+        run: |
+          if [ ! -f docs/eie-bulk200-checkpoint.json ]; then
+            echo "No checkpoint was produced"
+            exit 0
+          fi
+          python3 -m json.tool docs/eie-bulk200-checkpoint.json > /dev/null
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- docs/eie-bulk200-checkpoint.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Save EIE bulk retrieval checkpoint (unreviewed candidates only)"
+          git push origin HEAD:refs/heads/eie-next-20261206
