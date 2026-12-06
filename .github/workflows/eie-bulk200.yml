@@ -21,7 +21,7 @@ jobs:
         run: |
           python3 -m py_compile tools/eie_bulk200.py tools/test_eie_bulk200.py
           python3 -m unittest discover -s tools -p test_eie_bulk200.py -v
-      - name: Resume exact 200-person checkpoint with corrected parser
+      - name: Resume 200-person checkpoint after successful live parser validation
         id: collect
         run: |
           python3 tools/eie_bulk200.py --limit 200 --checkpoint docs/eie-bulk200-checkpoint.json --plan
