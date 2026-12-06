@@ -26,13 +26,40 @@ class Article(HTMLParser):
         if tag in ("script","style","nav","footer"): self.skip=max(0,self.skip-1)
     def handle_data(self,data):
         if self.depth and not self.skip: self.parts.append(data)
+class PageBlocks(HTMLParser):
+    """Fallback for themes that put the biography outside an article tag."""
+    BLOCKS={"h1","h2","h3","h4","p","div","section","li","br","main","article"}
+    SKIP={"script","style","nav","footer","aside"}
+    def __init__(self):
+        super().__init__()
+        self.parts=[]; self.skip=0
+    def handle_starttag(self,tag,attrs):
+        if tag in self.SKIP: self.skip+=1
+        if not self.skip and tag in self.BLOCKS: self.parts.append("\n")
+    def handle_endtag(self,tag):
+        if tag in self.SKIP: self.skip=max(0,self.skip-1)
+        if not self.skip and tag in self.BLOCKS: self.parts.append("\n")
+    def handle_data(self,data):
+        if not self.skip: self.parts.append(data)
+def biography_body(html,title):
+    p=PageBlocks(); p.feed(html)
+    lines=[" ".join(x.split()) for x in "".join(p.parts).splitlines() if x.strip()]
+    indices=[i for i,x in enumerate(lines) if norm(x)==norm(title)]
+    for i in indices:
+        end=next((j for j in range(i+1,len(lines)) if norm(lines[j]).startswith("βιβλιογραφια")),None)
+        if end is not None and end-i<=150:
+            body="\n".join(lines[i:end])
+            if len(body)>=150 and re.search(r"\b(?:18|19|20)\d{2}\b",body):
+                return body
+    raise ValueError("article identity/content not established")
 def extract(html,title):
     p=Article(); p.feed(html)
     body="".join(p.parts)
     if not all(w in norm(body) for w in norm(title).split()) or len(body)<150:
-        raise ValueError("article identity/content not established")
+        body=biography_body(html,title)
+    body=re.split(r"(?im)^\s*Βιβλιογραφία\b",body,maxsplit=1)[0]
     candidates=[]
-    for position, line in enumerate(re.split(r"[\n.!;]+",body), 1):
+    for position, line in enumerate(re.split(r"\n+|[.!;](?=\s|$)",body), 1):
         line=" ".join(line.split())
         if re.search(r"εκλεγ|εκλέγ|βουλευ|υπουργ|διοικητ|πρόεδρ|ιδρυ|ίδρυ|βιομηχαν",line,re.I):
             years=sorted(set(re.findall(r"\b(?:18|19|20)\d{2}\b",line)))
@@ -41,7 +68,7 @@ def extract(html,title):
                 low=norm(line)
                 for pattern, kind in [("βουλευ|εκλεγ", "parliamentary"),("υπουργ", "government"),("διοικητ|προεδρ", "administration"),("ιδρυ|βιομηχαν", "economic")]:
                     if re.search(pattern,low): kinds.append(kind)
-                candidates.append({"years":years,"category":"public_role_candidate","role_categories":kinds,"sentence_index":position,"evidence_sha256":hashlib.sha256(line.encode()).hexdigest(),"status":"needs_review"})
+                candidates.append({"years":years,"category":"public_role_candidate","role_categories":kinds,"sentence_index":position,"date_tokens":re.findall(r"\b\d{1,2}[./-]\d{1,2}[./-](?:18|19|20)\d{2}\b",line),"negative_outcome_possible":bool(re.search(r"χωρις να εκλεγ|δεν εκλεγ|δεν εξελεγ|ανεπιτυχ",low)),"evidence_sha256":hashlib.sha256(line.encode()).hexdigest(),"status":"needs_review"})
     return candidates
 def save(path,data):
     temp=path.with_suffix(".tmp")
@@ -116,4 +143,5 @@ def main():
     done=sum(records.get(u,{}).get("status")=="retrieved_unreviewed" for u in batch)
     print(json.dumps({"selected":len(batch),"retrieved":done,"failed":sum(records.get(u,{}).get("status") in ("error","http_error") for u in batch),"candidates":sum(len(records.get(u,{}).get("candidates",[])) for u in batch),"certified":0,"blocker":state.get("blocker")}))
     if done==len(batch): state["batch"]=[]; save(path,state)
+    else: return 2
 if __name__=="__main__": raise SystemExit(main())
