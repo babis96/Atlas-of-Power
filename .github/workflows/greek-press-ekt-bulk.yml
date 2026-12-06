@@ -1,0 +1,54 @@
+name: Greek Press EKT bounded bulk
+on:
+  push:
+    branches: [greek-press-archive]
+    paths: ['.github/workflows/greek-press-ekt-bulk.yml']
+concurrency:
+  group: greek-press-ekt-durable
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  collect:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/greek-press-archive'
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: greek-press-archive
+      - name: Fixture QA
+        working-directory: research/greek_press
+        run: python3 -m unittest -v test_durable_ekt
+      - name: Bounded serial harvest with durable commits
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git branch --show-current)" = greek-press-archive
+          git config user.name "Atlas Press metadata bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          start=$SECONDS
+          for round in $(seq 0 10); do
+            if (( SECONDS - start > 4500 )); then
+              echo 'SOFT_TIME_LIMIT: previously committed batches retained'
+              break
+            fi
+            if (( round == 0 )); then
+              printf '%s\n' '{"DigEpiroticStud":1,"venizelosdig":1,"ELIA":1,"EDIK":1,"KEINE":1}' >/tmp/ekt-bulk-plan.json
+            else
+              printf '%s\n' '{"DigEpiroticStud":8,"venizelosdig":3,"ELIA":4,"EDIK":2,"KEINE":3}' >/tmp/ekt-bulk-plan.json
+            fi
+            rc=0
+            python3 research/greek_press/durable_ekt.py --root research/greek_press/ekt_metadata --plan /tmp/ekt-bulk-plan.json --metadata-rights-reviewed || rc=$?
+            test -f research/greek_press/ekt_metadata/last_run.json
+            git add -- research/greek_press/ekt_metadata/
+            if ! git diff --cached --quiet; then
+              git commit -m "Greek Press: bulk EKT round $round checkpoint"
+              git push origin HEAD:refs/heads/greek-press-archive
+            fi
+            echo "BULK_ROUND $round PERSISTED_HEAD $(git rev-parse HEAD)"
+            if (( rc != 0 )); then
+              echo 'Partial source failure: stopping further requests'
+              exit "$rc"
+            fi
+          done
