@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "batch": "PRESS-TB-009",
+  "previous_manifest": "press_tb_008_manifest.json",
+  "baseline": {
+    "general_oai": 18843,
+    "press_candidates": 3179
+  },
+  "new_targeted_catalogue_records": 42,
+  "medusa_oai_records": 300,
+  "combined_raw_oai": 19143,
+  "qa": {
+    "medusa_count": 300,
+    "unique_ids": 300,
+    "all_correct_provider": true,
+    "all_no_fulltext": true,
+    "all_metadata_CC0": true,
+    "checkpoint_present": true,
+    "classes": {
+      "newspaper_candidate": 52,
+      "non_press_or_unclassified": 226,
+      "periodical": 22
+    },
+    "targeted_count": 42,
+    "targeted_unique_ids": 42
+  },
+  "commits": {
+    "targeted_holdings": "684aceb1ec677915c434f2012e5c00a2b2956fd2",
+    "probe_results": "02669a1e1c73674d4833583dfa98654e60558eb5"
+  },
+  "workflows": [
+    {
+      "id": 47599491497,
+      "conclusion": "success",
+      "meaning": "Tests and diagnostics; NLG HTTP 500 and Parliament response too large"
+    },
+    {
+      "id": 47599804596,
+      "conclusion": "success",
+      "meaning": "Live Medusa OAI retrieval and persistent checkpoint; Vikelaia catalogue structure verified"
+    }
+  ],
+  "source_priorities": [
+    {
+      "source": "Medusa",
+      "status": "live OAI verified",
+      "next": "resume checkpoint, classify source-specific newspaper collection, inspect dates and volume granularity"
+    },
+    {
+      "source": "Vikelaia",
+      "status": "live catalogue HTML verified",
+      "next": "inspect public form and pagination and review metadata reuse terms before bounded enumeration"
+    },
+    {
+      "source": "Parliament",
+      "status": "official XLSX verified 319022607 bytes",
+      "next": "review rights and bounded streaming read of workbook structure, no source copy committed"
+    },
+    {
+      "source": "NLG",
+      "status": "HTTP 500",
+      "next": "verify advertised endpoints and newspaper scope"
+    },
+    {
+      "source": "Anemi Radamanthys",
+      "status": "standards support, live endpoint unverified"
+    },
+    {
+      "source": "Korais / Press Museum",
+      "status": "catalogue discovery only, no verified bulk interface"
+    }
+  ],
+  "limitations": [
+    "No individual-issue count inferred from OAI labels or bound volumes.",
+    "300 Medusa metadata records include non-press records.",
+    "No fulltext or images downloaded for reuse; no graph edges imported.",
+    "Thousands of individual issues target not achieved.",
+    "Cross-provider deduplication of actual issues remains unresolved."
+  ]
+}
