@@ -1,0 +1,250 @@
+{
+  "schema_version": 1,
+  "scope": {
+    "core": "Newspapers published in Greece, including historical territories with publication-time geography",
+    "supplementary": "Greek diaspora and foreign press about Greece; separate coverage totals",
+    "date_start": 1784,
+    "coverage_denominator": null
+  },
+  "rules": {
+    "identity": "Do not merge on title alone; use publication place, edition history, publisher and date span",
+    "coverage": "Separate titles, issues, holdings, searchable OCR and manually checked evidence",
+    "rights": "Default metadata and links only; no bulk downloading without explicit permission",
+    "evidence": "Publisher fields are catalogue claims, not independently established graph edges; require page-level validation before import"
+  },
+  "sources": [
+    {
+      "id": "parliament",
+      "name": "Βιβλιοθήκη Βουλής",
+      "url": "https://digitallibrary.parliament.gr/en/newspapers/communities/e1523e36-269c-4131-af89-45f14e706081",
+      "terms_url": "https://digitallibrary.parliament.gr/en/terms",
+      "access_policy": "item metadata and permitted viewing; no bulk content storage; review item rights",
+      "reported": {
+        "mixed_titles": 3000,
+        "mixed_issues": 1300000,
+        "mixed_pages": 14000000
+      },
+      "verified_on": "2026-12-06",
+      "bulk_content_ingestion": false
+    },
+    {
+      "id": "elia",
+      "name": "ΕΛΙΑ-ΜΙΕΤ",
+      "url": "https://archives1922.gak.gr/index.php/u-30",
+      "terms_url": null,
+      "access_policy": "holdings discovery; check item rights",
+      "reported": {
+        "mixed_titles_approx": 10000
+      },
+      "verified_on": "2026-12-06",
+      "bulk_content_ingestion": false
+    },
+    {
+      "id": "press_museum",
+      "name": "Μουσείο Τύπου Πάτρας",
+      "url": "https://www.esiepin.gr/mouseio-tipou/",
+      "terms_url": null,
+      "access_policy": "holdings and digital discovery; check reuse",
+      "reported": {
+        "newspaper_titles_reported": 1300,
+        "mixed_digitized_pages_over": 303000,
+        "figures_source": "https://media.gov.gr/dimitris-galamatis-i-geniki-grammateia-epikoinonias-kai-enimerosis-stirizei-kai-enischyei-to-mouseio-typou-tis-patras/"
+      },
+      "verified_on": "2026-12-06",
+      "bulk_content_ingestion": false
+    },
+    {
+      "id": "nlg",
+      "name": "Εθνική Βιβλιοθήκη",
+      "url": "https://www.gov.gr/el/services/1001727/psephiake-bibliotheke-ephemeridon-kai-periodikou-tupou",
+      "terms_url": null,
+      "access_policy": "search by date and text; check item rights",
+      "reported": {},
+      "verified_on": "2026-12-06",
+      "bulk_content_ingestion": false
+    },
+    {
+      "id": "aski",
+      "name": "ΑΣΚΙ",
+      "url": "https://old.askiarchives.eu/paran.aspx",
+      "terms_url": "https://old.askiarchives.eu/",
+      "access_policy": "targeted viewing only; systematic storage prohibited",
+      "reported": {
+        "front_pages_approx": 12500,
+        "from": 1936,
+        "to": 1974
+      },
+      "verified_on": "2026-12-06",
+      "bulk_content_ingestion": false
+    },
+    {
+      "id": "media_gov",
+      "name": "ΓΓΕΕ",
+      "url": "https://media.gov.gr/archeio-efimeridon/",
+      "terms_url": "https://media.gov.gr/archeio-efimeridon/",
+      "access_policy": "catalogue; onsite appointment for historic archive",
+      "reported": {
+        "titles_over": 280,
+        "from": 1902
+      },
+      "verified_on": "2026-12-06",
+      "bulk_content_ingestion": false
+    },
+    {
+      "id": "esiea",
+      "name": "ΕΣΗΕΑ",
+      "url": "https://www.vivliothikiesiea.gr/efimerides/",
+      "terms_url": null,
+      "access_policy": "catalogue Excel; content by contact",
+      "reported": {},
+      "verified_on": "2026-12-06",
+      "bulk_content_ingestion": false
+    },
+    {
+      "id": "gak",
+      "name": "ΓΑΚ",
+      "url": "https://greekarchivesinventory.gak.gr/index.php/informationobject/browse?languages=el&sf_culture=en&sort=lastUpdated&sortDir=asc&subjects=1022&topLod=0&view=card",
+      "terms_url": null,
+      "access_policy": "holdings discovery",
+      "reported": {},
+      "verified_on": "2026-12-06",
+      "bulk_content_ingestion": false
+    },
+    {
+      "id": "searchculture",
+      "name": "SearchCulture",
+      "url": "https://www.searchculture.gr/aggregator/portal/interoperability",
+      "terms_url": null,
+      "access_policy": "documented API requires personal key; filter item rights",
+      "reported": {},
+      "verified_on": "2026-12-06",
+      "bulk_content_ingestion": false
+    },
+    {
+      "id": "loc",
+      "name": "Library of Congress",
+      "url": "https://guides.loc.gov/greek-newspapers-in-the-library-of-congress/Online-Resources",
+      "terms_url": null,
+      "access_policy": "international discovery guide",
+      "reported": {},
+      "verified_on": "2026-12-06",
+      "bulk_content_ingestion": false
+    },
+    {
+      "id": "national_gallery",
+      "name": "Εθνική Πινακοθήκη",
+      "url": "https://library.nationalgallery.gr/el/cifiopoiimena_ar8ra_efimeridon/index.html",
+      "terms_url": null,
+      "access_policy": "article discovery; check rights",
+      "reported": {
+        "from": 1900,
+        "to": 1970
+      },
+      "verified_on": "2026-12-06",
+      "bulk_content_ingestion": false
+    },
+    {
+      "id": "eie",
+      "name": "Εγκυκλοπαίδεια Ελληνικού Τύπου",
+      "url": "https://helios.eie.gr/helios/handle/10442/16634",
+      "terms_url": null,
+      "access_policy": "bibliographic research; no wholesale copying",
+      "reported": {
+        "volumes": 4,
+        "from": 1784,
+        "to": 1974,
+        "volume_urls": [
+          "https://helios.eie.gr/helios/handle/10442/16635",
+          "https://helios.eie.gr/helios/handle/10442/16636",
+          "https://helios.eie.gr/helios/handle/10442/16637"
+        ]
+      },
+      "verified_on": "2026-12-06",
+      "bulk_content_ingestion": false
+    },
+    {
+      "id": "chania",
+      "name": "Δημοτική Βιβλιοθήκη Χανίων",
+      "url": "https://librarychania.gr/συλλογεσ/εφημερίδεσ/",
+      "terms_url": null,
+      "access_policy": "onsite holdings discovery",
+      "reported": {},
+      "verified_on": "2026-12-06",
+      "bulk_content_ingestion": false
+    },
+    {
+      "id": "patras_library",
+      "name": "Δημοτική Βιβλιοθήκη Πατρών",
+      "url": "https://www.aboutlibraries.gr/libraries/handle/20.500.12777/lib_2649",
+      "terms_url": null,
+      "access_policy": "holdings and partial digital discovery",
+      "reported": {},
+      "verified_on": "2026-12-06",
+      "bulk_content_ingestion": false
+    },
+    {
+      "id": "dol",
+      "name": "ΔΟΛ ιστορικό αρχείο",
+      "url": "https://www.bankofgreece.gr/en/the-bank/culture/library/electronic-resources",
+      "terms_url": null,
+      "access_policy": "authenticated access; no bypass",
+      "reported": {},
+      "verified_on": "2026-12-06",
+      "bulk_content_ingestion": false
+    }
+  ],
+  "issues": [
+    {
+      "title": "ΣΑΛΠΙΓΞ ΕΛΛΗΝΙΚΗ",
+      "place": "ΚΑΛΑΜΑΤΑ",
+      "date": "1821-08-01",
+      "issue": "1",
+      "edition": "1",
+      "publisher": null,
+      "handle": "https://hdl.handle.net/20.500.14199/10331692",
+      "url": "https://digitallibrary.parliament.gr/en/newspapers/items/203ffcac-b33c-41e3-ade8-9d27a013e322",
+      "source_id": "parliament",
+      "verified_on": "2026-12-06",
+      "status": "catalogue_metadata_verified",
+      "ocr_quality": "not_certified",
+      "fulltext_stored": false
+    },
+    {
+      "title": "ΚΑΘΗΜΕΡΙΝΑ ΝΕΑ",
+      "place": "ΑΘΗΝΑ",
+      "date": "1944-10-28",
+      "issue": "58",
+      "edition": "1",
+      "publisher": "ΛΟΥΚΗΣ ΑΚΡΙΤΑΣ",
+      "handle": "https://hdl.handle.net/20.500.14199/8218612",
+      "url": "https://digitallibrary.parliament.gr/en/newspapers/items/3cfd348f-21cc-41e2-8a9c-66df29f9f07a",
+      "source_id": "parliament",
+      "verified_on": "2026-12-06",
+      "status": "catalogue_metadata_verified",
+      "ocr_quality": "not_certified",
+      "fulltext_stored": false
+    },
+    {
+      "title": "ΕΛΕΥΘΕΡΙΑ",
+      "place": "ΛΑΡΙΣΑ",
+      "date": "1959-09-18",
+      "issue": "10559",
+      "edition": "1",
+      "publisher": "ΠΑΝΑΓ. Γ. ΔΗΜΗΤΡΑΚΟΠΟΥΛΟΣ",
+      "handle": "https://hdl.handle.net/20.500.14199/7419711",
+      "url": "https://digitallibrary.parliament.gr/en/newspapers/items/f1213f0d-3326-4443-9441-b5834b92351b",
+      "source_id": "parliament",
+      "verified_on": "2026-12-06",
+      "status": "catalogue_metadata_verified",
+      "ocr_quality": "not_certified",
+      "fulltext_stored": false
+    }
+  ],
+  "qa": {
+    "source_ids_unique": true,
+    "issue_handles_unique": true,
+    "all_issue_sources_resolve": true,
+    "no_fulltext_stored": true,
+    "graph_edges_imported": 0
+  }
+}
