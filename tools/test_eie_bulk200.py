@@ -48,4 +48,14 @@ class BulkTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             m.extract(html,"Δοκιμή Βουλευτής")
 
+    def test_exact_heading_after_malformed_navigation(self):
+        html="<nav><div>Navigation<h1>Δοκιμή Βουλευτής</h1><h1></h1><p>Ο Δοκιμή Βουλευτής εξελέγη το 1952. "+"Δημόσια ιστορική πληροφορία. "*12+"</p><p><strong>Βιβλιογραφία</strong></p><p>Βουλευτές 1999</p></div>"
+        result=m.extract(html,"Δοκιμή Βουλευτής")
+        self.assertIn("1952",result[0]["years"])
+        self.assertFalse(any("1999" in x["years"] for x in result))
+    def test_visible_restriction_rejected(self):
+        html="<h1>Δοκιμή Βουλευτής</h1><p>Access denied. "+"Δημόσια ιστορική πληροφορία 1952. "*10+"</p><p>Βιβλιογραφία</p>"
+        with self.assertRaisesRegex(ValueError,"visible access restriction"):
+            m.extract(html,"Δοκιμή Βουλευτής")
+
 if __name__=="__main__": unittest.main()
