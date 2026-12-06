@@ -1,0 +1,33 @@
+name: Greek Press regional metadata probe
+on:
+  push:
+    branches: [greek-press-archive]
+    paths: ['.github/workflows/greek-press-regional-probe.yml']
+permissions:
+  contents: write
+concurrency:
+  group: greek-press-ekt-durable
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/greek-press-archive'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: greek-press-archive
+      - name: Validate code and probe
+        working-directory: research/greek_press
+        run: |
+          python3 -m unittest -v test_probe_press_sources test_audit_ekt test_durable_ekt
+          python3 probe_regional_009.py
+      - name: Persist metadata and diagnostics
+        run: |
+          test "$(git branch --show-current)" = greek-press-archive
+          git config user.name "Atlas Press metadata bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add research/greek_press/targeted_probe_009/
+          git commit -m "Greek Press: regional metadata probe and checkpoints"
+          git push origin HEAD:refs/heads/greek-press-archive
+          echo "PERSISTED_HEAD $(git rev-parse HEAD)"
