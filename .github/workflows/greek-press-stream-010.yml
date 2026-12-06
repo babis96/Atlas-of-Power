@@ -1,0 +1,43 @@
+name: Greek Press streaming catalogue and regional resume
+on:
+  push:
+    branches: [greek-press-archive]
+    paths: ['.github/workflows/greek-press-stream-010.yml']
+permissions:
+  contents: write
+concurrency:
+  group: greek-press-ekt-durable
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/greek-press-archive'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: greek-press-archive
+      - name: Tests
+        working-directory: research/greek_press
+        run: python3 -m unittest -v test_press_010 test_probe_press_sources test_audit_ekt test_durable_ekt
+      - name: Stream Parliament catalogue
+        working-directory: research/greek_press
+        run: python3 stream_parliament_010.py
+      - name: Persist catalogue diagnostics
+        run: |
+          test "$(git branch --show-current)" = greek-press-archive
+          git config user.name "Atlas Press metadata bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add research/greek_press/catalogue_010/
+          git commit -m "Greek Press: streaming catalogue diagnostics"
+          git push origin HEAD:refs/heads/greek-press-archive
+      - name: Resume Medusa and inspect Vikelaia
+        working-directory: research/greek_press
+        run: python3 regional_010.py
+      - name: Persist regional results
+        run: |
+          test "$(git branch --show-current)" = greek-press-archive
+          git add research/greek_press/regional_010/ research/greek_press/targeted_probe_009/medusa_metadata.json
+          git commit -m "Greek Press: Medusa continuation and Vikelaia form audit"
+          git push origin HEAD:refs/heads/greek-press-archive
+          echo "PERSISTED_HEAD $(git rev-parse HEAD)"
