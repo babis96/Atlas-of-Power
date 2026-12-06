@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "batch": "PRESS-TB-008",
+  "bulk_run": {
+    "id": 47592933338,
+    "conclusion": "success",
+    "data_commit": "25fe87f209714eb6c116376d7c0e729d06938329",
+    "previous_oai_count": 10900,
+    "final_oai_count": 18843,
+    "delta": 7943
+  },
+  "audit": {
+    "run_id": 47599136911,
+    "job_id": 145923060470,
+    "conclusion": "success",
+    "commit": "e0d0342da8b6815fa287383e9ac19b2fdf108488",
+    "summary": "qa_008/summary.json",
+    "candidate_index": "qa_008/press_candidates.jsonl",
+    "unique_exact_oai_keys": 18843,
+    "cross_set_exact_duplicate_count": 0,
+    "legacy_exact_overlaps": 4,
+    "refined_classes": {
+      "non_press_or_unclassified": 15664,
+      "periodical": 1608,
+      "clipping": 58,
+      "newspaper_part": 57,
+      "newspaper_candidate": 11,
+      "official_publication_review": 1445
+    }
+  },
+  "regional": {
+    "previous_staged_records_integrated": 6,
+    "new_attestations": 19,
+    "file": "regional_press_attestations_008.json"
+  },
+  "limitations": [
+    "Provider-key uniqueness is not unique newspaper issue or title count.",
+    "No page scans, OCR, fulltext, or graph edges imported.",
+    "Anemi source locators are catalogue search context, not independently verified item identifiers.",
+    "Regional attestations may overlap historical catalogues and require identity resolution.",
+    "No new harvesting run launched; four existing source checkpoints remain resumable."
+  ],
+  "next_priority": [
+    "Verify newspaper-specific catalogue endpoints, rights and actual issue enumeration, notably Anemi, Parliament, NLG, press museum and regional libraries.",
+    "Use full audit index to separate newspapers, clippings, official publications and periodicals.",
+    "Resume OAI only in bounded batches if justified by press yield."
+  ]
+}
