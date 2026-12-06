@@ -179,6 +179,6 @@ def main():
         time.sleep(delay)
     done=sum(records.get(u,{}).get("status")=="retrieved_unreviewed" for u in batch)
     print(json.dumps({"selected":len(batch),"retrieved":done,"failed":sum(records.get(u,{}).get("status") in ("error","http_error") for u in batch),"candidates":sum(len(records.get(u,{}).get("candidates",[])) for u in batch),"certified":0,"blocker":state.get("blocker")}))
-    if done==len(batch): state["batch"]=[]; save(path,state)
-    else: return 2
+    if done!=len(batch): return 2
+    # Keep batch until the synchronizer records its audit trail.
 if __name__=="__main__": raise SystemExit(main())
