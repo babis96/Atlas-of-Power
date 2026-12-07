@@ -1,0 +1,46 @@
+name: Atlas 0.4 ILOSTAT dictionary acquisition
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-ilo-dictionaries.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: atlas-04-ilo-dictionaries
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Acquire official code lists
+        run: |
+          python - <<'PY'
+          import csv, hashlib, io, json, pathlib, urllib.request
+          p=pathlib.Path('staged'); p.mkdir()
+          fields=['indicator','source','sex','classif1','classif2','obs_status','note_classif','note_indicator','note_source']
+          manifest=[]
+          for field in fields:
+              url='https://rplumber.ilo.org/metadata/dic?format=.csv&lang=en&var=cl_'+field
+              try:
+                  with urllib.request.urlopen(url,timeout=18) as response:
+                      data=response.read(25000001)
+                  if not data or len(data)>25000000: raise ValueError('invalid length')
+                  rows=list(csv.reader(io.StringIO(data.decode('utf-8-sig'))))
+                  if len(rows)<2 or len(rows[0])<2 or any(len(row)!=len(rows[0]) for row in rows): raise ValueError('invalid CSV')
+                  (p/(field+'.csv')).write_bytes(data)
+                  manifest.append({'field':field,'url':url,'sha256':hashlib.sha256(data).hexdigest(),'rows':len(rows)-1,'columns':rows[0],'state':'retrieved_unreviewed'})
+              except Exception as e:
+                  manifest.append({'field':field,'url':url,'state':'failed','error':str(e)})
+          (p/'manifest.json').write_text(json.dumps(manifest,indent=2))
+          print(json.dumps(manifest,indent=2))
+          assert any(x['state']=='retrieved_unreviewed' for x in manifest)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb008-ilo-dictionaries
+          path: staged/
+          retention-days: 7
