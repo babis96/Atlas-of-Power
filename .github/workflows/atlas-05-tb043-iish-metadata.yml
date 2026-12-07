@@ -1,0 +1,42 @@
+name: Atlas TB043 public IISH metadata diagnostic
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb043-iish-metadata.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Query official CC0 metadata graph only
+        run: |
+          python - <<'PY'
+          import json,urllib.parse,urllib.request,urllib.error,hashlib,pathlib
+          endpoint='https://api.druid.datalegend.net/datasets/IISG/iisg-kg/sparql'
+          query='SELECT DISTINCT ?s ?p ?o WHERE { GRAPH <https://iisg.amsterdam/graph/dataverse> { ?s ?p ?o . FILTER(CONTAINS(STR(?s),"KICLW5") || CONTAINS(STR(?o),"KICLW5") || STR(?o)="Urban_population-historical.xlsx") } } LIMIT 100'
+          item=dict(endpoint=endpoint,query=query,state='metadata_only_no_file_import',expected_md5='73ffd29d6b8f2d6c6c43ea20824b0c52',metadata_licence='https://creativecommons.org/publicdomain/zero/1.0/')
+          p=pathlib.Path('/tmp/tb043-iish');p.mkdir()
+          try:
+              req=urllib.request.Request(endpoint+'?'+urllib.parse.urlencode({'query':query}),headers={'Accept':'application/sparql-results+json','User-Agent':'AtlasOfPower public research/0.5 (bounded metadata query)'})
+              with urllib.request.urlopen(req,timeout=40) as f:
+                  item.update(http=f.status,final_url=f.url,content_type=f.headers.get_content_type())
+                  b=f.read(1024*1024+1)
+              assert len(b)<=1024*1024
+              item['sha256']=hashlib.sha256(b).hexdigest()
+              d=json.loads(b);rows=d['results']['bindings'];assert len(rows)<=100
+              item['bindings']=len(rows);item['state']='metadata_retrieved_no_file_import'
+              (p/'bindings.json').write_bytes(b)
+          except urllib.error.HTTPError as e:item.update(http=e.code,state='http_failure_no_retry')
+          except Exception as e:item.update(error=repr(e),state='diagnostic_failure_no_retry')
+          (p/'diagnostics.json').write_text(json.dumps(item,indent=2))
+          print('TB043_IISH_METADATA',json.dumps(item))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb043-iish-metadata
+          path: /tmp/tb043-iish/
+          retention-days: 7
