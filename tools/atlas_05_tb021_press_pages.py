@@ -33,7 +33,7 @@ def prepare():
         item=items[P(path).stem];manifest=item["manifest_url"]
         assert safe(manifest,"medusa.libver.gr") and safe(item["source_url"],"www.searchculture.gr")
         rights=item["rights"]
-        assert rights and all(x in ("http://creativecommons.org/licenses/by/4.0/","https://creativecommons.org/licenses/by/4.0/") for x in rights)
+        assert rights and all(x in ("CC BY 4.0","http://creativecommons.org/licenses/by/4.0/","https://creativecommons.org/licenses/by/4.0/") for x in rights)
         raw=upstream(path);rows=[]
         for line in raw.splitlines():
             if not line.strip():continue
