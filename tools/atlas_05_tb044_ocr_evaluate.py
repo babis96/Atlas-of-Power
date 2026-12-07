@@ -3,7 +3,8 @@
 import hashlib,json,sys,tempfile,subprocess
 from pathlib import Path
 from PIL import Image
-from atlas_05_tb043_ocr_evaluate import tsv,agg,metrics,features,variants,recognize,core_bands,guard
+from atlas_05_tb044_tsv_literal import tsv,selftest as tsv_test
+from atlas_05_tb043_ocr_evaluate import agg,metrics,features,variants,recognize,core_bands,guard
 from atlas_05_tb044_ocr_isolation import isolate,selftest
 MAN=Path("docs/atlas-05/tb044-ocr-frozen-split.json")
 BASE="adaptive_ell_grc"
@@ -42,10 +43,10 @@ def summary(rows):
                 out[kind]["guarded"][m]["rejection_cost_words"]=sum(x["words"] for x in rejected)
     return out
 def main(folder,out):
-    selftest();out=Path(out);out.mkdir(parents=True,exist_ok=True)
+    selftest();tsv_test();out=Path(out);out.mkdir(parents=True,exist_ok=True)
     frozen=digest(MAN);s=json.loads(MAN.read_text())["samples"];cal=[x for x in s if x["split"]=="calibration"];hold=[x for x in s if x["split"]=="holdout"]
     assert len(cal)==3 and len(hold)==4 and not ({r["publication"] for r in cal}&{r["publication"] for r in hold})
-    policy=dict(manifest_sha256=frozen,method_sha256=digest(Path(__file__).with_name("atlas_05_tb044_ocr_isolation.py")),production_switch=False,fitted=False)
+    policy=dict(manifest_sha256=frozen,method_sha256=digest(Path(__file__).with_name("atlas_05_tb044_ocr_isolation.py")),production_switch=False,fitted=False,parser_sha256=digest(Path(__file__).with_name('atlas_05_tb044_tsv_literal.py')),evaluation_state='parser_correctness_repeat_not_new_holdout')
     write(out/"policy.json",policy);ph=digest(out/"policy.json")
     for name,refs in (("calibration",cal),("holdout",hold)):
         rows=[examine(x,folder) for x in refs];assert digest(MAN)==frozen and digest(out/"policy.json")==ph
