@@ -1,0 +1,64 @@
+name: Atlas TB024 federal mineral table publication
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-tb024-mineral-publish.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: atlas-04-tb024-mineral-publish
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - run: git fetch --no-tags origin greek-press-archive
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb024-us-mineral-primary
+          run-id: 47803419198
+          github-token: ${{ github.token }}
+          path: /tmp/mineral
+      - name: Verify retrieval and register
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          d=json.loads(Path('/tmp/mineral/mineral-diagnostic.json').read_text())
+          p=json.loads(Path('docs/atlas-04/usbm-bauxite-1927-1931.json').read_text())
+          assert d['state']=='pdf_retrieved' and d['sha256']==p['acquisition']['sha256']
+          assert Path('/tmp/mineral/us-bureau-mines-1931-136.png').read_bytes().startswith(b'\x89PNG')
+          PY
+          python tools/atlas_04_tb024_register_mineral.py
+          node tools/atlas_04_tb019_prefilter.cjs
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-02
+          git commit -m 'MASTER TB-024: register four federal historical mineral observations'
+      - run: node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+      - run: python tools/atlas_research_intake.py
+      - run: python tools/atlas_02_snapshot_sync.py --inventory
+      - name: Verify exact search and missing year
+        run: |
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),a=require('./docs/atlas-02/search-core.js');
+          const r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json')),c=r.collections.find(x=>x.id==='usbm_bauxite_1927_1931'),d=JSON.parse(fs.readFileSync('docs/'+c.path)),rows=a.adapt(c,d);
+          assert.equal(rows.length,4);assert.equal(a.searchPage(rows,'βωξίτη',{limit:100}).total,4);assert.ok(rows.every(x=>x.year!==1931));assert.equal(r.collections.reduce((n,x)=>n+x.count,0),521942);
+          JS
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python atlas_02_browser_qa.py -v
+      - name: Guarded fast-forward publication
+        run: |
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-04/release-0.4.json
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
