@@ -175,3 +175,23 @@ if(fs.existsSync(path.join(root,"atlas-04/tb008-external-manifest.json"))){
  assert.ok(searchPage(census,"1821",{limit:100}).results.length>0);
  console.log("TB008 persistent external source regression QA PASS");
 }
+
+if(fs.existsSync(path.join(root,"atlas-04/tb009-social-manifest.json"))){
+ const m=JSON.parse(fs.readFileSync(path.join(root,"atlas-04/tb009-social-manifest.json"),"utf8"));
+ for(const c of m.collections)assert.equal(counts[c.id],c.rows,c.id);
+ assert.equal(m.collections.reduce((n,c)=>n+c.rows,0),28977);
+ const fao=all.filter(x=>x.collection.startsWith("faostat_qcl_"));
+ assert.equal(fao.length,25948);
+ assert.equal(fao.filter(x=>x.status==="reported_value").length,20522);
+ assert.equal(fao.filter(x=>x.status==="estimated_value").length,3610);
+ assert.equal(fao.filter(x=>x.status==="imputed_value").length,1816);
+ const un=all.filter(x=>x.collection==="un_wpp_estimates");
+ assert.equal(un.length,1184);
+ assert.ok(un.every(x=>x.status==="modeled_estimate"));
+ const u=JSON.parse(fs.readFileSync(path.join(root,"atlas-04/un_wpp_estimates.json"),"utf8"));
+ assert.ok(u.series.every(s=>s.observations.every(x=>x.year<=2023)));
+ assert.equal(counts.who_health_estimates,588);
+ assert.equal(counts.eurostat_esspros,1257);
+ assert.ok(searchPage(all,"WPP2024:TPopulation1July:1950",{collection:"un_wpp_estimates",limit:100}).results.length>0);
+ console.log("TB009 persistent agricultural, health and ESSPROS source-state QA PASS");
+}
