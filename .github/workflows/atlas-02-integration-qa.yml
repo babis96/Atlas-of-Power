@@ -1,0 +1,15 @@
+name: Atlas 0.2 integration QA
+on:
+  push:
+    branches: [atlas-0.2-integration]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --check docs/atlas-02/search-core.js
+      - run: node tools/test_atlas_02_search.cjs
