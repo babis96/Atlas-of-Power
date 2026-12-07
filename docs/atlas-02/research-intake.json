@@ -369,7 +369,7 @@
         "checked": "2026-12-07",
         "batch": "ATLAS-MASTER-TB-005"
       },
-      "retrieval": "identical official workbook; 18 reviewed fiscal, accounts and trade series integrated; remaining series not yet normalized",
+      "retrieval": "All 141 coded workbook columns integrated across original and expanded collections; 315 sequence-inferred wartime date labels explicitly flagged",
       "evidence": {
         "run": 47765084602,
         "artifact": 16036215587,
@@ -377,7 +377,12 @@
         "bytes": 354381,
         "rows": 2073,
         "numeric_rows": 2037,
-        "data_commit": "602e9b8ac3f1925f8ebfcfa8a4f198df30a7609e"
+        "data_commit": "602e9b8ac3f1925f8ebfcfa8a4f198df30a7609e",
+        "expanded_rows": 18289,
+        "expanded_series": 123,
+        "expanded_data_commit": "da4c332ab3310817b4c14de11a75b4146ca4f64a",
+        "total_coded_series": 141,
+        "total_observations": 20362
       },
       "collection": "seemhn_fiscal_trade"
     },
@@ -397,7 +402,7 @@
         "checked": "2026-12-07",
         "batch": "ATLAS-MASTER-TB-005"
       },
-      "retrieval": "identical official workbook; 18 reviewed fiscal, accounts and trade series integrated; remaining series not yet normalized",
+      "retrieval": "All 141 coded workbook columns integrated across original and expanded collections; 315 sequence-inferred wartime date labels explicitly flagged",
       "evidence": {
         "run": 47765084602,
         "artifact": 16035638928,
@@ -405,7 +410,12 @@
         "bytes": 354381,
         "rows": 2073,
         "numeric_rows": 2037,
-        "data_commit": "602e9b8ac3f1925f8ebfcfa8a4f198df30a7609e"
+        "data_commit": "602e9b8ac3f1925f8ebfcfa8a4f198df30a7609e",
+        "expanded_rows": 18289,
+        "expanded_series": 123,
+        "expanded_data_commit": "da4c332ab3310817b4c14de11a75b4146ca4f64a",
+        "total_coded_series": 141,
+        "total_observations": 20362
       },
       "collection": "seemhn_fiscal_trade"
     },
@@ -482,7 +492,13 @@
         "checked": "2026-12-07",
         "batch": "ATLAS-MASTER-TB-005"
       },
-      "retrieval": "official source page located; dataset not imported"
+      "retrieval": "official source page located; dataset not imported",
+      "api_acquisition": {
+        "run": 47768440721,
+        "artifact": 16036692408,
+        "status": "HTTP 403",
+        "observations": 0
+      }
     },
     {
       "id": "oecd-economic-outlook",
@@ -508,15 +524,22 @@
       "domain": "economic",
       "coverage": "dataset-dependent",
       "scope": "Χρέος δημόσιου και ιδιωτικού μη χρηματοπιστωτικού τομέα",
-      "status": "reference_only",
-      "rights": "BIS permitted use terms at https://data.bis.org/help/legal; not yet cleared",
+      "status": "integrated",
+      "rights": "BIS permitted use with citation, no implied endorsement and no extra user charge; any translated label is unofficial",
       "provenance": {
         "type": "official_web_source",
         "url": "https://data.bis.org/topics/TOTAL_CREDIT/data",
         "checked": "2026-12-07",
         "batch": "ATLAS-MASTER-TB-005"
       },
-      "retrieval": "official source page located; dataset not imported"
+      "retrieval": "Exact acquisition artifact normalized with source dimensions and flags",
+      "collection": "bis_credit",
+      "evidence": {
+        "run": 47768440721,
+        "artifact": 16036647730,
+        "rows": 567,
+        "data_commit": "da4c332ab3310817b4c14de11a75b4146ca4f64a"
+      }
     },
     {
       "id": "lon-refugees-1923",
@@ -585,6 +608,28 @@
       "collection": "geopolitics",
       "evidence": {
         "document": 25
+      }
+    },
+    {
+      "id": "oecd-national-accounts",
+      "title": "OECD — εθνικοί λογαριασμοί",
+      "url": "https://sdmx.oecd.org/public/rest/data/OECD.SDD.NAD,DSD_NAMAIN10@DF_TABLE1_EXPENDITURE,2.0/A.GRC.S1..B1GQ+P51G+P6+P7....XDC.V..?startPeriod=1995&dimensionAtObservation=AllDimensions",
+      "domain": "economic",
+      "coverage": "see collection",
+      "scope": "OECD — εθνικοί λογαριασμοί",
+      "provenance": {
+        "type": "official_api",
+        "batch": "ATLAS-MASTER-TB-006"
+      },
+      "status": "integrated",
+      "collection": "oecd_national_accounts",
+      "rights": "OECD data reuse with attribution subject to source-specific exceptions; EU national accounts via Eurostat questionnaires; ELSTAT/Eurostat acknowledged",
+      "retrieval": "Exact acquisition artifact normalized with source dimensions and flags",
+      "evidence": {
+        "run": 47768440721,
+        "artifact": 16037795785,
+        "rows": 124,
+        "data_commit": "da4c332ab3310817b4c14de11a75b4146ca4f64a"
       }
     }
   ]
