@@ -41,6 +41,7 @@ function adapt(c,d){
  case "sealit":for(const [i,x] of d.relations.entries())add(i,x.predicate.split("#").at(-1),x.subject+" — "+x.object,d.source,{attribution:d.attribution,rights:d.license,keywords:[x.member,x.graph,"ναυτιλία πλοίο SeaLiT"]});break;
  case "eie":for(const x of d.entries)add(x.url,x.title,"Βιογραφικός κατάλογος ΕΙΕ",x.url,{status:x.review_status,attribution:d.attribution,terms:d.terms,keywords:["βουλευτής βιογραφία"]});break;
  case "press":for(const x of d.items)add(x.item,list(x.title).join(" / "),list(x.dates).join(", ")+" · "+(x.canvas_count??"άγνωστο")+" σελίδες ευρετηρίου",x.source_url,{year:list(x.dates)[0],rights:list(x.rights).join("; ")||c.rights,status:x.status,attribution:"Μέδουσα / SearchCulture",keywords:["εφημερίδα τύπος",x.item]});break;
+ case "geopolitics":for(const x of d.records)add(x.id,x.subject+" — "+x.object,x.label+" · "+x.start+(x.end?" – "+x.end:"")+(x.amount==null?"":" · "+x.amount+" "+x.currency+" ("+x.measure+")"),d.sources[x.source],{year:x.start,end:x.end,status:x.status,attribution:x.source,keywords:[x.predicate,x.label,"γεωπολιτική πολιτική οικονομία",x.measure]});break;
  default:throw Error("Unknown adapter "+c.adapter);
  }
  return out;
