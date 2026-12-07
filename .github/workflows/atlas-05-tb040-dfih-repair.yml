@@ -1,0 +1,40 @@
+name: Atlas TB040 DFIH parser repair
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb040-dfih-repair.yml']
+permissions:
+  contents: read
+jobs:
+  collect:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [dfih]
+    concurrency:
+      group: atlas-05-tb040-${{ matrix.mode }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install requests==2.32.5 beautifulsoup4==4.13.4
+      - name: Parser fixture QA
+        run: |
+          python - <<'PY'
+          import sys
+          sys.argv=['test','dfih','/tmp/fixture']
+          from tools.atlas_05_tb040_acquire import parse_person
+          a,b=parse_person(1,'<li>From 1903-01-01 to 1908-12-31, Administrateur of <a href="/issuers/2">Bank</a></li>')
+          assert len(a)==1 and not b and a[0]['issuer_id']==2 and a[0]['role']=='Administrateur'
+          a,b=parse_person(1,'<li>From unknown to unknown, role of <a href="/issuers/2">Bank</a></li>')
+          assert not a and len(b)==1
+          PY
+      - run: python tools/atlas_05_tb040_acquire.py ${{ matrix.mode }} /tmp/tb040
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb040-dfih-repaired-staged
+          path: /tmp/tb040/
+          retention-days: 7
