@@ -1,0 +1,62 @@
+name: Atlas TB019 certified search prefilter benchmark
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-tb019-prefilter.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: atlas-04-tb019-prefilter
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - run: python tools/atlas_04_tb019_stage_prefilter.py
+      - name: Generate and verify all pinned collection filters
+        run: |
+          node --check docs/atlas-02/search-core.js
+          node --check docs/atlas-02/search-worker.js
+          node --check docs/atlas-02/search-prefilter.js
+          node tools/atlas_04_tb019_prefilter.cjs
+          node tools/atlas_04_tb019_prefilter.cjs --verify
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+      - name: Real Chromium cold and warm benchmark
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python tools/atlas_04_tb019_benchmark.py
+          python atlas_02_browser_qa.py -v
+      - name: Persist mandatory index validation and candidate
+        run: |
+          rm docs/atlas-02/search-worker-baseline.js
+          cat >> tools/test_atlas_02_search.cjs <<'JS'
+          if(fs.existsSync(path.join(root,"atlas-02/search-prefilter.json"))){
+            require("node:child_process").execFileSync(process.execPath,[path.join(__dirname,"atlas_04_tb019_prefilter.cjs"),"--verify"],{stdio:"inherit"});
+          }
+          JS
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-02/search-core.js docs/atlas-02/search-worker.js docs/atlas-02/search-prefilter.json tools/test_atlas_02_search.cjs
+          git commit -m 'MASTER TB-019: publish verified conservative collection filter after real browser parity'
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb019-search-benchmark
+          path: staged/tb019-search-benchmark.json
+          retention-days: 7
+      - name: Publish only independently verified fast-forward
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
