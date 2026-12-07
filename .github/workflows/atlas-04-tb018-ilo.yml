@@ -1,0 +1,99 @@
+name: Atlas TB018 certified ILO bulk publication
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-tb018-ilo.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: atlas-04-tb018-ilo
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb008-ilo
+          run-id: 47773121394
+          github-token: ${{ github.token }}
+          path: /tmp/ilo-raw
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb017-ilo-staged-shards
+          run-id: 47791139999
+          github-token: ${{ github.token }}
+          path: /tmp/ilo-stage
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb017-ilo-extra-notes
+          run-id: 47792247215
+          github-token: ${{ github.token }}
+          path: /tmp/ilo-notes
+      - name: Validate source, notes and all numeric keys
+        run: python tools/atlas_04_tb018_ilo_publish.py prepare
+      - name: Pin validated data and register
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-04/ilostat-bulk docs/atlas-04/ilostat-bulk-manifest.json docs/atlas-04/ilostat_census_1951_1971.json
+          git commit -m 'MASTER TB-018: verified ILO 328185 numeric rows and enriched census metadata'
+          python tools/atlas_04_tb018_ilo_publish.py register
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json
+          git commit -m 'MASTER TB-018: register 74 compact ILO shards and pinned pilot revision'
+      - name: Independent adapter, checksums and regression QA
+        run: |
+          node --check docs/atlas-02/search-core.js
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),crypto=require('node:crypto'),assert=require('node:assert/strict'),a=require('./docs/atlas-02/search-core.js');
+          const m=JSON.parse(fs.readFileSync('docs/atlas-04/ilostat-bulk-manifest.json')),r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          const keys=new Set(),flags={U:0,B:0,blank:0};
+          for(const s of m.collections){
+            const c=r.collections.find(x=>x.id===s.id),buf=fs.readFileSync(s.path),d=JSON.parse(buf),rows=a.adapt(c,d);
+            assert.equal(crypto.createHash('sha256').update(buf).digest('hex'),s.sha256);
+            assert.equal(rows.length,s.rows);
+            d.rows.forEach((v,i)=>{const k=JSON.stringify(v.slice(0,6));assert.ok(!keys.has(k));keys.add(k);flags[v[7]||'blank']++;assert.ok(rows[i].detail.startsWith(v[6]+' '));assert.equal(rows[i].status,v[7]==='U'?'unreliable_value':v[7]==='B'?'break_in_series':'source_record');for(const [f,p] of [['note_classif',8],['note_indicator',9]])for(const n of v[p].split('_').filter(Boolean))assert.ok(rows[i].detail.includes(d.metadata[f][n]));});
+          }
+          assert.equal(keys.size,328185);assert.deepEqual(flags,{U:13850,B:2591,blank:311744});
+          assert.equal(r.collections.reduce((n,c)=>n+c.count,0),493568);
+          console.log('TB018_ADAPTER_PASS',keys.size,flags);
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-02/search-worker.js
+      - name: Real Chromium and worker bounds
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+          python - <<'PY'
+          import functools,threading
+          from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
+          from playwright.sync_api import sync_playwright
+          server=ThreadingHTTPServer(('127.0.0.1',0),functools.partial(SimpleHTTPRequestHandler,directory='docs'))
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          with sync_playwright() as p:
+              browser=p.chromium.launch()
+              page=browser.new_page(viewport={'width':320,'height':700},is_mobile=True)
+              page.goto(f'http://127.0.0.1:{server.server_port}/atlas-02/')
+              result=page.evaluate("""async()=>{const r=await(await fetch('collections.json')).json(),cs=r.collections.filter(c=>c.adapter==='ilostat_compact'),w=new Worker('search-worker.js');let total=0,U=0,B=0;try{for(const [i,c] of cs.entries()){for(const [q,options,kind] of [[c.label.split(' / ')[0].replace('ILOSTAT — ',''),{},'all'],['unreliable_value',{status:'unreliable_value'},'U'],['break_in_series',{status:'break_in_series'},'B']]){const x=await new Promise((resolve,reject)=>{w.onmessage=e=>resolve(e.data);w.onerror=reject;w.postMessage({id:i,collection:c,query:q,options:{...options,limit:1}})});if(x.error||x.cache.rows>24000||x.cache.collections>4||x.cache.indexChars>4000000)throw Error(JSON.stringify(x));if(kind==='all'){if(x.page.total!==c.count)throw Error('count mismatch');total+=x.page.total}else if(kind==='U')U+=x.page.total;else B+=x.page.total;}}return {total,U,B,shards:cs.length}}finally{w.terminate()}}""")
+              assert result=={'total':328185,'U':13850,'B':2591,'shards':74},result
+              print('TB018_CHROMIUM_PASS',result)
+              browser.close()
+          server.shutdown()
+          PY
+      - name: Publish only independently verified fast-forward
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
