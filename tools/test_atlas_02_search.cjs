@@ -69,3 +69,9 @@ assert.throws(()=>searchPage(all,"βουλευτης",{offset:-1}));
 const sample=all.find(x=>x.collection==="history_nodes" && x.id.length>15);
 assert.ok(sample);
 assert.ok(searchPage(all,sample.id,{collection:"history_nodes",limit:100}).results.some(x=>x.id===sample.id));
+
+// Atlas 0.3 collection: distinct programme envelope and disbursements.
+assert.equal(counts.geopolitics,12);
+assert.equal(search(all,"ΝΑΤΟ",{collection:"geopolitics",from:1952,to:1952}).length,1);
+assert.equal(search(all,"ESM",{collection:"geopolitics",from:2015,to:2018}).length,2);
+assert.ok(search(all,"400000000",{collection:"geopolitics"}).some(x=>x.label.includes("Τουρκία")));
