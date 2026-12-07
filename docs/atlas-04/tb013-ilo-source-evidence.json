@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "batch": "ATLAS-MASTER-TB-013",
+  "state": "staged_not_searchable",
+  "source_artifact": 16038064705,
+  "selected_sha256": "03ecf05ad251af35bc7da56e363b94be00b289457895faa1c55ff902a2515401",
+  "metadata_artifact": 16041258233,
+  "source_groups": [
+    {
+      "code": "AA:1186",
+      "rows": 480,
+      "numeric": 480,
+      "by_year": {
+        "1951": 168,
+        "1961": 168,
+        "1971": 144
+      },
+      "indicators": {
+        "EAP_TEAP_SEX_AGE_NB": 240,
+        "EAP_DWAP_SEX_AGE_RT": 240
+      },
+      "note_source": {
+        "T2:239": 480
+      },
+      "observation_status": {
+        "": 480
+      },
+      "candidate": "Population census source, not a certified exact-code mapping",
+      "official_context": [
+        {
+          "url": "https://webapps.ilo.org/ilostat-files/SSM/SSM5/E/GR.html",
+          "finding": "Greek census history explicitly lists 1951, 1961 and 1971; economically active population is among variables."
+        }
+      ],
+      "secondary_note_evidence": "https://huggingface.co/datasets/electricsheepafrica/africa-ilo-sdg-0922-noc-rt-sdg-indicator-9-2-2-manufacturing-employment-as-a/viewer/default/train?p=1",
+      "secondary_note_label": "T2:239: age coverage minimum age 10 years, not confirmed by official dictionary"
+    },
+    {
+      "code": "BA:317",
+      "rows": 331564,
+      "numeric": 317557,
+      "observation_status": {
+        "": 301893,
+        "U": 27080,
+        "B": 2591
+      },
+      "indicators": 36,
+      "candidate": "Labour Force Survey; no certified exact-code mapping",
+      "official_context": [
+        {
+          "url": "https://webapps.ilo.org/ilostat-files/SSM/SSM3/E/GR.html",
+          "finding": "Greek Labour Force Survey 1981 documented."
+        },
+        {
+          "url": "https://webapps.ilo.org/surveyLib/index.php/catalog/8354",
+          "finding": "ILO catalogue entry for Greek Labour Force Survey 1990."
+        }
+      ]
+    },
+    {
+      "code": "BB:319",
+      "rows": 11673,
+      "numeric": 10628,
+      "observation_status": {
+        "": 9851,
+        "U": 1822
+      },
+      "indicators": 7,
+      "candidate": "EU-SILC; no certified exact-code mapping",
+      "official_context": [
+        {
+          "url": "https://www.statistics.gr/en/statistics/-/publication/SFA10/2004",
+          "finding": "Official ELSTAT EU-SILC 2004 publication."
+        },
+        {
+          "url": "https://www.statistics.gr/spuf-rep/puf_en.jsp",
+          "finding": "Official EU-SILC coverage listed from 2003 to 2025."
+        }
+      ]
+    }
+  ],
+  "methodology": "https://ilostat.ilo.org/databases/lfs/description/",
+  "policy": "Public survey descriptions corroborate source families but are not an official dictionary mapping the three exact keys. Blank observation flags do not certify reported status. Do not retry denied SDMX route or publish rows until exact provenance and units reviewed."
+}
