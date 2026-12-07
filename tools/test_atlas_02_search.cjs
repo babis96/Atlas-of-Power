@@ -195,3 +195,28 @@ if(fs.existsSync(path.join(root,"atlas-04/tb009-social-manifest.json"))){
  assert.ok(searchPage(all,"WPP2024:TPopulation1July:1950",{collection:"un_wpp_estimates",limit:100}).results.length>0);
  console.log("TB009 persistent agricultural, health and ESSPROS source-state QA PASS");
 }
+
+if(fs.existsSync(path.join(root,"atlas-04/tb009-education-history-manifest.json"))){
+ const m=JSON.parse(fs.readFileSync(path.join(root,"atlas-04/tb009-education-history-manifest.json"),"utf8"));
+ for(const c of m.collections)assert.equal(counts[c.id],c.rows,c.id);
+ assert.equal(m.collections.reduce((n,c)=>n+c.rows,0),17930);
+ const u=all.filter(x=>x.collection.startsWith("unesco_"));
+ assert.equal(u.length,17797);
+ for(const [status,n] of Object.entries({reported_value:12283,national_estimate:4445,uis_estimate:1069}))assert.equal(u.filter(x=>x.status===status).length,n);
+ const keys=new Set();
+ for(const c of reg.collections.filter(x=>x.id.startsWith("unesco_"))){
+  const d=JSON.parse(fs.readFileSync(path.join(root,c.path),"utf8"));
+  for(const s of d.series)for(const x of s.observations){
+   const key=s.original_indicator+":"+x.year;
+   assert.ok(!keys.has(key));keys.add(key);
+   assert.ok(Number.isFinite(x.value)&&x.year<=2025&&x.attributes.MAGNITUDE==="");
+   assert.ok(s.unit_label&&x.source_metadata.some(v=>v.TYPE==="Source:Data sources"));
+  }
+ }
+ assert.equal(keys.size,17797);
+ const refugees=all.filter(x=>x.collection==="elstat_refugees_1923_1928");
+ assert.equal(refugees.length,133);
+ assert.ok(refugees.every(x=>x.year===1923||x.year===1928));
+ assert.ok(searchPage(refugees,"refugee-t2-r15-c1",{limit:100}).results.length>0);
+ console.log("TB009 persistent education and historical refugee QA PASS");
+}
