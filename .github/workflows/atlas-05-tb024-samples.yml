@@ -20,7 +20,7 @@ jobs:
       - run: git fetch --no-tags origin greek-press-archive
       - run: git worktree add --detach /tmp/atlas-press 906b7733a9c76114e1c9f7ce08bf33e80acf2cde
       - run: pip install Pillow==11.1.0
-      - run: python tools/atlas_05_tb024_samples.py /tmp/atlas-press/research/greek_press
+      - run: python tools/atlas_05_tb024_samples.py /tmp/atlas-press/research/greek_press 4,5,6,7,8,9,10,11
       - uses: actions/upload-artifact@v4
         if: always()
         with:
