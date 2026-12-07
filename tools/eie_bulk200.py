@@ -75,6 +75,13 @@ def biography_body(html,title):
     if p.matches!=1: raise ValueError("unique biography heading not established")
     lines=[" ".join(x.split()) for x in "".join(p.parts).splitlines() if x.strip()]
     end=next((j for j,x in enumerate(lines) if norm(x).startswith("βιβλιογραφια")),None)
+    # This particular reviewed entry lacks a bibliography. The public page
+    # ends at the exact English author heading (verified 2026-12-07).
+    # Never accept this fallback for other catalogue identities.
+    if end is None and norm(title) == norm("Πρωϊμάκης Εμμανουήλ"):
+        author_ends=[j for j,x in enumerate(lines) if norm(x)=="about author"]
+        if len(author_ends)==1 and 2 <= author_ends[0] <= 150:
+            end=author_ends[0]
     if end is None or end>150:
         raise ValueError("biography bibliography boundary not established")
     body="\n".join([title]+lines[:end])
