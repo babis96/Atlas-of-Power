@@ -6,12 +6,14 @@ sys.path.insert(0,sys.argv[1])
 from image_probe_015 import load_json,painting,request
 from PIL import Image,ImageOps
 from io import BytesIO
-out=Path("staged/tb029-holdout");out.mkdir(parents=True,exist_ok=True)
+out=Path(sys.argv[4] if len(sys.argv)>4 else "staged/tb029-holdout");out.mkdir(parents=True,exist_ok=True)
 d=json.loads(Path("docs/atlas-02/press-013.json").read_text())
 ordinals={int(x) for x in sys.argv[2].split(",")} if len(sys.argv)>2 else {1,2,3}
 assert len(ordinals)<=8 and all(1<=x<=30 for x in ordinals)
 report={"schema":1,"samples":[],"manifests":[],"blocked":False}
-for key in ["000114-3_713manifest","000114-3_1728manifest","000114-3_1107manifest"]:
+keys=sys.argv[3].split(",") if len(sys.argv)>3 else ["000114-3_713manifest","000114-3_1728manifest","000114-3_1107manifest"]
+assert set(keys)<={"000114-3_713manifest","000114-3_1728manifest","000114-3_1107manifest"} and len(keys)==len(set(keys))
+for key in keys:
     m=next(x for x in d["items"] if x["item"]==key)
     assert m["rights"]==["CC BY 4.0"]
     h,doc=load_json(m["manifest_url"])
