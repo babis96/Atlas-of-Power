@@ -37,7 +37,7 @@ assert.equal(search(all,"θεσμος",{collection:"ekt",from:1900,to:2000}).len
 console.log(JSON.stringify({status:"PASS",counts,total_search_rows:all.length,warning:"Not unique people or comparable units"},null,2));
 
 const sources=JSON.parse(fs.readFileSync(path.join(root,"atlas-02/sources.json"),"utf8"));
-assert.equal(sources.entries.length,1365);
+assert.equal(sources.entries.length,1368);
 assert.equal(new Set(sources.entries.map(x=>x.id)).size,sources.entries.length);
 for(const s of sources.entries){assert.ok(reg.collections.some(c=>c.id===s.collection));assert.ok(s.id.startsWith(s.collection+":"));assert.ok(s.rights);assert.match(s.url,/^https?:\/\//)}
 const history=JSON.parse(fs.readFileSync(path.join(root,"military-political-1941-1974.json"),"utf8"));
@@ -52,3 +52,10 @@ assert.equal(counts.ekt_relations,8197);
 assert.ok(search(all,"Νευροφυσιολογίας",{collection:"ekt_relations"}).length);
 assert.ok(search(all,"Βενιζέλος",{collection:"history_nodes"}).length);
 assert.equal(search(all,"θεσμική σχέση",{collection:"ekt_relations",from:1900,to:2000}).length,0);
+
+const pressRows=reg.collections.filter(c=>c.adapter==="press").flatMap(c=>parse(fs.readFileSync(path.join(root,c.path),"utf8"),c.adapter).items);
+assert.equal(pressRows.length,qa.manifest_count);
+assert.equal(new Set(pressRows.map(x=>x.manifest_url)).size,53);
+assert.equal(pressRows.reduce((n,x)=>n+x.canvas_count,0),qa.page_records);
+assert.ok(pressRows.every(x=>x.issue_count===null));
+assert.ok(search(all,"Ημερήσια",{collection:"press_013",from:1986,to:1986}).length===1);
