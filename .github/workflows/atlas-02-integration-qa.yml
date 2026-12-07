@@ -21,7 +21,7 @@ jobs:
       - run: git fetch --no-tags origin greek-press-archive
       - run: python tools/atlas_02_snapshot_sync.py
       - run: python tools/atlas_research_intake.py
-      - run: python -m unittest -v tools/test_atlas_02_intake.py
+      - run: python -m unittest -v tools/test_atlas_02_intake.py tools/test_atlas_03_geopolitics.py
       - run: pip install playwright==1.51.0
       - run: python -m playwright install --with-deps chromium
       - run: python atlas_02_browser_qa.py -v
