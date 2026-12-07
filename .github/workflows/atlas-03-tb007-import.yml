@@ -1,0 +1,149 @@
+name: Atlas 0.3 TB007 certified import
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-03-tb007-import.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: atlas-03-tb007-import
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb007-bis
+          run-id: 47770295143
+          github-token: ${{ github.token }}
+          path: /tmp/tb007/bis
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb007-oecd
+          run-id: 47770295143
+          github-token: ${{ github.token }}
+          path: /tmp/tb007/oecd
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb007-eurostat
+          run-id: 47770295143
+          github-token: ${{ github.token }}
+          path: /tmp/tb007/eurostat
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb007-worldbank
+          run-id: 47770295143
+          github-token: ${{ github.token }}
+          path: /tmp/tb007/worldbank
+      - name: Normalize exact source artifacts
+        run: python tools/atlas_03_tb007_import.py --normalize /tmp/tb007
+      - name: Independently compare normalized observations and original sources
+        run: |
+          python - <<'PY'
+          import json, csv, xml.etree.ElementTree as ET, math
+          from pathlib import Path
+          base=Path('docs/atlas-03'); raw=Path('/tmp/tb007')
+          def read(p):return json.loads(p.read_text())
+          bis=read(base/'bis-expanded.json')
+          root=ET.parse(raw/'bis/credit_all.raw')
+          dims=['FREQ','BORROWERS_CTY','TC_BORROWERS','TC_LENDERS','VALUATION','UNIT_TYPE','TC_ADJUST']
+          src={'.'.join(s.attrib[k] for k in dims):s for s in root.iter() if s.tag.split('}')[-1]=='Series'}
+          for s in bis['series']:
+              ref=src[s['indicator']]
+              assert s['dimensions']==ref.attrib
+              rows={x.attrib['TIME_PERIOD']:x.attrib for x in ref}
+              assert len(rows)==len(s['observations'])
+              for x in s['observations']:
+                  a=rows[x['period']]
+                  assert x['attributes']==a and x['raw']==a.get('OBS_VALUE') and x['value']==(float(a['OBS_VALUE']) if a.get('OBS_VALUE') not in ('',None) else None)
+          o=read(base/'oecd-expanded.json')
+          with (raw/'oecd/accounts.raw').open(encoding='utf-8-sig') as f:
+              rows={(x['TRANSACTION'],x['TIME_PERIOD']):x for x in csv.DictReader(f)}
+          for s in o['series']:
+              for x in s['observations']:
+                  a=rows[s['indicator'],x['period']]
+                  assert x['attributes']==a and x['value']==float(a['OBS_VALUE'])
+                  assert (x['state']=='provisional_value')==(a['OBS_STATUS']=='P')
+          e=read(base/'eurostat-external.json')
+          for s in e['series']:
+              d=read(raw/'eurostat'/(s['dataset']+'.raw'))
+              for x in s['observations']:
+                  # Recalculate row-major flat index independently from source dimension codes.
+                  ix=0
+                  for name,n in zip(d['id'],d['size']):
+                      code=x['period'] if name=='time' else s['dimensions'][name]
+                      cat=d['dimension'][name]['category']['index']
+                      ix=ix*n+(cat[code] if isinstance(cat,dict) else cat.index(code))
+                  assert ix==x['attributes']['flat_index']
+                  val=d['value'];v=val.get(str(ix)) if isinstance(val,dict) else val[ix]
+                  assert v==x['value']
+                  if v is None:assert x['state']=='not_returned'
+          p=read(base/'worldbank-projects.json');source=read(raw/'worldbank/projects.raw')['projects']
+          assert set(source)=={x['id'] for x in p['records']}
+          for x in p['records']:
+              a=source[x['id']]
+              assert x['title']==a['project_name'] and x['approval_date']==a['boardapprovaldate'][:10]
+              for k,v in x['reported_amounts'].items():assert v==(int(a[k].replace(',','')) if a.get(k) else None)
+              assert x['disbursement'] is None and x['cancellation'] is None and x['beneficiary'] is None
+          assert [bis['counts']['rows'],o['counts']['rows'],e['counts']['rows'],len(p['records'])]==[3474,124,516,17]
+          print('Independent source QA PASS: 4131 new searchable records')
+          PY
+      - name: Commit verified data and pin immutable origin
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-03/bis-expanded.json docs/atlas-03/oecd-expanded.json docs/atlas-03/eurostat-external.json docs/atlas-03/worldbank-projects.json
+          git commit -m 'MASTER TB-007: import audited economic and project source records'
+          python tools/atlas_03_tb007_import.py --register "$(git rev-parse HEAD)"
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json
+          git commit -m 'MASTER TB-007: register pinned economic and project collections'
+      - name: Independent search and snapshot QA
+        run: |
+          node --check docs/atlas-02/search-core.js
+          node tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict');
+          const a=require('./docs/atlas-02/search-core.js'),reg=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          const rows=id=>{const c=reg.collections.find(x=>x.id===id);return a.adapt(c,JSON.parse(fs.readFileSync('docs/'+c.path)));};
+          for(const [id,n] of Object.entries({bis_credit_expanded:3474,oecd_accounts_expanded:124,eurostat_external:516,worldbank_projects:17}))assert.equal(rows(id).length,n);
+          assert.equal(rows('eurostat_external').filter(x=>x.status==='not_returned').length,146);
+          assert.ok(a.searchPage(rows('worldbank_projects'),'P008434',{limit:100}).results.some(x=>x.detail.includes('25000000')&&x.detail.includes('όχι εκταμιεύσεις')));
+          console.log('TB007 search QA PASS');
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          python -m unittest -v tools/test_atlas_02_intake.py tools/test_atlas_03_geopolitics.py tools/test_atlas_03_wdi_collect.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite
+      - name: Real browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only verified fast-forward
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+          printf 'Published certified HEAD %s\n' "$(git rev-parse HEAD)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb007-normalized
+          path: |
+            docs/atlas-03/bis-expanded.json
+            docs/atlas-03/oecd-expanded.json
+            docs/atlas-03/eurostat-external.json
+            docs/atlas-03/worldbank-projects.json
+          retention-days: 7
+          if-no-files-found: warn
