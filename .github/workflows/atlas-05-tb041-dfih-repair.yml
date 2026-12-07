@@ -1,0 +1,42 @@
+name: Atlas TB041 DFIH evidence repaired
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb041-dfih-repair.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  dfih:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    concurrency:
+      group: atlas-05-tb041-dfih-audit
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install requests==2.32.5 beautifulsoup4==4.13.4
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb040-dfih-relative-staged
+          run-id: 47922361910
+          github-token: ${{ github.token }}
+          path: /tmp/dfih-old
+      - name: Evidence parser fixture
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0,'tools')
+          sys.argv=['test','dfih','/tmp/fixture']
+          from tools.atlas_05_tb041_dfih_audit import independent
+          k,e,b=independent(1,b'<li>From 1903-01-01 to 1908-12-31, Administrateur of <a href="../issuers/2">Bank</a></li>')
+          assert k=={(1,2,'1903-01-01','1908-12-31','Administrateur')} and len(e)==1 and not b
+          PY
+      - run: python tools/atlas_05_tb041_dfih_audit.py /tmp/dfih-old/dfih-dated-staged.json /tmp/dfih-audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb041-dfih-evidence-repaired
+          path: /tmp/dfih-audit.json
+          retention-days: 7
