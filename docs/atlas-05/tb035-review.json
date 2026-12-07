@@ -1,0 +1,90 @@
+{
+  "schema": 1,
+  "batch": "ATLAS-MASTER-TB-035",
+  "state": "review_not_release",
+  "baseline": {
+    "rows": 522920,
+    "collections": 260,
+    "sources": 11572,
+    "research": 171,
+    "settlements": 856,
+    "press_images": 99
+  },
+  "geometry": {
+    "run": 47904825073,
+    "pages": 4,
+    "single_orientation_correct": 2,
+    "blank_abstention": 2,
+    "blank_regions": 0,
+    "spread_false_positive": 0,
+    "regions": 4
+  },
+  "calibration": {
+    "v1_run": 47905316965,
+    "v2_run": 47905212160,
+    "conclusion": "success",
+    "known_chars": 71,
+    "known_cer": {
+      "ell": 0.2112676056338028,
+      "grc": 0.18309859154929578,
+      "ell+grc": 0.18309859154929578
+    },
+    "known_cut_error": 4,
+    "new_crop_chars": 71,
+    "new_crop_cut_error": 7.5,
+    "new_crop_cer": {
+      "ell": 0.2112676056338028,
+      "grc": 0.18309859154929578,
+      "ell+grc": 0.18309859154929578
+    },
+    "scope": "calibration, not independent holdout"
+  },
+  "holdout": {
+    "run": 47905913643,
+    "reference": "docs/atlas-05/tb035-polytonic-holdout.json",
+    "state": "running at review",
+    "samples": 2,
+    "source_publications": [
+      "Γενική Εφημερίς της Ελλάδος",
+      "Ελληνικά Χρονικά"
+    ]
+  },
+  "staged": {
+    "refugees": {
+      "path": "docs/atlas-05/tb035-refugees-thessaloniki-complete-staged.json",
+      "settlements": 81,
+      "rows": 243,
+      "added_since_tb034": 189,
+      "printed_subtotals": 15,
+      "totals": [
+        43374,
+        55633,
+        99007
+      ],
+      "pdf_sha256": "caff7c2cb72542429d8c014f1e1daabe6b44c52668ddd64609d87c9c0cf93ab8"
+    },
+    "dfih": {
+      "path": "docs/atlas-05/tb035-dfih-laurium-staged.json",
+      "years_retrieved": [
+        1936,
+        1937,
+        1938,
+        1939
+      ],
+      "balanced": 4,
+      "available": 25,
+      "related_issuer_candidates": 6,
+      "run": 47906049171,
+      "terms": "https://dfih.fr/use",
+      "state": "staged_not_indexed"
+    }
+  },
+  "research": {
+    "elstat_1937": "https://www.openarchives.gr/aggregator-openarchives/edm/elstat/000056-book_p_id%3D10097349",
+    "alternative_catalogue": "https://emel.gr/psifiaki-vasi-ial-emel/",
+    "bank_of_greece_catalogue": "https://www.bankofgreece.gr/RelatedDocuments/Βιομηχανία%20στην%20Ελλάδα.pdf",
+    "primary_table": "not retrieved",
+    "clio_malanima": "license unresolved; no ingestion"
+  },
+  "publication_gate": "serial checksum, arithmetic, registry and Chromium QA; no competing branch writes during publication"
+}
