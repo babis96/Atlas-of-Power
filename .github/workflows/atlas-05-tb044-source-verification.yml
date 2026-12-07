@@ -1,0 +1,55 @@
+name: Atlas TB044 mining fingerprints and file metadata
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb044-source-verification.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fingerprint only public article bytes and exact public RDF subject
+        run: |
+          python - <<'PY'
+          import json,urllib.parse,urllib.request,urllib.error,hashlib,pathlib
+          p=pathlib.Path('/tmp/tb044-source');p.mkdir()
+          targets=[
+              ('gounaris-1236','https://dspace.lib.ntua.gr/xmlui/bitstream/handle/123456789/1236/archimedes_1915_y16_0007_0012.pdf?isAllowed=y&sequence=1','pdf'),
+              ('gounaris-1238','https://dspace.lib.ntua.gr/xmlui/bitstream/handle/123456789/1238/archimedes_1915_y16_0023_0023.pdf?isAllowed=y&sequence=1','pdf')]
+          endpoint='https://api.druid.datalegend.net/datasets/IISG/iisg-kg/sparql'
+          query='SELECT DISTINCT ?s ?p ?o WHERE { GRAPH <https://iisg.amsterdam/graph/dataverse> { VALUES ?s { <https://doi.org/10.34894/VFBJND#file-576077> <https://doi.org/10.34894/VFBJND> } ?s ?p ?o . } } LIMIT 100'
+          targets.append(('clio-file-metadata',endpoint+'?'+urllib.parse.urlencode({'query':query}),'json'))
+          report=[]
+          for key,url,kind in targets:
+              item=dict(key=key,url=url,state='not_verified')
+              try:
+                  request=urllib.request.Request(url,headers={'Accept':'application/pdf' if kind=='pdf' else 'application/sparql-results+json','User-Agent':'AtlasOfPower public research/0.5 (bounded source fingerprint)'})
+                  with urllib.request.urlopen(request,timeout=30) as f:
+                      item.update(http=f.status,final_url=f.url,content_type=f.headers.get_content_type())
+                      assert urllib.parse.urlparse(f.url).hostname==urllib.parse.urlparse(url).hostname
+                      limit=10*1024*1024 if kind=='pdf' else 1024*1024
+                      b=f.read(limit+1)
+                  assert len(b)<=limit
+                  item.update(size=len(b),sha256=hashlib.sha256(b).hexdigest())
+                  if kind=='pdf':
+                      assert b.startswith(b'%PDF-') and item['content_type']=='application/pdf'
+                      item['state']='public_pdf_fingerprinted_no_scan_redistribution'
+                  else:
+                      d=json.loads(b);assert len(d['results']['bindings'])<=100
+                      item.update(bindings=len(d['results']['bindings']),state='metadata_only')
+                      (p/'clio-bindings.json').write_bytes(b)
+              except urllib.error.HTTPError as e:item.update(http=e.code,state='http_failure_no_retry')
+              except Exception as e:item.update(error=repr(e),state='diagnostic_failure_no_retry')
+              report.append(item)
+          (p/'diagnostics.json').write_text(json.dumps(report,indent=2))
+          print('TB044_SOURCE_DIAGNOSTICS',json.dumps(report))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb044-source-verification
+          path: /tmp/tb044-source/
+          retention-days: 7
