@@ -1,0 +1,58 @@
+name: Atlas TB043 frozen OCR morphology QA
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb043-ocr-evaluate.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: atlas-05-tb043-ocr-eval
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-ell tesseract-ocr-grc
+          pip install numpy pillow opencv-python-headless
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb043-ocr-images
+          run-id: 47929458557
+          github-token: ${{ github.token }}
+          path: /tmp/tb043-images
+      - run: python tools/atlas_05_tb041_image_features.py
+      - run: python tools/atlas_05_tb043_ocr_guard.py
+      - name: Calibration only
+        run: python tools/atlas_05_tb043_ocr_evaluate.py calibrate /tmp/tb043-images /tmp/tb043-eval
+      - name: Independent evaluation
+        run: |
+          sha256sum /tmp/tb043-eval/policy.json
+          python tools/atlas_05_tb043_ocr_evaluate.py evaluate /tmp/tb043-images /tmp/tb043-eval
+          python - <<'PY'
+          import json,hashlib,pathlib
+          p=pathlib.Path('/tmp/tb043-eval')
+          c,h,m=[json.loads((p/n).read_text()) for n in ('calibration.json','holdout.json','policy.json')]
+          assert h['policy_sha256']==hashlib.sha256((p/'policy.json').read_bytes()).hexdigest()
+          assert len(c['rows'])==6 and len(h['rows'])==7
+          assert not ({x['publication'] for x in c['rows']}&{x['publication'] for x in h['rows']})
+          assert not m['production_switch']
+          assert all(len(x['scores'])==5 for x in c['rows']+h['rows'])
+          for x in c['rows']+h['rows']:
+              for name,v in x['scores'].items():
+                  if name=='adaptive_ell_grc':continue
+                  assert v['guard']['accepted']==(not v['guard']['reasons'])
+                  if not v['guard']['accepted']:assert v['guarded_metrics']['edits']==v['guarded_metrics']['chars']
+          print('TB043_FROZEN_QA_PASS')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb043-frozen-ocr-qa
+          path: /tmp/tb043-eval/
+          retention-days: 7
