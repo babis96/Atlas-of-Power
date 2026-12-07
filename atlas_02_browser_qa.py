@@ -61,6 +61,7 @@ class Atlas02Browser(unittest.TestCase):
         self.query("βουλευτης","eie")
         self.assertEqual(self.page.locator("#results article").count(),30)
         self.page.get_by_role("button",name="Επόμενα αποτελέσματα").click()
+        self.page.wait_for_function("document.querySelectorAll(\'#results article\').length === 60")
         self.assertEqual(self.page.locator("#results article").count(),60)
     def test_early_press(self):
         self.query("Ημερησια","press_013","1986","1986")
@@ -104,6 +105,17 @@ class Atlas02Browser(unittest.TestCase):
         warm=time.perf_counter()-t
         self.assertIn("Forestry Project",self.page.locator("#results").inner_text())
         print(json.dumps({"viewport_width":320,"collections":len(registry["collections"]),"cold_search_seconds":round(cold,3),"warm_search_seconds":round(warm,3),"environment":"headless Chromium CI; not physical phone"}),flush=True)
+    def test_worker_cache_bounds(self):
+        result=self.page.evaluate("""async () => {
+          const registry=await (await fetch(\"collections.json\")).json();
+          const w=new Worker(\"search-worker.js\");let last=null;
+          try { for(const [i,c] of registry.collections.slice(0,12).entries()) {
+            last=await new Promise((resolve,reject)=>{w.onmessage=e=>resolve(e.data);w.onerror=reject;w.postMessage({id:i,collection:c,query:\"zzzz-no-match\",options:{limit:30}})});
+            if(last.error||last.page.total!==0||last.cache.collections>4||last.cache.rows>24000)throw Error(JSON.stringify(last));
+          } return last.cache; } finally {w.terminate();}
+        }""")
+        self.assertLessEqual(result["collections"],4)
+        self.assertLessEqual(result["rows"],24000)
     def test_empty(self):
         self.query("zzzz-no-match","eie")
         self.assertEqual(self.page.locator("#results article").count(),0)
