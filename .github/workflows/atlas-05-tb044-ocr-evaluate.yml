@@ -1,0 +1,52 @@
+name: Atlas TB044 isolated ornament OCR QA
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb044-ocr-evaluate.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    concurrency:
+      group: atlas-05-tb044-ocr-eval
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-ell tesseract-ocr-grc poppler-utils
+          pip install numpy pillow opencv-python-headless
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb044-ocr-images
+          run-id: 47946091807
+          github-token: ${{ github.token }}
+          path: /tmp/tb044-images
+      - run: python tools/atlas_05_tb044_ocr_isolation.py
+      - run: python tools/atlas_05_tb044_ocr_evaluate.py /tmp/tb044-images /tmp/tb044-eval
+      - name: Independent result QA
+        run: |
+          python - <<'PY'
+          import json,hashlib,pathlib
+          p=pathlib.Path('/tmp/tb044-eval')
+          c,h,m=[json.loads((p/n).read_text()) for n in ('calibration.json','holdout.json','policy.json')]
+          assert h['policy_sha256']==c['policy_sha256']==hashlib.sha256((p/'policy.json').read_bytes()).hexdigest()
+          assert len(c['rows'])==3 and len(h['rows'])==4
+          assert not m['production_switch'] and not m['fitted']
+          assert all(len(x['scores'])==3 for x in c['rows']+h['rows'])
+          for x in c['rows']+h['rows']:
+              for v in x['scores'].values():
+                  if v.get('guard') and not v['guard']['accepted']:
+                      assert v['guarded_metrics']['edits']==v['guarded_metrics']['chars']
+          print('TB044_EXPLORATORY_QA_PASS')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb044-isolation-qa
+          path: /tmp/tb044-eval/
+          retention-days: 7
