@@ -1,0 +1,124 @@
+name: Atlas TB044 serial DFIH and Lefkada and Paxoi publication
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb044-publication.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: atlas-04-tb024-refugees
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb044-dfih-next
+          run-id: 47945685648
+          github-token: ${{ github.token }}
+          path: /tmp/dfih
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb009-refugees-education-history
+          run-id: 47776400018
+          github-token: ${{ github.token }}
+          path: /tmp/refugees
+      - run: python tools/atlas_05_tb044_publication.py normalize /tmp/dfih/dfih-next.json /tmp/refugees/refugees.pdf
+      - name: Independent data reconciliation
+        run: |
+          python - <<'PY'
+          import json,collections
+          from pathlib import Path
+          def read(p):return json.loads(Path(p).read_text())
+          d=read('docs/atlas-05/dfih_greek_dated_links_004.json')
+          prior=read('docs/atlas-05/dfih_greek_dated_links.json');prior['rows']+=read('docs/atlas-05/dfih_greek_dated_links_002.json')['rows']+read('docs/atlas-05/dfih_greek_dated_links_003.json')['rows']
+          a=read('/tmp/dfih/dfih-next.json')
+          key=lambda x:(x['person_id'],x['issuer_id'],x['start'],x['end'],x['role'])
+          assert len(d['rows'])==len({key(x) for x in d['rows']})==282
+          assert {key(x) for x in d['rows']}=={key(x) for x in a['rows']}
+          assert len({key(x) for x in prior['rows']+d['rows']})==1298
+          assert len({x['person_id'] for x in prior['rows']+d['rows']})==231
+          assert all(x['visible_text'].startswith('From '+x['start']+' to '+x['end']) for x in d['rows'])
+          c=read('docs/atlas-04/elstat_refugees_1923_table_iv_p45_46_lefkada_paxoi.json')
+          totals=collections.defaultdict(lambda:[0,0,0]);seen=set()
+          for s in c['series']:
+              o=s['observations'][0];x=o['attributes'];k=(x['province'],x['community_number'],x['settlement'],x['column'])
+              assert k not in seen;seen.add(k)
+              totals[x['province']][x['column']-1]+=o['value']
+          assert len(seen)==137 and len({k[:3] for k in seen})==46
+          assert dict(totals)=={'Λευκάδος':[1840,3850,5690],'Παξών':[107,175,282]}
+          assert c['printed_prefecture_total']==[6406,9572,15978]
+          assert len(c['excluded'])==1 and c['excluded'][0]['raw']=='—'
+          assert (c['excluded'][0]['province'],c['excluded'][0]['community_number'],c['excluded'][0]['column'])==('Λευκάδος',11,2)
+          cov=read('docs/atlas-05/dfih_greek_dated_coverage.json')
+          assert cov['persons_covered']==cov['person_registry']==231 and not cov['remaining_persons']
+          assert cov['intervals']==1298 and cov['unique_issuers']==426
+          assert len({x['issuer_id'] for x in prior['rows']+d['rows']})==426
+          assert cov['per_person_counts']==dict(collections.Counter(str(x['person_id']) for x in prior['rows']+d['rows']))
+          print('TB044_INDEPENDENT_DATA_PASS')
+          PY
+      - name: Commit and register verified collections
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-05/dfih_greek_dated_links_004.json docs/atlas-05/dfih_greek_dated_coverage.json docs/atlas-04/elstat_refugees_1923_table_iv_p45_46_lefkada_paxoi.json
+          git commit -m 'MASTER TB-044: normalize verified DFIH and Lefkada and Paxoi collections'
+          python tools/atlas_05_tb044_publication.py register
+          node tools/atlas_04_tb019_prefilter.cjs
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json docs/atlas-02/search-prefilter.json
+          git commit -m 'MASTER TB-044: synchronize verified collection registries'
+      - name: Search and integration QA
+        run: |
+          node --check docs/atlas-02/search-core.js
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),a=require('./docs/atlas-02/search-core.js');
+          const r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          const c=r.collections.find(x=>x.id==='dfih_greek_dated_links_004'),d=JSON.parse(fs.readFileSync('docs/'+c.path)),rows=a.adapt(c,d);
+          assert.equal(rows.length,282);assert.equal(new Set(rows.map(x=>x.id)).size,282);
+          assert.ok(rows.every(x=>x.status==='dated_catalogue_role'&&x.year!==null&&x.end!==null&&x.year<=x.end));
+          const pid=String(d.rows[0].person_id), year=Number(d.rows[0].start.slice(0,4));
+          assert.ok(a.search(rows,pid,{from:year,to:year}).length);
+          assert.equal(a.search(rows,pid,{from:1700,to:1700}).length,0);
+          const invalid=structuredClone(d);invalid.rows[1]=invalid.rows[0];assert.throws(()=>a.adapt(c,invalid));
+          const e=r.collections.find(x=>x.id==='elstat_refugees_1923_table_iv_p45_46_lefkada_paxoi');
+          assert.equal(a.adapt(e,JSON.parse(fs.readFileSync('docs/'+e.path))).length,137);
+          const counts={rows:r.collections.reduce((n,x)=>n+x.count,0),collections:r.collections.length,sources:JSON.parse(fs.readFileSync('docs/atlas-02/sources.json')).entries.length,research:JSON.parse(fs.readFileSync('docs/atlas-02/research-intake.json')).entries.length};
+          assert.deepEqual(counts,{rows:527368,collections:281,sources:16020,research:192});
+          console.log('TB044_COUNTS',JSON.stringify(counts));
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-04/release-0.4.json
+      - name: Real browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only independently verified fast-forward
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb044-publication-normalized
+          path: |
+            docs/atlas-05/dfih_greek_dated_links_004.json
+            docs/atlas-05/dfih_greek_dated_coverage.json
+            docs/atlas-04/elstat_refugees_1923_table_iv_p45_46_lefkada_paxoi.json
+          retention-days: 7
