@@ -1,0 +1,37 @@
+name: Atlas TB016 independent remaining Clio audit
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-tb016-clio-audit.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: atlas-04-tb016-clio-audit
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb012-clio-cells
+          run-id: 47781643741
+          github-token: ${{ github.token }}
+          path: /tmp/clio/cells
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb014-clio-bulk-reconciled
+          run-id: 47786219327
+          github-token: ${{ github.token }}
+          path: /tmp/clio/bulk
+      - run: pip install openpyxl==3.1.5
+      - run: python tools/atlas_04_tb016_clio_audit.py /tmp/clio staged/audit.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tb016-clio-audit
+          path: staged/audit.json
+          retention-days: 7
