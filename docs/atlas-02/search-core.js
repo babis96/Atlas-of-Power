@@ -101,5 +101,5 @@ function searchPage(rows,query,options={},index=null){
  return {total,results};
 }
 function search(rows,query,options={}){return searchPage(rows,query,options).results;}
-const api={fold,parse,adapt,search,searchPage,prepareSearch};if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.Atlas02=api;
+const api={fold,parse,adapt,search,searchPage,prepareSearch,rowText};if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.Atlas02=api;
 })(globalThis);

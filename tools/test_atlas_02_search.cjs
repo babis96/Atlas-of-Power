@@ -256,3 +256,6 @@ if(counts.elstat_refugees_1923_table_iv_p26_27_boeotia){
  }
  console.log("TB018 persistent refugee province reconciliation PASS");
 }
+if(fs.existsSync(path.join(root,"atlas-02/search-prefilter.json"))){
+  require("node:child_process").execFileSync(process.execPath,[path.join(__dirname,"atlas_04_tb019_prefilter.cjs"),"--verify"],{stdio:"inherit"});
+}
