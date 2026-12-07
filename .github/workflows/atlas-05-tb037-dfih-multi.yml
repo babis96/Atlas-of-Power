@@ -1,0 +1,23 @@
+name: Atlas TB037 DFIH multi-issuer QA
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb037-dfih-multi.yml']
+permissions:
+  contents: read
+jobs:
+  collect:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          pip install beautifulsoup4==4.13.3
+          python tools/atlas_05_tb037_dfih_multi.py /tmp/tb037-dfih-multi.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb037-dfih-multi-staged
+          path: /tmp/tb037-dfih-multi.json
+          retention-days: 7
