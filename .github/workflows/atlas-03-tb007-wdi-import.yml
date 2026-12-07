@@ -1,0 +1,108 @@
+name: Atlas 0.3 WDI bulk certified import
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-03-tb007-wdi-import.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: atlas-03-tb007-wdi-import
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb007-wdi-corrected
+          run-id: 47770649535
+          github-token: ${{ github.token }}
+          path: /tmp/tb007-wdi
+      - run: python tools/atlas_03_tb007_wdi_import.py --normalize /tmp/tb007-wdi
+      - name: Independent source reconciliation
+        run: |
+          python - <<'PY'
+          import json, pathlib, collections
+          raw=json.loads(pathlib.Path('/tmp/tb007-wdi/greece-wdi.json').read_text())
+          manifest=json.loads(pathlib.Path('docs/atlas-03/wdi-bulk-manifest.json').read_text())
+          data={x['Indicator Code']:x for x in raw['rows']}
+          meta={x['Series Code']:x for x in raw['metadata']}
+          prior=set(manifest['excluded_existing'])
+          seen=set();counts=collections.Counter()
+          for c in manifest['collections']:
+              d=json.loads(pathlib.Path(c['path']).read_text())
+              for s in d['series']:
+                  k=s['indicator']
+                  assert k not in seen and k not in prior
+                  seen.add(k)
+                  m=meta[k]
+                  assert m['License Type']==s['license_type']=='CC BY-4.0'
+                  assert s['original_unit']==m['Unit of measure'] and m['Source'] in s['attribution']
+                  assert {x['period'] for x in s['observations']}=={str(y) for y in range(1960,2026)}
+                  for x in s['observations']:
+                      v=data[k][x['period']]
+                      assert x['raw']==v
+                      assert x['value']==(float(v) if v else None)
+                      assert x['state']==('blank_cell' if not v else 'numeric_zero' if float(v)==0 else 'reported_value')
+                      counts[x['state']]+=1
+          assert len(seen)==400
+          assert counts=={'reported_value':15455,'numeric_zero':152,'blank_cell':10793}
+          print('Independent WDI reconciliation PASS',counts)
+          PY
+      - name: Commit verified shards and pin origin
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-03/wdi_bulk_*.json docs/atlas-03/wdi-bulk-manifest.json
+          git commit -m 'MASTER TB-007: import audited WDI bulk economic observations'
+          python tools/atlas_03_tb007_wdi_import.py --register "$(git rev-parse HEAD)"
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json
+          git commit -m 'MASTER TB-007: register seven immutable WDI economic shards'
+      - name: Integration and search QA
+        run: |
+          node --check docs/atlas-02/search-core.js
+          node tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict');
+          const a=require('./docs/atlas-02/search-core.js'),reg=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          const cs=reg.collections.filter(c=>c.id.startsWith('wdi_bulk_'));
+          const rows=cs.flatMap(c=>a.adapt(c,JSON.parse(fs.readFileSync('docs/'+c.path))));
+          assert.equal(cs.length,7);assert.equal(rows.length,26400);
+          assert.equal(rows.filter(x=>x.status==='blank_cell').length,10793);
+          assert.equal(rows.filter(x=>x.status==='numeric_zero').length,152);
+          assert.ok(a.searchPage(rows,'NE.TRD.GNFS.ZS',{limit:100}).results.length>0);
+          console.log('WDI search QA PASS');
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          python -m unittest -v tools/test_atlas_02_intake.py tools/test_atlas_03_geopolitics.py tools/test_atlas_03_wdi_collect.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite
+      - name: Real browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only verified fast-forward
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+          printf 'Published certified HEAD %s\n' "$(git rev-parse HEAD)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb007-wdi-normalized
+          path: |
+            docs/atlas-03/wdi_bulk_*.json
+            docs/atlas-03/wdi-bulk-manifest.json
+          retention-days: 7
