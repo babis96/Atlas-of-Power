@@ -1,0 +1,88 @@
+name: Atlas TB021 Medusa catalogue candidate QA
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb021-candidates.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: atlas-05-tb021-candidates
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: git fetch --no-tags origin greek-press-archive
+      - name: Stage and register source-local catalogue candidates
+        run: |
+          python tools/atlas_05_tb021_medusa_candidates.py prepare
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-05/press_medusa_candidates_021.json
+          git commit -m 'MASTER TB-021: stage 756 CC0 catalogue candidates'
+          python tools/atlas_05_tb021_medusa_candidates.py register
+          python tools/atlas_05_tb021_stage_candidates.py
+          node tools/atlas_04_tb019_prefilter.cjs
+          git add docs/atlas-02
+          git commit -m 'MASTER TB-021: register catalogue candidates and refresh search filter'
+      - name: Independent metadata and source equality QA
+        run: |
+          python - <<'PY'
+          import json,subprocess,hashlib
+          from pathlib import Path
+          d=json.loads(Path('docs/atlas-05/press_medusa_candidates_021.json').read_text())
+          raw=subprocess.check_output(['git','show',d['source_commit']+':'+d['source_path']])
+          assert hashlib.sha256(raw).hexdigest()==d['source_sha256']
+          r={x['id']:x for x in json.loads(raw)['records']}
+          existing={x['item'] for x in json.loads(Path('docs/atlas-05/press-pages-manifest.json').read_text())['collections']}
+          expected={x['id'] for x in r.values() if x['press_class']=='newspaper_candidate' and x['id'].split('/')[-1] not in existing}
+          assert {x['oai_id'] for x in d['items']}==expected and len(expected)==756
+          for x in d['items']:
+              y=r[x['oai_id']]
+              for a,b in [('title','titles'),('dates','dates'),('types','types'),('source_url','source_url'),('item_rights','item_rights'),('metadata_license','metadata_license')]:assert x[a]==y[b]
+              assert not x['whole_issue_verified'] and not x['fulltext_stored']
+          assert d['whole_issue_count'] is None and d['ocr'] is None
+          PY
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          python tools/atlas_research_intake.py
+          python tools/atlas_02_snapshot_sync.py --inventory
+      - name: Real browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+          python - <<'PY'
+          import functools,threading
+          from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
+          from playwright.sync_api import sync_playwright
+          server=ThreadingHTTPServer(('127.0.0.1',0),functools.partial(SimpleHTTPRequestHandler,directory='docs'))
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          try:
+              with sync_playwright() as p:
+                  b=p.chromium.launch()
+                  page=b.new_page(viewport={'width':320,'height':700},is_mobile=True)
+                  page.goto(f'http://127.0.0.1:{server.server_port}/atlas-02/')
+                  page.wait_for_function("!document.querySelector('#submit').disabled")
+                  page.locator('#collection').select_option('press_medusa_candidates_021')
+                  page.locator('#evidence').select_option('newspaper_catalogue_candidate')
+                  page.locator('#q').fill('εφημερίδα')
+                  page.locator('#submit').click()
+                  page.wait_for_function("!document.querySelector('#submit').disabled")
+                  assert '756 αποτελέσματα' in page.locator('#status').inner_text()
+                  assert 'Πλήθος σελίδων και φύλλων άγνωστο' in page.locator('#results article').first.inner_text()
+                  b.close()
+          finally:server.shutdown();server.server_close()
+          PY
+      - name: Guarded fast-forward publication
+        run: |
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-04/release-0.4.json
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
