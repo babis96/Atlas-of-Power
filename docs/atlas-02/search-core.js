@@ -42,6 +42,7 @@ function adapt(c,d){
  case "eie":for(const x of d.entries)add(x.url,x.title,"Βιογραφικός κατάλογος ΕΙΕ",x.url,{status:x.review_status,attribution:d.attribution,terms:d.terms,keywords:["βουλευτής βιογραφία"]});break;
  case "press":for(const x of d.items)add(x.item,list(x.title).join(" / "),list(x.dates).join(", ")+" · "+(x.canvas_count??"άγνωστο")+" σελίδες ευρετηρίου",x.source_url,{year:list(x.dates)[0],rights:list(x.rights).join("; ")||c.rights,status:x.status,attribution:"Μέδουσα / SearchCulture",keywords:["εφημερίδα τύπος",x.item]});break;
  case "geopolitics":for(const x of d.records)add(x.id,x.subject+" — "+x.object,x.label+" · "+x.start+(x.end?" – "+x.end:"")+(x.amount==null?"":" · "+x.amount+" "+x.currency+" ("+x.measure+")"),d.sources[x.source],{year:x.start,end:x.end,status:x.status,attribution:x.source,keywords:[x.predicate,x.label,"γεωπολιτική πολιτική οικονομία",x.measure]});break;
+ case "external_economics":for(const s of d.series)for(const x of s.observations){const period=x.period??String(x.year);add(s.indicator+":"+period,s.title+" · "+period,(x.value??"μη διαθέσιμο")+" "+s.unit+" · "+x.state+(x.flag?" · "+x.flag:""),s.source,{year:x.year??period,attribution:s.attribution,rights:s.rights,terms:s.terms,status:x.state,keywords:[s.indicator,s.frequency,"οικονομία δημόσια οικονομικά",x.raw]})}break;
  default:throw Error("Unknown adapter "+c.adapter);
  }
  return out;
