@@ -1,0 +1,66 @@
+name: Atlas TB011 full scale search benchmark
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-tb011-search-load.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: atlas-04-tb011-search-load
+  cancel-in-progress: false
+jobs:
+  benchmark:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb008-ilo
+          run-id: 47773121394
+          github-token: ${{ github.token }}
+          path: /tmp/ilo
+      - name: Benchmark actual certified corpus and isolated unpublished candidate values
+        run: |
+          mkdir -p staged
+          node --expose-gc --max-old-space-size=4096 - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),crypto=require('node:crypto'),os=require('node:os'),{performance}=require('node:perf_hooks');
+          const a=require('./docs/atlas-02/search-core.js'),reg=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          const start=performance.now(),rows=[];
+          for(const c of reg.collections){
+            const raw=fs.readFileSync('docs/'+c.path);
+            assert.equal(crypto.createHash('sha1').update('blob '+raw.length+'\0').update(raw).digest('hex'),c.blob);
+            const part=a.adapt(c,a.parse(raw.toString('utf8'),c.adapter));assert.equal(part.length,c.count);
+            for(const x of part)rows.push(x);
+          }
+          const published=rows.length,loadMs=performance.now()-start;
+          const input=fs.readFileSync('/tmp/ilo/ilo-selected.json');
+          assert.equal(crypto.createHash('sha256').update(input).digest('hex'),'03ecf05ad251af35bc7da56e363b94be00b289457895faa1c55ff902a2515401');
+          const t=performance.now();const selected=JSON.parse(input).rows;
+          assert.equal(selected.length,343717);
+          let n=0;
+          for(const x of selected){
+            if(x.obs_value===''||!Number.isFinite(Number(x.obs_value)))continue;
+            rows.push({id:'unpublished-test:'+JSON.stringify([x.indicator,x.source,x.sex,x.classif1,x.classif2,x.time]),collection:'unpublished-test',domain:'social',label:x.indicator+' '+x.sex+' '+x.classif1+' '+x.classif2,detail:x.obs_value+' '+x.obs_status,source:'https://ilostat.ilo.org/data/bulk/',origin:'test-only',rights:'not for publication',status:'unpublished_test_only',year:Number(x.time),end:null,attribution:'ILOSTAT test only',terms:'',keywords:x.source});n++;
+          }
+          assert.equal(n,328665);assert.equal(new Set(rows.map(x=>x.id)).size,rows.length);
+          const candidateMs=performance.now()-t;
+          const queries=[['NE.TRD.GNFS.ZS',{}],['Εθνικη Τραπεζα',{}],['zzzz-no-match',{}],['EMP_TEMP_SEX_AGE_NB',{collection:'unpublished-test'}],['BA:317',{collection:'unpublished-test',from:2020,to:2025}],['BA:317',{collection:'unpublished-test',from:2020,to:2025,offset:30}]];
+          const measures=[];
+          for(const [q,opts] of queries){
+            let durations=[],total;
+            for(let i=0;i<3;i++){const t=performance.now(),r=a.searchPage(rows,q,{limit:30,...opts});durations.push(performance.now()-t);if(total!==undefined)assert.equal(total,r.total);total=r.total;assert.ok(r.results.length<=30);if(opts.collection)assert.ok(r.results.every(x=>x.collection===opts.collection&&x.status==='unpublished_test_only'))}
+            measures.push({q,opts,total,ms:durations.map(x=>Math.round(x))});
+          }
+          assert.equal(measures[2].total,0);assert.ok(measures[3].total>0&&measures[4].total>30);assert.equal(measures[4].total,measures[5].total);
+          const result={published,candidates:n,total:rows.length,load_ms:Math.round(loadMs),candidate_build_ms:Math.round(candidateMs),rss_mib:Math.round(process.memoryUsage().rss/1048576),node:process.version,cpu:os.cpus()[0].model,environment:'GitHub Actions Node; unpublished candidates use raw codes, not a physical mobile device',measures};
+          fs.writeFileSync('staged/benchmark.json',JSON.stringify(result,null,2));console.log('BENCHMARK',JSON.stringify(result));
+          JS
+          git diff --exit-code
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tb011-search-benchmark
+          path: staged/benchmark.json
+          retention-days: 7
