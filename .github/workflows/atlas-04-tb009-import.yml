@@ -1,0 +1,156 @@
+name: Atlas TB009 certified social import
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-tb009-import.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: atlas-04-tb009-import
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb009-fao
+          run-id: 47775227083
+          github-token: ${{ github.token }}
+          path: /tmp/tb009/fao
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb009-un
+          run-id: 47775227083
+          github-token: ${{ github.token }}
+          path: /tmp/tb009/un
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb009-who
+          run-id: 47775227083
+          github-token: ${{ github.token }}
+          path: /tmp/tb009/who
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb009-eurostat
+          run-id: 47775227083
+          github-token: ${{ github.token }}
+          path: /tmp/tb009/eurostat
+      - run: python tools/atlas_04_tb009_import.py --normalize /tmp/tb009
+      - name: Independent source reconciliation
+        run: |
+          python - <<'PY'
+          import json, collections
+          from pathlib import Path
+          base=Path('docs/atlas-04');raw=Path('/tmp/tb009')
+          def read(p):return json.loads(p.read_text())
+          manifest=read(base/'tb009-social-manifest.json')
+          assert sum(x['rows'] for x in manifest['collections'])==28977
+          src=read(raw/'fao/qcl-greece.json')
+          key=lambda x:(x['Item Code'],x['Element Code'],x['Unit'],x['Year'])
+          source={key(x):x for x in src if x['Flag'] in {'A','E','I'}}
+          seen=set();counts=collections.Counter()
+          for p in base.glob('faostat_qcl_*.json'):
+              for s in read(p)['series']:
+                  for x in s['observations']:
+                      a=x['attributes'];k=key(a)
+                      assert k not in seen;seen.add(k)
+                      assert a==source[k] and x['raw']==a['Value'] and x['value']==float(a['Value'])
+                      assert x['state']=={'A':'reported_value','E':'estimated_value','I':'imputed_value'}[a['Flag']]
+                      counts[x['state']]+=1
+          assert seen==set(source) and counts=={'reported_value':20522,'estimated_value':3610,'imputed_value':1816}
+          un={int(x['Time']):x for x in read(raw/'un/wpp-greece.json')}
+          for s in read(base/'un_wpp_estimates.json')['series']:
+              field=s['indicator'].split(':')[1]
+              assert {x['year'] for x in s['observations']}==set(range(1950,2024))
+              for x in s['observations']:
+                  assert x['raw']==un[x['year']][field] and x['value']==float(un[x['year']][field])
+                  assert x['state']=='modeled_estimate'
+          for s in read(base/'who_health_estimates.json')['series']:
+              code=s['indicator'].split(':')[0];d=read(raw/'who'/(code+'.raw'))
+              byid={x['Id']:x for x in d['value']}
+              for x in s['observations']:
+                  a=byid[x['attributes']['Id']]
+                  assert x['attributes']==a and x['value']==a['NumericValue']
+                  assert a['Low']<=x['value']<=a['High'] and x['state']=='modeled_estimate'
+          seen=set()
+          for s in read(base/'eurostat_esspros.json')['series']:
+              d=read(raw/'eurostat'/(s['dataset']+'.raw'))
+              for x in s['observations']:
+                  ix=0
+                  for name,n in zip(d['id'],d['size']):
+                      code=x['period'] if name=='time' else s['dimensions'][name]
+                      ix=ix*n+d['dimension'][name]['category']['index'][code]
+                  assert (s['dataset'],ix) not in seen
+                  seen.add((s['dataset'],ix))
+                  assert x['attributes']['flat_index']==ix and x['value']==d['value'][str(ix)]
+                  assert x['flag']==d.get('status',{}).get(str(ix))
+          assert len(seen)==1257
+          print('Independent source reconciliation PASS: 28977 numeric records')
+          PY
+      - name: Commit and register verified data
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          cat > docs/atlas-04/TB009-RIGHTS.md <<'EOF'
+          # Source rights and coverage
+          FAOSTAT QCL: CC BY 4.0 with FAO database terms https://www.fao.org/contact-us/terms/db-terms-of-use/. Official, estimated and imputed values are distinguished; external organization flags are excluded pending review.
+          UN DESA World Population Prospects 2024: CC BY 3.0 IGO. Only 1950–2023 historical estimates, not projections. Source units are unchanged.
+          WHO Global Health Observatory: public-health research use, source acknowledgment and applicable WHO terms at https://www.who.int/about/policies/publishing/data-policy/terms-and-conditions. Non-commercial use and CC BY-NC-SA 3.0 IGO where applicable; not covered by the repository code licence. No WHO endorsement or emblem. Uncertainty bounds retained.
+          Eurostat ESSPROS: https://ec.europa.eu/eurostat/help/copyright-notice. Components and totals overlap; do not aggregate without matching dimensions. All data reformatted; no source institution endorses Atlas.
+          EOF
+          git add docs/atlas-04/
+          git commit -m 'MASTER TB-009: import audited social and production source records'
+          python tools/atlas_04_tb009_import.py --register "$(git rev-parse HEAD)"
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json
+          git commit -m 'MASTER TB-009: register pinned social statistical collections'
+      - name: Integration and search QA
+        run: |
+          node --check docs/atlas-02/search-core.js
+          node tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict');
+          const a=require('./docs/atlas-02/search-core.js'),reg=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          const m=JSON.parse(fs.readFileSync('docs/atlas-04/tb009-social-manifest.json'));
+          const rows=m.collections.flatMap(v=>{const c=reg.collections.find(x=>x.id===v.id);return a.adapt(c,JSON.parse(fs.readFileSync('docs/'+c.path)));});
+          assert.equal(rows.length,28977);
+          assert.equal(rows.filter(x=>x.collection.startsWith('faostat_qcl_')).length,25948);
+          assert.equal(rows.filter(x=>x.status==='modeled_estimate').length,1772);
+          assert.equal(rows.filter(x=>x.status==='imputed_value').length,1816);
+          assert.ok(a.searchPage(rows,'WPP2024:TPopulation1July:1950',{limit:100}).results.length>0);
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          python -m unittest -v tools/test_atlas_02_intake.py tools/test_atlas_03_geopolitics.py tools/test_atlas_03_wdi_collect.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json
+      - name: Real browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only verified fast-forward
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb009-normalized
+          path: |
+            docs/atlas-04/tb009-social-manifest.json
+            docs/atlas-04/faostat_qcl_*.json
+            docs/atlas-04/un_wpp_estimates.json
+            docs/atlas-04/who_health_estimates.json
+            docs/atlas-04/eurostat_esspros.json
+          retention-days: 7
