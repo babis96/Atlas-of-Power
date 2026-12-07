@@ -97,6 +97,16 @@ function adapt(c,d){
    add(id,x.label+" — "+names[1],x.role+" · "+(person?"Καταλογογραφική διοικητική σχέση, άγνωστη θητεία, όχι ιδιοκτησία":"Καταλογογραφημένος τίτλος, όχι κάτοχος, τιμή ή εγγύηση"),x.source,{year:null,rights:c.rights,terms:d.terms,attribution:"Data for Financial History (DFIH), Paris School of Economics; "+x.url,status:x.kind,keywords:[...names,x.url,x.issuer,x.target_id,x.scope,"χρηματοπιστωτικό δίκτυο DFIH"]});
   }
  }break;
+ case "dfih_dated":{
+  if(d.schema!==1||!Array.isArray(d.rows)||d.rows.length!==c.count||d.terms!=="https://dfih.fr/use")throw Error("Invalid DFIH intervals");
+  const seen=new Set();
+  for(const x of d.rows){
+   const date=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
+   if(!Number.isSafeInteger(x.person_id)||!Number.isSafeInteger(x.issuer_id)||x.person_id<=0||x.issuer_id<=0||!date(x.start)||!date(x.end)||x.start>x.end||typeof x.role!=="string"||!x.role.trim()||typeof x.person_label!=="string"||!x.person_label.trim()||typeof x.issuer_label!=="string"||!x.issuer_label.trim()||!/^dfih-[a-f0-9]{64}$/.test(x.id)||seen.has(x.id)||x.source!=="https://dfih.fr/persons/"+x.person_id||x.issuer_url!=="https://dfih.fr/issuers/"+x.issuer_id||!/^\w{64}$/.test(x.page_sha256))throw Error("Invalid DFIH interval row");
+   seen.add(x.id);
+   add(x.id,x.person_label+" — "+x.issuer_label,x.role+" · "+x.start+" – "+x.end+" · Εμφανιζόμενο καταλογογραφικό διάστημα, όχι αποδεδειγμένη συνεχής θητεία ή ιδιοκτησία",x.source,{year:x.start,end:x.end,rights:c.rights,terms:d.terms,attribution:"Data for Financial History (DFIH), Paris School of Economics",status:"dated_catalogue_role",keywords:[x.person_id,x.issuer_id,x.role,x.issuer_url,"DFIH χρηματοπιστωτικό δίκτυο"]});
+  }
+ }break;
  case "external_economics":for(const s of d.series)for(const x of s.observations){const period=x.period??String(x.year);add(s.indicator+":"+period,(s.title_el??s.title)+" · "+period,(x.value??(x.raw!=null?"αρχική ένδειξη: "+x.raw:"μη διαθέσιμο"))+" "+s.unit+" · "+x.state+(x.date_basis?.startsWith("sequence_inferred")?" · έτος από ακολουθία μηνών (ρητή εκτίμηση)":"")+(s.source_sheet&&x.source_cell?" · "+s.source_sheet+"!"+x.source_cell:"")+(x.flag?" · "+x.flag:""),s.source,{year:Object.prototype.hasOwnProperty.call(x,"year")?x.year:period,attribution:s.attribution,rights:s.rights,terms:s.terms,status:x.state,keywords:[s.indicator,s.original_code,s.title,s.index_title,s.table,s.frequency,"οικονομία δημόσια οικονομικά",x.raw]})}break;
  case "ilostat_compact":{
   const fields=["source","indicator","sex","classif1","classif2","time","obs_value","obs_status","note_classif","note_indicator","note_source"];
