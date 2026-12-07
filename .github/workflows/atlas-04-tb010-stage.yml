@@ -42,6 +42,8 @@ jobs:
               except ValueError: pass
               else: raise AssertionError("invalid input accepted")
           PY
+      - name: Install PDF utilities
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends poppler-utils
       - name: Inspect exact staged source artifacts
         run: |
           command -v pdfinfo
