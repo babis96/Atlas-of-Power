@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "batch": "ATLAS-MASTER-TB-025",
+  "state": "0.5_development_not_release",
+  "baseline": {
+    "commit": "9911e654aa17f306fc0e8b66484807688aacf803",
+    "rows": 521942,
+    "collections": 247,
+    "sources": 10630,
+    "research": 158,
+    "refugee_settlements": 547,
+    "press": 27454
+  },
+  "qa": {
+    "prior": [
+      47804972691,
+      47804972617
+    ],
+    "sample_runs": [
+      47805397970,
+      47806146887,
+      47806453991
+    ],
+    "ocr_run": 47807284092,
+    "ocr_state_at_recording": "evidence and OCR steps passed; remaining browser QA not yet confirmed"
+  },
+  "ocr": {
+    "new_images": 32,
+    "verified_image_sha256": 32,
+    "artifacts": [
+      16052039276,
+      16053591499,
+      16053561605
+    ],
+    "body_reference_chars": 630,
+    "body_reference_words": 93,
+    "all_reference_chars": 702,
+    "all_reference_words": 104,
+    "local_runs": 29,
+    "best_local_cer": 0.05413105413105413,
+    "best_local_wer": 0.25,
+    "model_reviewed_candidate_intervals": 3,
+    "complete_issues_certified": 0,
+    "review": "docs/atlas-05/tb025-content-review.json",
+    "references": "docs/atlas-05/tb025-ocr-references.json",
+    "next": "verify human references, obscured printed numbers, independent terminal page-total evidence; evaluate automatic column segmentation on disjoint complete-page samples"
+  },
+  "refugees": {
+    "source_artifact": 16039074910,
+    "pdf_page": 32,
+    "subadministration": "Αλεξανδρουπόλεως",
+    "settlements": 30,
+    "numeric_cells": 90,
+    "total": [
+      6843,
+      7823,
+      14666
+    ],
+    "state": "transcribed and locally reconciled; publication requires independent CI and fast-forward",
+    "next": "Didymoteicho from PDF page 32 right column row 1, continue to printed subtotal"
+  },
+  "minerals": {
+    "artifact": 16051153517,
+    "artifact_scope": "diagnostic and page render, not original PDF",
+    "archive": "https://apps.usgs.gov/minerals-information-archives/mineral-resources-1893-1933/",
+    "next_candidates": [
+      "https://apps.usgs.gov/minerals-information-archives/mineral-resources-1893-1933/mr-1928-metals.pdf",
+      "https://www.usgs.gov/centers/national-minerals-information-center/bureau-mines-minerals-yearbook-1932-1993"
+    ],
+    "state": "source leads only; no new verified mineral numeric observations",
+    "clio": "unresolved",
+    "malanima": "unresolved"
+  },
+  "release_gates": {
+    "ocr": "open",
+    "issue_boundaries": "open",
+    "release_0_5": "not certified"
+  }
+}
