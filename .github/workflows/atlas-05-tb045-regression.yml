@@ -1,0 +1,107 @@
+name: Atlas TB045 DFIH overlap and OCR regression
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb045-regression.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  network:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python tools/atlas_05_tb045_dfih_analysis.py /tmp/network.json
+      - name: Independent overlap evidence QA
+        run: |
+          python - <<'PY'
+          import json, pathlib, datetime, collections
+          p=pathlib.Path('docs/atlas-05')
+          rows={r['id']:r for s in ('','_002','_003','_004') for r in json.loads((p/('dfih_greek_dated_links'+s+'.json')).read_text())['rows']}
+          d=json.loads(pathlib.Path('/tmp/network.json').read_text())
+          seen=set()
+          for edge in d['overlap_edges']:
+              a,b=edge['person_ids'];assert a<b
+              for x in edge['issuer_overlaps']:
+                  k=(a,b,x['issuer_id']);assert k not in seen;seen.add(k)
+                  days=set()
+                  for ev in x['evidence']:
+                      r,s=[rows[i] for i in ev['row_ids']]
+                      assert {r['person_id'],s['person_id']}=={a,b} and r['issuer_id']==s['issuer_id']==x['issuer_id']
+                      assert ev['start']==max(r['start'],s['start']) and ev['end']==min(r['end'],s['end'])
+                      aa,bb=map(datetime.date.fromisoformat,(ev['start'],ev['end']))
+                      days.update(range(aa.toordinal(),bb.toordinal()+1))
+                  assert len(days)==x['overlap_days_union']
+          assert len(seen)==d['stats']['person_pair_issuer_overlaps']
+          # Independently enumerate all qualifying pairs, not just validate emitted edges.
+          by=collections.defaultdict(list)
+          for r in rows.values():by[r['issuer_id']].append(r)
+          expected=set()
+          for i,rs in by.items():
+              for r in rs:
+                  for s in rs:
+                      if r['person_id']<s['person_id'] and max(r['start'],s['start'])<=min(r['end'],s['end']):
+                          expected.add((r['person_id'],s['person_id'],i))
+          assert expected==seen
+          print('TB045_NETWORK_QA_PASS',len(seen))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tb045-dfih-network
+          path: /tmp/network.json
+          retention-days: 7
+  regression:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-ell tesseract-ocr-grc
+          pip install numpy pillow opencv-python-headless
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb043-ocr-images
+          run-id: 47929458557
+          github-token: ${{ github.token }}
+          path: /tmp/images
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb043-frozen-ocr-qa
+          run-id: 47930271443
+          github-token: ${{ github.token }}
+          path: /tmp/original
+      - name: Reevaluate unchanged TB043 crops and parameters using literal TSV
+        run: |
+          python - <<'PY'
+          import sys,json,pathlib,hashlib
+          sys.path.insert(0,'tools')
+          import atlas_05_tb043_ocr_evaluate as e
+          from atlas_05_tb044_tsv_literal import tsv,selftest
+          selftest();e.tsv=tsv
+          out=pathlib.Path('/tmp/regression');out.mkdir()
+          refs=json.loads(e.MAN.read_text())['samples'];rows=[e.examine(r,'/tmp/images') for r in refs]
+          old={r['id']:r for n in ('calibration.json','holdout.json') for r in json.loads((pathlib.Path('/tmp/original')/n).read_text())['rows']}
+          diffs=[];affected=[]
+          for r in rows:
+              for m,v in r['scores'].items():
+                  o=old[r['id']]['scores'][m]
+                  bad=any(any(ord(c)<32 for c in w['text']) for w in o.get('words',[]))
+                  assert all(not any(ord(c)<32 for c in w['text']) for w in v.get('words',[]))
+                  if bad:affected.append((r['id'],m))
+                  if o['prediction']!=v['prediction']:diffs.append(dict(id=r['id'],method=m,old_metrics=o['metrics'],new_metrics=v['metrics'],old_contaminated=bad))
+          assert len(affected)==2 and len(rows)==13
+          policy=json.loads(pathlib.Path('/tmp/original/policy.json').read_text())
+          report=dict(state='diagnostic regression only; no new independent holdout; no refitting',affected=affected,differences=diffs,rows=rows,calibration=e.aggregate([r for r in rows if r['split']=='calibration'],policy),holdout=e.aggregate([r for r in rows if r['split']=='holdout'],policy))
+          (out/'regression.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
+          print('TB045_TSV_REGRESSION',json.dumps(dict(affected=affected,differences=diffs,holdout=report['holdout']),ensure_ascii=False))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb045-tsv-regression
+          path: /tmp/regression/
+          retention-days: 7
