@@ -31,7 +31,7 @@ def normalize(folder):
         if m["License Type"]!="CC BY-4.0":exclusions["other_license"]+=1;continue
         if m["Periodicity"]!="Annual":exclusions["not_annual"]+=1;continue
         if not any(x[y] for y in YEARS):exclusions["entirely_blank"]+=1;continue
-        assert m["Source"] and m["Indicator Name"]==x["Indicator Name"]
+        assert m["Source"] and m["Series Code"]==k and m["Indicator Name"] and x["Indicator Name"]
         # Explicit source licensing and origin retained; no explanatory source prose copied.
         title=m["Indicator Name"];unit=m["Unit of measure"]
         rows=[]
@@ -41,7 +41,7 @@ def normalize(folder):
             if n is not None and not math.isfinite(n):raise ValueError((k,y))
             state="blank_cell" if n is None else "numeric_zero" if n==0 else "reported_value"
             rows.append({"period":y,"year":int(y),"value":n,"raw":v,"state":state})
-        groups[TOPICS[topic]].append({"indicator":k,"title":title,"unit":unit or "Not specified in unit field; see official indicator title","original_unit":unit,"frequency":"annual","topic":m["Topic"],"source":"https://data.worldbank.org/indicator/"+k+"?locations=GR","attribution":"World Bank, World Development Indicators, November 2026 bulk edition. Original source: "+m["Source"],"rights":"CC BY 4.0 per indicator metadata; World Bank dataset terms; no implied endorsement","license_type":m["License Type"],"terms":TERMS,"observations":rows})
+        groups[TOPICS[topic]].append({"indicator":k,"title":title,"data_title":x["Indicator Name"],"title_discrepancy":title!=x["Indicator Name"],"unit":unit or "Not specified in unit field; see official indicator title","original_unit":unit,"frequency":"annual","topic":m["Topic"],"source":"https://data.worldbank.org/indicator/"+k+"?locations=GR","attribution":"World Bank, World Development Indicators, November 2026 bulk edition. Original source: "+m["Source"],"rights":"CC BY 4.0 per indicator metadata; World Bank dataset terms; no implied endorsement","license_type":m["License Type"],"terms":TERMS,"observations":rows})
     assert len(seen)==1498 and sum(exclusions.values())==1098
     allseries=[s for ss in groups.values() for s in ss]
     assert len(allseries)==400 and sum(x["value"] is not None for s in allseries for x in s["observations"])==15607
