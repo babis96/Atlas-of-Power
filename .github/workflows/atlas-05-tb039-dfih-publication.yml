@@ -1,0 +1,86 @@
+name: Atlas TB039 serial DFIH publication
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb039-dfih-publication.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: atlas-04-tb024-refugees
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb038-dfih-catalogue-staged
+          run-id: 47914516650
+          github-token: ${{ github.token }}
+          path: /tmp/dfih
+      - run: python tools/atlas_05_tb039_dfih_publication.py normalize /tmp/dfih/tb038-dfih-catalogue.json
+      - name: Commit and register verified collection
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-05/dfih_greek_financial_links.json docs/atlas-02/search-core.js
+          git commit -m 'MASTER TB-039: normalize 386 DFIH links and add typed search adapter'
+          python tools/atlas_05_tb039_dfih_publication.py register
+          node tools/atlas_04_tb019_prefilter.cjs
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json docs/atlas-02/search-prefilter.json
+          git commit -m 'MASTER TB-039: synchronize DFIH collection registries'
+      - name: Independent relationship and search QA
+        run: |
+          node --check docs/atlas-02/search-core.js
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),a=require('./docs/atlas-02/search-core.js');
+          const r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          const c=r.collections.find(x=>x.id==='dfih_greek_financial_links'),d=JSON.parse(fs.readFileSync('docs/'+c.path));
+          const old=JSON.parse(fs.readFileSync('/tmp/dfih/tb038-dfih-catalogue.json'));
+          const rows=a.adapt(c,d),by=new Map(d.rows.map(x=>[x.id,x]));
+          assert.equal(rows.length,386);assert.equal(new Set(rows.map(x=>x.id)).size,386);
+          assert.equal(rows.filter(x=>x.status==='person_catalogue_role').length,239);
+          assert.equal(rows.filter(x=>x.status==='listed_security').length,147);
+          assert.ok(rows.every(x=>x.year===null&&x.end===null));
+          for(const x of old.rows){const person='person_id' in x;const y=by.get(x.issuer+':'+(person?'persons:'+x.person_id:'securities:'+x.security_id));assert.ok(y);assert.equal(y.label,person?x.name:x.display_label);assert.equal(y.role,person?x.role_label:'Listed security');assert.equal(y.source,x.source);assert.equal(y.url,x.url)}
+          assert.ok(a.search(rows,'Τράπεζα Αθηνών').length);
+          assert.ok(a.search(rows,'Matsas').length);
+          assert.equal(a.search(rows,'Matsas',{from:1900,to:1950}).length,0);
+          const invalid=structuredClone(d);invalid.rows[1]=invalid.rows[0];assert.throws(()=>a.adapt(c,invalid));
+          const counts={rows:r.collections.reduce((n,x)=>n+x.count,0),collections:r.collections.length,sources:JSON.parse(fs.readFileSync('docs/atlas-02/sources.json')).entries.length,research:JSON.parse(fs.readFileSync('docs/atlas-02/research-intake.json')).entries.length};
+          assert.deepEqual(counts,{rows:525424,collections:271,sources:14076,research:182});
+          console.log('TB039_COUNTS',JSON.stringify(counts));
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-04/release-0.4.json
+      - name: Real browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only independently verified fast-forward
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb039-dfih-publication-normalized
+          path: |
+            docs/atlas-05/dfih_greek_financial_links.json
+          retention-days: 7
