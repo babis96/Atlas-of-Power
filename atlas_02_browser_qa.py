@@ -71,6 +71,13 @@ class Atlas02Browser(unittest.TestCase):
         ident="history_nodes:"+node["id"]
         self.query(ident,"history_nodes")
         self.assertIn(ident,self.page.locator("#results").inner_text())
+    def test_geopolitics(self):
+        self.query("ΝΑΤΟ","geopolitics","1952","1952")
+        self.assertIn("1952-02-18",self.page.locator("#results").inner_text())
+        self.query("ESM","geopolitics","2015","2018")
+        text=self.page.locator("#results").inner_text()
+        self.assertIn("86000000000 EUR",text)
+        self.assertIn("61900000000 EUR",text)
     def test_empty(self):
         self.query("zzzz-no-match","eie")
         self.assertEqual(self.page.locator("#results article").count(),0)
