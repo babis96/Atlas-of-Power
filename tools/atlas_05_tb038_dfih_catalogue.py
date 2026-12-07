@@ -2,29 +2,29 @@
 """Public catalogue links and documented role labels; no inferred ownership or tenure."""
 import hashlib,json,re,sys,time,urllib.request,urllib.error
 from pathlib import Path
+from urllib.parse import urljoin,urlsplit
 from bs4 import BeautifulSoup
 IDS=(2256,2391,2397,2616,3034,10107,468)
 def parse(html,issuer,kind):
     soup=BeautifulSoup(html,"html.parser")
     result=[]
     seen=set()
-    pattern=re.compile(r"^/(persons|securities)/(\d+)(?:[/?#].*)?$")
+    pattern=re.compile(r"^/(persons|securities)/(\d+)/?$")
     for a in soup.select("a[href]"):
-        href=a["href"]
-        match=pattern.fullmatch(href)
+        href=urlsplit(urljoin(f"https://dfih.fr/issuers/{issuer}/{kind}",a["href"]))
+        if href.hostname!="dfih.fr":continue
+        match=pattern.fullmatch(href.path)
         if not match or match[1]!=kind:continue
         ident=int(match[2]);name=a.get_text(" ",strip=True)
         if not name:continue
         row=a.find_parent("tr")
         if kind=="persons":
-            if row is None:continue
             cell=a.find_parent(["td","th"])
-            if cell is None:continue
-            label=cell.get_text(" ",strip=True)
+            label=cell.get_text(" ",strip=True) if cell is not None else name
             role=label[len(name):].strip(" ,;:-") if label.startswith(name) else ""
             if not role:
                 # A separate cell may carry role text, but only if explicitly labelled.
-                rolecell=row.select_one("[data-role], .role, .roles")
+                rolecell=row.select_one("[data-role], .role, .roles") if row is not None else None
                 role=rolecell.get_text(" ",strip=True) if rolecell else ""
             key=(ident,name,role)
             record=dict(issuer=issuer,person_id=ident,name=name,role_label=role or None,scope="Yearbook catalogue mention; exact dates not established; not ownership")
@@ -46,7 +46,7 @@ def main(out):
                     b=f.read(4*1024*1024+1)
                 if len(b)>4*1024*1024:raise ValueError("size limit")
                 result=parse(b,issuer,kind)
-                acquisition.append(dict(issuer=issuer,kind=kind,url=url,sha256=hashlib.sha256(b).hexdigest(),count=len(result)))
+                acquisition.append(dict(issuer=issuer,kind=kind,url=url,sha256=hashlib.sha256(b).hexdigest(),count=len(result),link_examples=[a["href"] for a in BeautifulSoup(b,"html.parser").select("a[href]") if kind in a["href"]][:5]))
                 rows.extend(dict(r,source=url) for r in result)
             except urllib.error.HTTPError as e:
                 fail.append(dict(issuer=issuer,kind=kind,status=e.code,error=str(e)))
