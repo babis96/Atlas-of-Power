@@ -1,0 +1,31 @@
+name: Atlas TB031 real spread and native rotation benchmark
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb031-geometry-qa.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  layout:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb031-geometry-candidates
+          run-id: 47890327925
+          github-token: ${{ github.token }}
+          path: /tmp/samples
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-ell tesseract-ocr-grc
+          pip install Pillow==11.1.0 numpy==2.2.4 opencv-python-headless==4.11.0.86
+      - run: python tools/atlas_05_tb031_geometry_benchmark.py /tmp/samples docs/atlas-05/tb031-geometry-labels.json /tmp/tb031-geometry.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tb031-real-spread-evidence
+          path: /tmp/tb031-geometry.json
+          retention-days: 7
