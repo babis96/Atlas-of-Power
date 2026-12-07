@@ -1,0 +1,53 @@
+name: Atlas TB023 regional catalogue publication
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb023-naxos.yml']
+permissions:
+  contents: write
+concurrency:
+  group: atlas-05-tb023-naxos
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - run: git fetch --no-tags origin greek-press-archive
+      - name: Register and refresh exact filter
+        run: |
+          python tools/atlas_05_tb023_register_naxos.py
+          node tools/atlas_04_tb019_prefilter.cjs
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-02
+          git commit -m 'MASTER TB-023: register five regional catalogue records and refresh search filter'
+      - name: Independent registry and source QA
+        run: |
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          python tools/atlas_research_intake.py
+          python tools/atlas_02_snapshot_sync.py --inventory
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),a=require('./docs/atlas-02/search-core.js');
+          const r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json')),c=r.collections.find(x=>x.id==='press_elia_naxos_023'),d=JSON.parse(fs.readFileSync('docs/'+c.path)),rows=a.adapt(c,d);
+          assert.equal(rows.length,5);assert.ok(rows.every(x=>x.year===null&&x.status==='legacy_catalogue_attestation'&&x.detail.includes('Μη πιστοποιημένο φύλλο')));
+          assert.equal(a.searchPage(rows,'Ναξιακά νέα',{limit:100}).total,1);
+          assert.equal(r.collections.reduce((n,x)=>n+x.count,0),521704);
+          JS
+      - name: Real browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Guarded fast-forward publication
+        run: |
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-04/release-0.4.json
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
