@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "batch": "ATLAS-MASTER-TB-026",
+  "state": "0.5_development_not_release",
+  "baseline": {
+    "commit": "00dafbe6c212ccf3f2b0a68be91f42bab59dff36",
+    "rows": 522032,
+    "collections": 248,
+    "sources": 10720,
+    "research": 159,
+    "refugee_settlements": 577,
+    "press": 27454
+  },
+  "qa": {
+    "prior": [
+      47807564593,
+      47807564349
+    ],
+    "laos": 47833845155,
+    "layout_v1": 47834605649,
+    "layout_v2": 47835305999,
+    "minerals": 47834947237
+  },
+  "ocr": {
+    "previous_artifacts": [
+      16052039276,
+      16053591499,
+      16053561605,
+      16052798453
+    ],
+    "laos_artifact": 16064934559,
+    "laos_artifact_sha256": "20f31240450afe79994ddaac6cc36ffab694bf1f6811ff3006f3affd141e82a0",
+    "laos_images": 8,
+    "real_press_images": 7,
+    "layout_v1_artifact": 16067200044,
+    "layout_v1_artifact_sha256": "4b3560d2728969d042cc45c1d27d8e8e69e40e60fc27073b1d343f0cce32d453",
+    "v1": {
+      "pages": 12,
+      "orientation_correct": 4,
+      "orientation_abstained": 8,
+      "spread_expected": 3,
+      "spread_detected": 0,
+      "multicolumn_candidates": 6,
+      "body_chars": 173,
+      "body_words": 31,
+      "body_raw_edits": 90,
+      "body_adaptive_edits": 55,
+      "body_raw_word_edits": 21,
+      "body_adaptive_word_edits": 19,
+      "date_chars": 25,
+      "date_edits": 3,
+      "automatic_column_ocr_runs": 0
+    },
+    "v2": "four-way Greek token evidence fallback; weak aspect/two-ink-halves spread candidates; same-sample regression, fresh holdout still required",
+    "v2_state": "in progress at recording",
+    "complete_issues_certified": 0,
+    "model_reviewed_candidate_intervals": 3
+  },
+  "refugees": {
+    "source_artifact": 16039074910,
+    "pages": [
+      32,
+      33
+    ],
+    "subadministration": "Διδυμοτείχου",
+    "settlements": 39,
+    "cells": 117,
+    "total": [
+      4822,
+      4897,
+      9719
+    ],
+    "state": "visually transcribed and arithmetic reconciled; pending QA and publication",
+    "next": "Ορεστιάδος, page 33 left column after Didymoteicho subtotal"
+  },
+  "minerals": {
+    "artifact": 16066466186,
+    "artifact_sha256": "d1365a9688ea5bed13f6a7a86c3ce5708dfefd0a3189f8ba3da59ff372db0f3a",
+    "files": [
+      {
+        "name": "mr-1931-nonmetals.pdf",
+        "bytes": 11687779,
+        "pages": 678,
+        "sha256": "7570b0302d5c93f12f8eb9bccfdb37745d4e6bf20436e3b7c48d15bb449125b7"
+      },
+      {
+        "name": "mr-1928-metals.pdf",
+        "bytes": 20013552,
+        "pages": 1040,
+        "sha256": "b7c0a718fef430b2716f57cf58657bdcca27414a829d2a8ff56d5b2e29d74810"
+      }
+    ],
+    "workflow": "retrieval succeeded, extraction step failed; local PDF info and native text inspection confirmed scans",
+    "staged": "docs/atlas-04/usbm-magnesite-1926-1931.json",
+    "rows": 11,
+    "series": 7,
+    "printed_pages": [
+      268,
+      270
+    ],
+    "clio": "unresolved",
+    "malanima": "unresolved",
+    "next": "inspect 1928 metals contents and printed chromite, iron and manganese tables, and 1931 nonmetals other commodity tables; verify source-local units and scope"
+  },
+  "release_gates": {
+    "ocr": "open",
+    "issue_boundaries": "open",
+    "release_0_5": "not certified"
+  }
+}
