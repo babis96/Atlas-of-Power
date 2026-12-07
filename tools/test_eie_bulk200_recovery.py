@@ -49,7 +49,7 @@ class RecoveryTests(unittest.TestCase):
 
     def test_proimakis_specific_verified_author_boundary(self):
         title="Πρωϊμάκης Εμμανουήλ"
-        body="<p>Εξελέγη βουλευτής το 1956. "+"Ιστορική πληροφορία. "*12+"</p>"
+        body="<p>1905-</p><p>Εξελέγη βουλευτής το 1956. "+"Ιστορική πληροφορία. "*12+"</p>"
         html="<main><h1>"+title+"</h1>"+body+"<h4>About author</h4><p>Βουλευτής 1999</p></main>"
         result=m.extract(html,title)
         self.assertTrue(any("1956" in q["years"] for q in result))
