@@ -84,6 +84,19 @@ function adapt(c,d){
  }break;
  case "press":for(const x of d.items)add(x.item,list(x.title).join(" / "),list(x.dates).join(", ")+" · "+(x.canvas_count??"άγνωστο")+" σελίδες ευρετηρίου",x.source_url,{year:list(x.dates)[0],rights:list(x.rights).join("; ")||c.rights,status:x.status,attribution:"Μέδουσα / SearchCulture",keywords:["εφημερίδα τύπος",x.item]});break;
  case "geopolitics":for(const x of d.records)add(x.id,x.subject+" — "+x.object,x.label+" · "+x.start+(x.end?" – "+x.end:"")+(x.amount==null?"":" · "+x.amount+" "+x.currency+" ("+x.measure+")"),d.sources[x.source],{year:x.start,end:x.end,status:x.status,attribution:x.source,keywords:[x.predicate,x.label,"γεωπολιτική πολιτική οικονομία",x.measure]});break;
+ case "dfih_catalogue":{
+  if(d.schema!==1||!Array.isArray(d.rows)||d.rows.length!==c.count||d.terms!=="https://dfih.fr/use")throw Error("Invalid DFIH dataset");
+  const seen=new Set();
+  for(const x of d.rows){
+   const person=x.kind==="person_catalogue_role",security=x.kind==="listed_security";
+   if(!person&&!security||!Number.isSafeInteger(x.issuer)||!Number.isSafeInteger(x.target_id)||x.target_id<=0||x.issuer<=0||!Object.hasOwn(d.issuers,String(x.issuer)))throw Error("Invalid DFIH identity");
+   const kind=person?"persons":"securities",id=x.issuer+":"+kind+":"+x.target_id;
+   if(x.id!==id||seen.has(id)||x.source!=="https://dfih.fr/issuers/"+x.issuer+"/"+kind||x.url!=="https://dfih.fr/"+kind+"/"+x.target_id||typeof x.label!=="string"||!x.label.trim()||typeof x.role!=="string"||!x.role.trim())throw Error("Invalid DFIH link");
+   seen.add(id);
+   const names=d.issuers[String(x.issuer)];
+   add(id,x.label+" — "+names[1],x.role+" · "+(person?"Καταλογογραφική διοικητική σχέση, άγνωστη θητεία, όχι ιδιοκτησία":"Καταλογογραφημένος τίτλος, όχι κάτοχος, τιμή ή εγγύηση"),x.source,{year:null,rights:c.rights,terms:d.terms,attribution:"Data for Financial History (DFIH), Paris School of Economics; "+x.url,status:x.kind,keywords:[...names,x.url,x.issuer,x.target_id,x.scope,"χρηματοπιστωτικό δίκτυο DFIH"]});
+  }
+ }break;
  case "external_economics":for(const s of d.series)for(const x of s.observations){const period=x.period??String(x.year);add(s.indicator+":"+period,(s.title_el??s.title)+" · "+period,(x.value??(x.raw!=null?"αρχική ένδειξη: "+x.raw:"μη διαθέσιμο"))+" "+s.unit+" · "+x.state+(x.date_basis?.startsWith("sequence_inferred")?" · έτος από ακολουθία μηνών (ρητή εκτίμηση)":"")+(s.source_sheet&&x.source_cell?" · "+s.source_sheet+"!"+x.source_cell:"")+(x.flag?" · "+x.flag:""),s.source,{year:Object.prototype.hasOwnProperty.call(x,"year")?x.year:period,attribution:s.attribution,rights:s.rights,terms:s.terms,status:x.state,keywords:[s.indicator,s.original_code,s.title,s.index_title,s.table,s.frequency,"οικονομία δημόσια οικονομικά",x.raw]})}break;
  case "ilostat_compact":{
   const fields=["source","indicator","sex","classif1","classif2","time","obs_value","obs_status","note_classif","note_indicator","note_source"];
