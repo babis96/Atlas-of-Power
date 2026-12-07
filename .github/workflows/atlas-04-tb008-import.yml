@@ -102,7 +102,7 @@ jobs:
           assert sum(x['original']['original_principal_amount'] for x in loans)==490800000
           assert round(sum(x['original']['disbursed_amount'] for x in loans),2)==372340660.22
           assert round(sum(x['original']['cancelled_amount'] for x in loans),2)==118459339.78
-          x=next(x['original'] for x in loans if x['project_id']=='P008433')
+          x=next(x['original'] for x in loans if x['original']['project_id']=='P008433')
           assert x['disbursed_amount']==0 and x['cancelled_amount']==60000000
           census=read(base/'elstat_census_historical.json')['series'][0]
           assert len(census['observations'])==21 and census['observations'][0]['state']=='historical_estimate'
