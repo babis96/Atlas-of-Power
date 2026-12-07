@@ -1,0 +1,110 @@
+name: Atlas TB030 serial Zakynthos and zinc publication
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-tb030-publication.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: atlas-04-tb024-refugees
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb009-refugees-education-history
+          run-id: 47776400018
+          github-token: ${{ github.token }}
+          path: /tmp/refugees
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb026-mineral-primary
+          run-id: 47834947237
+          github-token: ${{ github.token }}
+          path: /tmp/minerals
+      - run: python tools/atlas_04_tb030_publication.py normalize /tmp/refugees/refugees.pdf /tmp/minerals/mr-1928-metals.pdf
+      - name: Independent arithmetic and hierarchy reconciliation
+        run: |
+          python - <<'PY'
+          import json,collections
+          from pathlib import Path
+          folder=Path('docs/atlas-04')
+          d=json.loads((folder/'elstat_refugees_1923_table_iv_p34_35_zakynthos.json').read_text())
+          rows=collections.defaultdict(dict)
+          for s in d['series']:
+              x=s['observations'][0];a=x['attributes'];k=(a['administrative_heading'],a['settlement'])
+              assert a['measure'] not in rows[k] and a['level']=='settlement'
+              assert a['prefecture']=='Ζακύνθου' and a['pdf_page'] in (34,35) and a['printed_page']==a['pdf_page']-21 and x['year']==1923
+              rows[k][a['measure']]=x['value']
+          assert len(rows)==34 and len(d['series'])==97 and len(d['excluded'])==5
+          measures=['Άρρενες','Θήλεις','Σύνολο']
+          for v in rows.values():assert v.get(measures[0],0)+v.get(measures[1],0)==v[measures[2]]
+          assert [sum(v.get(m,0) for v in rows.values()) for m in measures]==[1126,1380,2506]
+          for admin,total in [('Δήμος Ζακυνθίων',[480,653,1133]),('Πόχαλης',[76,98,174])]:
+              assert [sum(v.get(m,0) for k,v in rows.items() if k[0]==admin) for m in measures]==total
+          z=json.loads((folder/'usbm_zinc_ore_1924_1928.json').read_text())
+          assert len(z['series'])==4 and len(z['excluded'])==2
+          expected=[[(1924,4861),(1925,7594),(1926,34751),(1927,30597),(1928,17671)],[(1924,1191),(1925,1957),(1926,6000),(1927,5564),(1928,3526)],[(1924,81),(1925,614),(1927,4452),(1928,9496)],[(1924,9),(1925,61),(1927,445),(1928,950)]]
+          for v,exp in zip(z['series'],expected):
+              assert v['unit']=='metric tons' and v['dimensions']['pdf_page']==512
+              assert [(x['year'],x['value']) for x in v['observations']]==exp
+          print('TB030_INDEPENDENT_DATA_PASS',len(rows),115)
+          PY
+      - name: Commit and register verified collections
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-04/elstat_refugees_1923_table_iv_p34_35_zakynthos.json docs/atlas-04/usbm_zinc_ore_1924_1928.json
+          git commit -m 'MASTER TB-029: normalize 115 source-local numeric observations'
+          python tools/atlas_04_tb030_publication.py register
+          node tools/atlas_04_tb019_prefilter.cjs
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json docs/atlas-02/search-prefilter.json
+          git commit -m 'MASTER TB-029: synchronize Zakynthos and zinc publication registries'
+      - name: Search and integration QA
+        run: |
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),a=require('./docs/atlas-02/search-core.js');
+          const r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          for (const [id,n] of [['elstat_refugees_1923_table_iv_p34_35_zakynthos',97],['usbm_zinc_ore_1924_1928',18]]) {
+            const c=r.collections.find(x=>x.id===id);assert.equal(a.adapt(c,JSON.parse(fs.readFileSync('docs/'+c.path))).length,n)
+          }
+          const counts={rows:r.collections.reduce((n,x)=>n+x.count,0),collections:r.collections.length,sources:JSON.parse(fs.readFileSync('docs/atlas-02/sources.json')).entries.length,research:JSON.parse(fs.readFileSync('docs/atlas-02/research-intake.json')).entries.length};
+          assert.deepEqual(counts,{rows:522629,collections:256,sources:11287,research:167});
+          console.log('TB030_COUNTS',JSON.stringify(counts));
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-04/release-0.4.json
+      - name: Real browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only independently verified fast-forward
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb030-publication-normalized
+          path: |
+            docs/atlas-04/elstat_refugees_1923_table_iv_p34_35_zakynthos.json
+            docs/atlas-04/usbm_zinc_ore_1924_1928.json
+          retention-days: 7
