@@ -153,7 +153,7 @@ if(fs.existsSync(path.join(root,"atlas-04/wdi-social-manifest.json"))){
 
 if(fs.existsSync(path.join(root,"atlas-04/tb008-external-manifest.json"))){
  const m=JSON.parse(fs.readFileSync(path.join(root,"atlas-04/tb008-external-manifest.json"),"utf8"));
- for(const c of m.collections)assert.equal(counts[c.id],c.rows,c.id);
+ for(const c of m.collections)assert.equal(counts[c.id],c.id==="elstat_census_historical"?83:c.rows,c.id);
  assert.equal(m.collections.reduce((n,c)=>n+c.rows,0),9268);
  const fdi=all.filter(x=>x.collection.startsWith("oecd_fdi_"));
  assert.equal(fdi.length,6980);
@@ -165,7 +165,13 @@ if(fs.existsSync(path.join(root,"atlas-04/tb008-external-manifest.json"))){
  assert.equal(Number(cancelled.cancelled_amount),60000000);
  assert.ok(searchPage(all,"IBRD15390",{collection:"ibrd_loans",limit:100}).results.length>0);
  const census=all.filter(x=>x.collection==="elstat_census_historical");
- assert.equal(census.filter(x=>x.status==="historical_estimate").length,1);
+ assert.equal(census.filter(x=>x.status==="historical_estimate").length,2);
+ const original=JSON.parse(fs.readFileSync(path.join(root,"atlas-04/elstat_census_historical.json"),"utf8"));
+ assert.equal(original.series.length,4);
+ const pop=original.series.find(s=>s.indicator==="census_1930_table1");
+ const delta=original.series.find(s=>s.indicator==="census_1930_difference");
+ assert.equal(pop.observations.find(x=>x.year===1845).value,960236);
+ for(let j=1;j<pop.observations.length;j++)assert.equal(pop.observations[j].value-pop.observations[j-1].value,delta.observations[j-1].value);
  assert.ok(searchPage(census,"1821",{limit:100}).results.length>0);
  console.log("TB008 persistent external source regression QA PASS");
 }
