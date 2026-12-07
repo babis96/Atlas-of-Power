@@ -1,0 +1,82 @@
+name: Atlas TB016 ILO archival source notes and units QA
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-tb016-ilo-units.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: atlas-04-tb016-ilo-units
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb016-ilo-archive-review
+          run-id: 47789678897
+          github-token: ${{ github.token }}
+          path: /tmp/archive
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb008-ilo
+          run-id: 47773121394
+          github-token: ${{ github.token }}
+          path: /tmp/ilo
+      - name: Validate source mapping and compare archived metadata to retained source rows
+        run: |
+          mkdir -p staged
+          python - <<'PY'
+          import json,hashlib,csv,io,collections,re,urllib.request,urllib.error
+          from pathlib import Path
+          p=Path('staged');a=Path('/tmp/archive');m=json.loads((a/'MANIFEST.json').read_text())
+          review=json.loads((a/'review.json').read_text());assert review['revision']=='6f6d8ac78d395c1ac0043b288ceaf87745176732'
+          assert hashlib.sha256((a/'MANIFEST.json').read_bytes()).hexdigest()==review['manifest_sha256']
+          def verify(raw,entry):
+              assert len(raw)==entry['bytes'] and hashlib.sha256(raw).hexdigest()==entry['sha256']
+              rows=list(csv.DictReader(io.StringIO(raw.decode('utf-8-sig'))));assert len(rows)==entry['rows']
+              return rows
+          source=verify((a/'source.csv').read_bytes(),m['files']['dic/source_en.csv'])
+          selected=Path('/tmp/ilo/ilo-selected.json').read_bytes()
+          assert hashlib.sha256(selected).hexdigest()=='03ecf05ad251af35bc7da56e363b94be00b289457895faa1c55ff902a2515401'
+          rows=json.loads(selected)['rows'];assert len(rows)==343717
+          pairs=collections.Counter((x['ref_area'],x['source']) for x in rows)
+          mapping={}
+          for (area,key),n in pairs.items():
+              found=[x for x in source if x['source']==key and x['ref_area']==area];assert len(found)==1
+              mapping[key]={'label':found[0]['source.label'],'area':area,'rows':n}
+          assert set(mapping)=={'AA:1186','BA:317','BB:319'}
+          base='https://huggingface.co/datasets/yuiseki/ilostat/resolve/'+review['revision']+'/raw/2026-10-04/'
+          codes={x['indicator'] for x in rows};notes={n for x in rows for n in x['note_source'].split('_') if n};assert len(codes)==42
+          report={'archive_revision':review['revision'],'source_manifest_entry':m['files']['dic/source_en.csv'],'source_mapping':mapping,'selected_rows':len(rows),'indicator_codes':len(codes),'source_note_codes':sorted(notes),'archived_files':{},'indicators':{},'notes':{},'state':'secondary_archive_only'}
+          for name in ['dic/note_source_en.csv','dic/indicator_en.csv','indicator/table_of_contents_en.csv']:
+              try:
+                  entry=m['files'][name];assert entry['bytes']<2000000
+                  with urllib.request.urlopen(urllib.request.Request(base+name,headers={'User-Agent':'Atlas-of-Power public archive research'}),timeout=30) as f:raw=f.read(entry['bytes']+1)
+                  data=verify(raw,entry);(p/Path(name).name).write_bytes(raw)
+                  report['archived_files'][name]=entry
+                  if name=='dic/note_source_en.csv':
+                      for row in data:
+                          for key in notes:
+                              if key in row.values():report['notes'].setdefault(key,[]).append({k:v for k,v in row.items() if len(v or '')<=500})
+                  else:
+                      for row in data:
+                          for key in codes:
+                              if key not in row.values() and key+'_A' not in row.values():continue
+                              short={k:v for k,v in row.items() if len(v or '')<=400 and ('label' in k.casefold() or 'unit' in k.casefold() or 'indicator'==k or 'id'==k or 'title' in k.casefold())}
+                              report['indicators'].setdefault(key,[]).append({'file':name,'fields':short})
+              except urllib.error.HTTPError as e:
+                  report['http_error']={'file':name,'code':e.code};break
+          (p/'review.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
+          print('ILO_METADATA_QA',json.dumps({'source_mapping':mapping,'indicator_matches':len(report['indicators']),'note_matches':len(report['notes']),'notes':report['notes'],'files':list(report['archived_files']),'http_error':report.get('http_error')},ensure_ascii=False)[:12000])
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb016-ilo-units-review
+          path: staged/
+          retention-days: 7
