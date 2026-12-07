@@ -1,0 +1,137 @@
+name: Atlas TB009 certified education and history import
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-tb009-education-import.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: atlas-04-tb009-education-import
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb009-sdg-education-history
+          run-id: 47776400018
+          github-token: ${{ github.token }}
+          path: /tmp/tb009/sdg
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb009-opri-education-history
+          run-id: 47776400018
+          github-token: ${{ github.token }}
+          path: /tmp/tb009/opri
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb009-refugees-education-history
+          run-id: 47776400018
+          github-token: ${{ github.token }}
+          path: /tmp/tb009/refugees
+      - run: python tools/atlas_04_tb009_education_history.py --normalize /tmp/tb009
+      - name: Independent source reconciliation
+        run: |
+          python - <<'PY'
+          import json, csv, collections, re
+          from pathlib import Path
+          base=Path('docs/atlas-04');raw=Path('/tmp/tb009')
+          def read(p):return json.loads(p.read_text())
+          manifest=read(base/'tb009-education-history-manifest.json')
+          assert sum(x['rows'] for x in manifest['collections'])==17930
+          seen=set();counts=collections.Counter()
+          for kind,n in [('sdg',1918),('opri',15879)]:
+              source={(x['INDICATOR_ID'],x['YEAR']):x for x in read(raw/kind/'greece-2.json')}
+              meta=collections.defaultdict(list)
+              for x in read(raw/kind/'greece-5.json'):
+                  meta[x['INDICATOR_ID'],x['YEAR']].append(x)
+              labels={x['INDICATOR_ID']:x['INDICATOR_LABEL_EN'].strip() for x in csv.DictReader((raw/kind/'metadata-4.csv').open(encoding='utf-8-sig'))}
+              size=0
+              for p in base.glob('unesco_'+kind+'_*.json'):
+                  for s in read(p)['series']:
+                      for x in s['observations']:
+                          k=s['original_indicator'],x['period'];a=source[k]
+                          assert k not in seen;seen.add(k)
+                          assert a==x['attributes'] and a['MAGNITUDE']=='' and x['year']<=2025
+                          assert x['value']==float(a['VALUE']) and x['raw']==a['VALUE']
+                          assert x['state']=={'':'reported_value','NAT_EST':'national_estimate','UIS_EST':'uis_estimate'}[a['QUALIFIER']]
+                          assert x['source_metadata']==meta[k] and s['title']==labels[k[0]]
+                          assert s['unit_label'] in {'%','number','years','GPIA','GPI'}
+                          assert all(v['METADATA'].startswith("Country's submission to UNESCO OECD Eurostat (UOE) joint data collection") for v in meta[k] if v['TYPE']=='Source:Data sources')
+                          assert any(v['TYPE']=='Source:Data sources' for v in meta[k])
+                          counts[x['state']]+=1;size+=1
+              assert size==n
+          assert counts=={'reported_value':12283,'national_estimate':4445,'uis_estimate':1069}
+          rows=read(base/'elstat_refugees_1923_1928.json')['series']
+          assert len(rows)==133
+          tab=collections.defaultdict(dict)
+          for s in rows:
+              x=s['observations'][0];a=x['attributes'];tab[a['table']][a['row'],a['column']]=x['value']
+          assert tab[2][15,1]==786431 and tab[4][14,3]==1221849
+          for i in range(1,16): assert tab[2][i,1]==tab[2][i,2]+tab[2][i,3]
+          for i in range(1,15): assert tab[4][i,1]+tab[4][i,2]==tab[4][i,3]
+          assert sum(tab[3][i,1] for i in range(1,11))==1069957
+          print('Independent UIS reconciliation PASS; historical table arithmetic PASS')
+          PY
+      - name: Commit and register verified data
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          cat > docs/atlas-04/TB009-EDUCATION-RIGHTS.md <<'EOF'
+          UNESCO UIS November 2026 SDG and OPRI: adapted statistical data CC BY-SA 4.0, https://databrowser.uis.unesco.org/terms-and-conditions. UOE and Eurostat population sources acknowledged. No institutional endorsement; separate from software licence. Unreviewed sources and magnitude placeholders excluded.
+          ELSTAT 1923 refugee census facsimile: selected factual numeric cells only, no reproduced page images. Original administrative categories, table definitions and period differences retained.
+          EOF
+          git add docs/atlas-04/
+          git commit -m 'MASTER TB-009: import audited education observations and historical refugee tables'
+          python tools/atlas_04_tb009_education_history.py --register "$(git rev-parse HEAD)"
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json
+          git commit -m 'MASTER TB-009: register pinned education and refugee collections'
+      - name: Integration and search QA
+        run: |
+          node --check docs/atlas-02/search-core.js
+          node tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict');
+          const a=require('./docs/atlas-02/search-core.js'),reg=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          const m=JSON.parse(fs.readFileSync('docs/atlas-04/tb009-education-history-manifest.json'));
+          const rows=m.collections.flatMap(v=>{const c=reg.collections.find(x=>x.id===v.id);return a.adapt(c,JSON.parse(fs.readFileSync('docs/'+c.path)));});
+          assert.equal(rows.length,17930);
+          assert.equal(rows.filter(x=>x.status==='national_estimate').length,4445);
+          assert.equal(rows.filter(x=>x.status==='uis_estimate').length,1069);
+          assert.equal(rows.filter(x=>x.collection==='elstat_refugees_1923_1928').length,133);
+          assert.ok(a.searchPage(rows,'refugee-t2-r15-c1',{limit:100}).results.length>0);
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          python -m unittest -v tools/test_atlas_02_intake.py tools/test_atlas_03_geopolitics.py tools/test_atlas_03_wdi_collect.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json
+      - name: Real browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only verified fast-forward
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb009-education-normalized
+          path: |
+            docs/atlas-04/tb009-education-history-manifest.json
+            docs/atlas-04/unesco_*.json
+            docs/atlas-04/elstat_refugees_1923_1928.json
+          retention-days: 7
