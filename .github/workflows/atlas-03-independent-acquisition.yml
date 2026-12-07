@@ -1,0 +1,54 @@
+name: Atlas 0.3 independent economic acquisition
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths:
+      - '.github/workflows/atlas-03-independent-acquisition.yml'
+      - 'tools/atlas_03_collect_eurostat.py'
+      - 'tools/atlas_03_collect_seemhn_copublisher.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: atlas-03-independent-acquisition
+  cancel-in-progress: false
+jobs:
+  eurostat:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python tools/atlas_03_collect_eurostat.py --out staged-eurostat
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atlas-03-eurostat-staged
+          path: staged-eurostat/
+          retention-days: 7
+          if-no-files-found: warn
+  seemhn:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        publisher: [nbs, albania]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install openpyxl==3.1.5
+      - run: python tools/atlas_03_collect_seemhn_copublisher.py --publisher ${{ matrix.publisher }} --out staged-seemhn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atlas-03-seemhn-${{ matrix.publisher }}
+          path: staged-seemhn/
+          retention-days: 7
+          if-no-files-found: warn
