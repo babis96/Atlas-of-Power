@@ -51,7 +51,9 @@ class RecoveryTests(unittest.TestCase):
         c=json.loads(Path("docs/eie-catalogue.json").read_text())
         s=json.loads(Path("docs/eie-bulk200-checkpoint.json").read_text())
         manifest=json.loads(Path("docs/eie-retrieval-exceptions-review-20261207.json").read_text())
-        targets=m.recovery_targets(manifest,c["entries"])
+        recovery_path=Path("docs/eie-recovery-20261207.json")
+        recovered=json.loads(recovery_path.read_text())["records"] if recovery_path.exists() else {}
+        targets=m.recovery_targets(manifest,c["entries"],recovered)
         self.assertEqual(len(targets),4)
         self.assertTrue(all(s["records"][u]["status"] in ("error","http_error") for u in targets))
 

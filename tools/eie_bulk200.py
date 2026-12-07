@@ -119,10 +119,11 @@ def fetch(url):
         raw=r.read(2000001)
         if len(raw)>2000000: raise ValueError("response too large")
         return raw.decode(r.headers.get_content_charset() or "utf-8",errors="strict")
-def recovery_targets(manifest, entries):
+def recovery_targets(manifest, entries, recovered_records=None):
     """Use only previously failed, manually verified recovery targets."""
     lookup = {e["url"]: e for e in entries}
     targets = {}
+    recovered_records = recovered_records or {}
     rows = [(e, e.get("verified_alternative_url")) for e in manifest["entries"]
             if e.get("original_status") == "http_error"
             and e.get("original_http_code") == 404
@@ -137,7 +138,14 @@ def recovery_targets(manifest, entries):
         if not entry or entry["title"] != row["title"]:
             raise ValueError("recovery catalogue identity mismatch")
         if entry["review_status"] != "not_reviewed":
-            continue
+            prior = recovered_records.get(original, {})
+            if not (entry["review_status"] == "retrieved_unreviewed"
+                    and prior.get("status") == "retrieved_unreviewed"
+                    and prior.get("url") == original and prior.get("title") == row["title"]
+                    and prior.get("retrieval_url") == actual
+                    and re.fullmatch("[a-f0-9]{64}", prior.get("sha256", ""))
+                    and entry.get("recovery_receipt", {}).get("sha256") == prior.get("sha256")):
+                continue
         if original in targets or not actual:
             raise ValueError("invalid or duplicate recovery URL")
         for url in (original, actual):
@@ -168,7 +176,7 @@ def main():
         if not path.name.startswith("eie-recovery-") or path.suffix != ".json":
             ap.error("recovery requires a dedicated eie-recovery-*.json checkpoint")
         manifest=json.loads(Path(args.recovery_manifest).read_text(encoding="utf-8"))
-        targets=recovery_targets(manifest,entries)
+        targets=recovery_targets(manifest,entries,records)
         if set(records)-set(targets) or (state["batch"] and set(state["batch"])!=set(targets)):
             ap.error("recovery checkpoint does not match the exception manifest")
         if len(targets)>args.limit:
