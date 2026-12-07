@@ -1,0 +1,67 @@
+name: Atlas TB012 Clio workbook full audit
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-tb012-clio.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: atlas-04-tb012-clio
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb011-clio-greece
+          run-id: 47780414362
+          github-token: ${{ github.token }}
+          path: /tmp/clio
+      - run: pip install openpyxl==3.1.5
+      - name: Recover actual worksheet dimensions and preserve citations
+        run: |
+          mkdir -p staged
+          python - <<'PY'
+          import json,hashlib,math,re,collections
+          from pathlib import Path
+          from openpyxl import load_workbook
+          p=Path('/tmp/clio/greece.xlsx')
+          assert hashlib.sha256(p.read_bytes()).hexdigest()=='9af05b95ed040d4621eb0c26aa13cd7cf03cfaddb5f0bbb33cebb2fb303ce0f0'
+          wb=load_workbook(p,read_only=True,data_only=True)
+          out={}
+          for ws in wb:
+              ws.reset_dimensions()
+              rows=[]
+              for row in ws.iter_rows(values_only=True):
+                  if len(rows)>=100000 or len(row)>1000:raise ValueError('worksheet size limit')
+                  if any(x is not None for x in row):rows.append(list(row))
+              out[ws.title]=rows
+              print('SHEET',ws.title,len(rows),'max_columns',max(map(len,rows),default=0),'header',json.dumps(rows[:2],default=str,ensure_ascii=False)[:12000])
+          Path('staged/cells.json').write_text(json.dumps(out,default=str,ensure_ascii=False))
+          for name in ['URL','Text Citations']:
+              print('CITATIONS',name,json.dumps(out[name],default=str,ensure_ascii=False)[:35000])
+          print('LONG_SAMPLE',json.dumps(out['Data Long Format'][:8],default=str,ensure_ascii=False)[:10000])
+          assert len(out['Data Long Format'])>1000
+          PY
+      - name: Independent XML row count
+        run: |
+          python - <<'PY'
+          import zipfile,json,xml.etree.ElementTree as ET
+          from pathlib import Path
+          data=json.loads(Path('staged/cells.json').read_text())
+          with zipfile.ZipFile('/tmp/clio/greece.xlsx') as z:
+              for i,(name,rows) in enumerate(data.items(),1):
+                  root=ET.fromstring(z.read(f'xl/worksheets/sheet{i}.xml'))
+                  n=sum(any(c.find('{*}v') is not None or c.find('{*}is') is not None for c in r) for r in root.findall('.//{*}sheetData/{*}row'))
+                  assert n==len(rows),(name,n,len(rows))
+          print('Independent full worksheet count PASS')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb012-clio-cells
+          path: staged/
+          retention-days: 7
