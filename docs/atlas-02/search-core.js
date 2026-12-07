@@ -57,14 +57,18 @@ function searchPage(rows,query,options={}){
  const limit=Math.min(100,Math.max(1,Number(options.limit)||30));
  const offset=options.offset??0;
  if(!Number.isSafeInteger(offset)||offset<0)throw Error("Invalid offset");
- const matches=rows.filter(x=>{
-  if(options.collection&&x.collection!==options.collection)return false;
-  if(options.status&&x.status!==options.status)return false;
-  if(from!==null||to!==null){if(x.year===null)return false;if(from!==null&&(x.end??x.year)<from)return false;if(to!==null&&x.year>to)return false}
+ const results=[];let total=0;
+ const end=Math.floor(offset+limit);
+ for(const x of rows){
+  if(options.collection&&x.collection!==options.collection)continue;
+  if(options.status&&x.status!==options.status)continue;
+  if(from!==null||to!==null){if(x.year===null)continue;if(from!==null&&(x.end??x.year)<from)continue;if(to!==null&&x.year>to)continue}
   const hay=fold([x.id,x.label,x.detail,x.keywords,x.status,x.attribution,x.year].join(" "));
-  return terms.every(t=>hay.includes(t));
- });
- return {total:matches.length,results:matches.slice(offset,offset+limit)};
+  if(!terms.every(t=>hay.includes(t)))continue;
+  if(total>=offset&&total<end)results.push(x);
+  total++;
+ }
+ return {total,results};
 }
 function search(rows,query,options={}){return searchPage(rows,query,options).results;}
 const api={fold,parse,adapt,search,searchPage};if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.Atlas02=api;
