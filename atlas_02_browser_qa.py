@@ -1,0 +1,62 @@
+"""End-to-end Atlas 0.2 browser checks on static local snapshots."""
+import functools
+import threading
+import unittest
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+class Atlas02Browser(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        handler=functools.partial(SimpleHTTPRequestHandler,directory=str(Path("docs").resolve()))
+        cls.server=ThreadingHTTPServer(("127.0.0.1",0),handler)
+        threading.Thread(target=cls.server.serve_forever,daemon=True).start()
+        cls.p=sync_playwright().start()
+        cls.browser=cls.p.chromium.launch(headless=True)
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.p.stop()
+        cls.server.shutdown()
+        cls.server.server_close()
+    def setUp(self):
+        self.page=self.browser.new_page(viewport={"width":320,"height":700},is_mobile=True,has_touch=True)
+        self.errors=[]
+        self.page.on("pageerror",lambda e:self.errors.append(str(e)))
+        self.page.goto(f"http://127.0.0.1:{self.server.server_port}/atlas-02/")
+        self.page.wait_for_function("!document.querySelector('#submit').disabled")
+    def tearDown(self):
+        self.page.close()
+        self.assertEqual(self.errors,[])
+    def query(self,q,collection="",start="",end="",status=""):
+        self.page.locator("#q").fill(q)
+        self.page.locator("#collection").select_option(collection)
+        self.page.locator("#from").fill(start)
+        self.page.locator("#to").fill(end)
+        self.page.locator("#evidence").select_option(status)
+        self.page.locator("#submit").click()
+        self.page.wait_for_function("!document.querySelector('#submit').disabled")
+        self.assertNotIn("Αδυναμία",self.page.locator("#status").inner_text())
+    def test_mobile_all(self):
+        self.query("Εθνικη Τραπεζα")
+        self.assertGreater(self.page.locator("#results article").count(),0)
+        self.assertGreaterEqual(self.page.locator("#results section").count(),2)
+        self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+        self.assertEqual(self.page.locator("#results article a").first.inner_text(),"Πηγή")
+    def test_year(self):
+        self.query("ΑΕΠ","economy","1950","1950")
+        self.assertEqual(self.page.locator("#results article").count(),1)
+        self.assertIn("1950",self.page.locator("#results article").inner_text())
+    def test_press_and_reported(self):
+        self.query("εφημεριδα","press")
+        self.assertGreater(self.page.locator("#results article").count(),0)
+        self.assertIn("σελίδες ευρετηρίου",self.page.locator("#results article").first.inner_text())
+        self.query("reported","history",status="reported")
+        self.assertGreater(self.page.locator("#results article").count(),0)
+        self.assertIn("reported",self.page.locator("#results article").first.inner_text())
+    def test_empty(self):
+        self.query("zzzz-no-match","eie")
+        self.assertEqual(self.page.locator("#results article").count(),0)
+if __name__=="__main__":
+    unittest.main()
