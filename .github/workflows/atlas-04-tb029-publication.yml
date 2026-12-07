@@ -1,0 +1,154 @@
+name: Atlas TB029 serial publication and strict OCR QA
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-tb029-publication.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: atlas-04-tb024-refugees
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb009-refugees-education-history
+          run-id: 47776400018
+          github-token: ${{ github.token }}
+          path: /tmp/refugees
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb026-mineral-primary
+          run-id: 47834947237
+          github-token: ${{ github.token }}
+          path: /tmp/minerals
+      - run: python tools/atlas_04_tb029_publication.py normalize /tmp/refugees/refugees.pdf /tmp/minerals/mr-1928-metals.pdf
+      - name: Independent arithmetic and hierarchy reconciliation
+        run: |
+          python - <<'PY'
+          import json,collections
+          from pathlib import Path
+          folder=Path('docs/atlas-04')
+          d=json.loads((folder/'elstat_refugees_1923_table_iv_p34_evia.json').read_text())
+          rows=collections.defaultdict(dict)
+          for s in d['series']:
+              x=s['observations'][0];a=x['attributes'];k=(a['province'],a['administrative_heading'],a['settlement'])
+              assert a['measure'] not in rows[k] and a['level']=='settlement'
+              assert a['prefecture']=='Ευβοίας' and a['pdf_page']==34 and a['printed_page']==13 and x['year']==1923
+              rows[k][a['measure']]=x['value']
+          assert len(rows)==37 and len(d['series'])==104 and len(d['excluded'])==7
+          measures=['Άρρενες','Θήλεις','Σύνολο']
+          for v in rows.values():assert v.get(measures[0],0)+v.get(measures[1],0)==v[measures[2]]
+          for province,n,total in [('Καρυστίας',14,[971,1034,2005]),('Ξηροχωρίου',8,[1414,1577,2991]),('Σκοπέλου',3,[314,468,782]),('Χαλκίδος',12,[3024,3570,6594])]:
+              vs=[v for k,v in rows.items() if k[0]==province]
+              assert len(vs)==n and [sum(v.get(m,0) for v in vs) for m in measures]==total
+          assert [sum(v.get(m,0) for v in rows.values()) for m in measures]==[5723,6649,12372]
+          for admin,total in [('Ιστιαίας',[151,180,331]),('Δήμος Χαλκιδέων',[2902,3454,6356])]:
+              assert [sum(v.get(m,0) for k,v in rows.items() if k[1]==admin) for m in measures]==total
+          l=json.loads((folder/'usbm_lead_smelter_1924_1928.json').read_text())['series']
+          assert len(l)==1 and l[0]['unit']=='metric tons' and l[0]['dimensions']['pdf_page']==753 and 'smelter production' in l[0]['dimensions']['measure']
+          assert [(x['year'],x['value']) for x in l[0]['observations']]==[(1924,5106),(1925,5366),(1926,5059),(1927,5325),(1928,7306)]
+          print('TB029_INDEPENDENT_DATA_PASS',len(rows),109)
+          PY
+      - name: Commit and register verified collections
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-04/elstat_refugees_1923_table_iv_p34_evia.json docs/atlas-04/usbm_lead_smelter_1924_1928.json
+          git commit -m 'MASTER TB-029: normalize 109 source-local numeric observations'
+          python tools/atlas_04_tb029_publication.py register
+          node tools/atlas_04_tb019_prefilter.cjs
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json docs/atlas-02/search-prefilter.json
+          git commit -m 'MASTER TB-029: synchronize Evia and lead publication registries'
+      - name: Search and integration QA
+        run: |
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),a=require('./docs/atlas-02/search-core.js');
+          const r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          for (const [id,n] of [['elstat_refugees_1923_table_iv_p34_evia',104],['usbm_lead_smelter_1924_1928',5]]) {
+            const c=r.collections.find(x=>x.id===id);assert.equal(a.adapt(c,JSON.parse(fs.readFileSync('docs/'+c.path))).length,n)
+          }
+          const counts={rows:r.collections.reduce((n,x)=>n+x.count,0),collections:r.collections.length,sources:JSON.parse(fs.readFileSync('docs/atlas-02/sources.json')).entries.length,research:JSON.parse(fs.readFileSync('docs/atlas-02/research-intake.json')).entries.length};
+          assert.deepEqual(counts,{rows:522514,collections:254,sources:11186,research:165});
+          console.log('TB029_COUNTS',JSON.stringify(counts));
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-04/release-0.4.json
+      - name: Real browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only independently verified fast-forward
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb029-publication-normalized
+          path: |
+            docs/atlas-04/elstat_refugees_1923_table_iv_p34_evia.json
+            docs/atlas-04/usbm_lead_smelter_1924_1928.json
+          retention-days: 7
+  strict:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python tools/atlas_05_tb029_strict_ocr.py
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb027-holdout-samples
+          run-id: 47837055283
+          github-token: ${{ github.token }}
+          path: /tmp/samples
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-ell tesseract-ocr-grc
+          pip install Pillow==11.1.0 numpy==2.2.4 opencv-python-headless==4.11.0.86
+      - run: python tools/atlas_05_tb029_strict_benchmark.py /tmp/samples docs/atlas-05/tb027-holdout-references.json /tmp/tb029-strict.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tb029-strict-evidence
+          path: /tmp/tb029-strict.json
+          retention-days: 7
+  sample:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    concurrency:
+      group: atlas-05-tb024-samples
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: git fetch --no-tags origin greek-press-archive
+      - run: git worktree add --detach /tmp/atlas-press 906b7733a9c76114e1c9f7ce08bf33e80acf2cde
+      - run: pip install Pillow==11.1.0
+      - run: python tools/atlas_05_tb029_samples.py /tmp/atlas-press/research/greek_press 24,25,26
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb029-holdout-samples
+          path: staged/tb029-holdout
+          retention-days: 7
