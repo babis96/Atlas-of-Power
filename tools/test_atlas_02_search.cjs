@@ -64,3 +64,8 @@ const page1=searchPage(all,"βουλευτης",{collection:"eie",limit:30});
 const page2=searchPage(all,"βουλευτης",{collection:"eie",limit:30,offset:30});
 assert.equal(page1.total,page2.total);assert.ok(page1.total>60);assert.equal(page1.results.length,30);assert.equal(page2.results.length,30);assert.ok(page2.results.every(x=>!page1.results.some(y=>x.id===y.id)));
 assert.throws(()=>searchPage(all,"βουλευτης",{offset:-1}));
+
+assert.equal(counts.geopolitics,12);
+assert.ok(search(all,"NATO",{collection:"geopolitics",from:1952,to:1952}).length===1);
+assert.ok(search(all,"EFSF",{collection:"geopolitics",from:2014,to:2014}).length===1);
+assert.ok(search(all,"Τρούμαν",{collection:"geopolitics"}).length===1);

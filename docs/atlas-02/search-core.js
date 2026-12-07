@@ -40,6 +40,7 @@ function adapt(c,d){
  case "wdi":for(const s of d.series)for(const x of s.observations){const titles={"NE.GDI.TOTL.CD":"Επενδύσεις","NV.IND.MANF.ZS":"Μεταποίηση","FS.AST.PRVT.GD.ZS":"Ιδιωτική πίστωση"};add(s.indicator+":"+x.year,(titles[s.indicator]||s.indicator)+" · "+x.year,(x.value??"μη διαθέσιμο")+" "+s.unit,s.source,{year:x.year,attribution:s.attribution,keywords:[s.indicator,"World Bank οικονομία"]})}break;
  case "sealit":for(const [i,x] of d.relations.entries())add(i,x.predicate.split("#").at(-1),x.subject+" — "+x.object,d.source,{attribution:d.attribution,rights:d.license,keywords:[x.member,x.graph,"ναυτιλία πλοίο SeaLiT"]});break;
  case "eie":for(const x of d.entries)add(x.url,x.title,"Βιογραφικός κατάλογος ΕΙΕ",x.url,{status:x.review_status,attribution:d.attribution,terms:d.terms,keywords:["βουλευτής βιογραφία"]});break;
+ case "geopolitics":for(const x of d.events){const s=d.sources[x.source];if(!s)throw Error("Missing geopolitical source");add(x.id,x.label,x.detail+(x.amount==null?"":" · "+x.amount+" "+x.unit),s.url,{year:x.date,end:x.end,status:x.status,rights:s.rights,attribution:s.institution,keywords:[x.subject,x.actor,x.kind,x.date,s.locator]});}break;
  case "press":for(const x of d.items)add(x.item,list(x.title).join(" / "),list(x.dates).join(", ")+" · "+(x.canvas_count??"άγνωστο")+" σελίδες ευρετηρίου",x.source_url,{year:list(x.dates)[0],rights:list(x.rights).join("; ")||c.rights,status:x.status,attribution:"Μέδουσα / SearchCulture",keywords:["εφημερίδα τύπος",x.item]});break;
  default:throw Error("Unknown adapter "+c.adapter);
  }
