@@ -1,0 +1,55 @@
+name: Atlas TB026 historical mineral primary source retrieval
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-tb026-mineral.yml']
+permissions:
+  contents: read
+concurrency:
+  group: atlas-04-tb026-mineral
+  cancel-in-progress: false
+jobs:
+  source:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Fetch two listed federal reports, capped and checksum-pinned
+        run: |
+          mkdir -p staged
+          python - <<'PY'
+          import urllib.request,urllib.error,hashlib,json,pathlib,time
+          base='https://apps.usgs.gov/minerals-information-archives/mineral-resources-1893-1933/'
+          report=[]
+          for name in ['mr-1931-nonmetals.pdf','mr-1928-metals.pdf']:
+              u=base+name
+              d={'url':u,'state':'not_retrieved','rights_reference':'https://www.usgs.gov/faqs/are-usgs-reportspublications-copyrighted','scope':'Federal report, temporary research artifact; no third-party graphics republished'}
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'AtlasOfPower historical statistical research/1.0','Accept':'application/pdf'}),timeout=45) as r:
+                      d.update(http_status=r.status,final_url=r.geturl(),content_type=r.headers.get('Content-Type'))
+                      b=r.read(64*1024*1024+1)
+                  if len(b)<=64*1024*1024 and b.startswith(b'%PDF-'):
+                      pathlib.Path('staged',name).write_bytes(b)
+                      d.update(state='pdf_retrieved',bytes=len(b),sha256=hashlib.sha256(b).hexdigest())
+                  else:d.update(state='not_pdf_or_size_gate')
+              except urllib.error.HTTPError as e:d.update(http_status=e.code,state='access_gate' if e.code in (401,403,429) else 'http_error')
+              except Exception as e:d.update(state='fetch_failed',error=type(e).__name__+': '+str(e)[:160])
+              report.append(d)
+              if d['state']=='access_gate':break
+              time.sleep(3)
+          pathlib.Path('staged/mineral-diagnostic.json').write_text(json.dumps(report,indent=2))
+          print(report)
+          PY
+      - name: Extract available native text without mass OCR
+        run: |
+          for f in staged/*.pdf; do
+            test -f "$f" || continue
+            pdfinfo "$f" > "${f%.pdf}.info"
+            pdftotext -layout "$f" "${f%.pdf}.txt"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb026-mineral-primary
+          path: staged
+          retention-days: 7
