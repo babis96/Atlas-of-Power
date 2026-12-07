@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""TB041 image intake: new publication candidates only; no OCR or reference fitting."""
+import hashlib,json,time,sys
+from pathlib import Path
+from urllib.parse import urlparse
+from atlas_05_tb040_acquire import get
+FILES=[
+("Αχαϊκός Κήρυξ","Ο Αχαϊκός Κήρυξ (πρωτοσέλιδο).jpg"),
+("Χρυσαλλίς","Χρυσαλλίς Αρ.67 - page 1.jpg"),
+("Αστήρ","Astir Thessaloniki Paper.JPG"),
+("Χρόνος","Chronos Headline 9 November 1909.png"),
+("Φωνή του Ολύμπου","Φωνή του Ολύμπου 1932-07-17.jpg"),
+("Εφημερίς των Κυριών","Efimeris kyrion.jpg"),
+("Ερμής","Ermis Solun 13 May 1875.JPG"),
+("Φως","Fos 14 January 1912.jpg"),
+("Εφημερίς των Βαλκανίων","Efimeris ton Valkanion 23 August 1925.jpg")]
+def main(first,fresh,out):
+    out=Path(out);out.mkdir(parents=True,exist_ok=True)
+    used=set()
+    for folder in (first,fresh):
+        a=json.loads((Path(folder)/"ocr-images.json").read_text())
+        used.update(x["sha1"] for x in a["pages"])
+    for p in Path("docs/atlas-05").glob("*.json"):
+        if any(s in p.name for s in ("reference","holdout","frozen-split")):
+            import re
+            used.update(re.findall(r"(?<![0-9a-f])[0-9a-f]{40}(?![0-9a-f])",p.read_text()))
+    pages=[];fail=[]
+    for i,(pub,name) in enumerate(FILES):
+        try:
+            r=get("https://commons.wikimedia.org/w/api.php",dict(action="query",titles="File:"+name,prop="imageinfo",iiprop="url|size|sha1|extmetadata|mime",format="json",formatversion=2))
+            info=r.json()["query"]["pages"][0]["imageinfo"][0];meta=info["extmetadata"]
+            lic=meta.get("LicenseShortName",{}).get("value","");usage=meta.get("UsageTerms",{}).get("value","")
+            if lic not in ("CC0","Public domain","PDM","CC0 1.0") and usage not in ("Public domain","Creative Commons CC0 1.0 Universal Public Domain Dedication"):raise ValueError("licence not in allowlist: "+lic+" "+usage)
+            assert urlparse(info["url"]).netloc=="upload.wikimedia.org" and 0<info["size"]<=15000000 and info["mime"] in ("image/jpeg","image/png")
+            b=get(info["url"]).content;sha=hashlib.sha1(b).hexdigest();base36="";v=int(sha,16)
+            while v:v,k=divmod(v,36);base36="0123456789abcdefghijklmnopqrstuvwxyz"[k]+base36
+            assert len(b)==info["size"] and info["sha1"] in (sha,base36,base36.zfill(31))
+            if sha in used:raise ValueError("prior or duplicate SHA1")
+            used.add(sha)
+            nameout=f"image-{i:02d}."+("jpg" if info["mime"]=="image/jpeg" else "png");(out/nameout).write_bytes(b)
+            pages.append(dict(publication=pub,file=name,path=nameout,url=info["url"],catalogue=info["descriptionurl"],sha1=sha,sha256=hashlib.sha256(b).hexdigest(),license=lic,usage=usage,size=[info["width"],info["height"]],state="unscored_pending_visual_reference"))
+        except PermissionError as e:fail.append(dict(file=name,error=str(e)));break
+        except Exception as e:fail.append(dict(file=name,error=repr(e)))
+        time.sleep(1.5)
+    (out/"images.json").write_text(json.dumps(dict(schema=1,pages=pages,failures=fail,policy="No OCR yet. Group by publication, assign calibration and untouched holdout only after visual review."),ensure_ascii=False,indent=2))
+    print("TB041_IMAGES",len(pages),len(fail));assert pages
+if __name__=="__main__":main(*sys.argv[1:])
