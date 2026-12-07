@@ -15,15 +15,15 @@ def write(name,d): (OUT/name).write_text(json.dumps(d,ensure_ascii=False,indent=
 def parse_person(pid,html):
     soup=BeautifulSoup(html,"html.parser");rows=[];unparsed=[];seen=set()
     for li in soup.select("li"):
-        raw=" ".join(li.stripped_strings)
+        raw=re.sub(r"\s+"," ",li.get_text(" ",strip=True)).strip()
         if not raw.startswith("From "):continue
-        links=[a for a in li.select("a[href]") if re.fullmatch(r"/issuers/\d+",urllib.parse.urlparse(a["href"]).path)]
-        m=re.fullmatch(r"From (\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2}), (.+?) of (.+)",raw)
-        if not m or len(links)!=1 or links[0].get_text(" ",strip=True)!=m[4]:
+        links=[a for a in li.select("a[href]") if re.fullmatch(r"/?issuers/\d+/?",urllib.parse.urlparse(a["href"]).path)]
+        m=re.fullmatch(r"From\s+(\d{4}-\d{2}-\d{2})\s+to\s+(\d{4}-\d{2}-\d{2})\s*,\s*(.+?)\s+of\s+(.+)",raw)
+        if not m or len(links)!=1 or re.sub(r"\s+"," ",links[0].get_text(" ",strip=True))!=m[4]:
             unparsed.append(raw);continue
         a,b,role,label=m.groups()
         if datetime.date.fromisoformat(a)>datetime.date.fromisoformat(b):raise ValueError("invalid interval")
-        issuer=int(urllib.parse.urlparse(links[0]["href"]).path.split("/")[-1]);key=(pid,issuer,a,b,role)
+        issuer=int(urllib.parse.urlparse(links[0]["href"]).path.rstrip("/").split("/")[-1]);key=(pid,issuer,a,b,role)
         if key in seen:raise ValueError("duplicate exact source relation")
         seen.add(key);rows.append(dict(person_id=pid,issuer_id=issuer,start=a,end=b,role=role,issuer_label=label,source=f"https://dfih.fr/persons/{pid}",issuer_url=f"https://dfih.fr/issuers/{issuer}",scope="DFIH displayed yearbook coverage, not independently verified tenure or ownership"))
     return rows,unparsed
@@ -41,10 +41,16 @@ def dfih():
             r=get(url)
             if urllib.parse.urlparse(r.url).netloc!="dfih.fr" or urllib.parse.urlparse(r.url).path!=f"/persons/{pid}":raise ValueError("unexpected URL")
             found,unparsed=parse_person(pid,r.text)
-            if not found or unparsed:raise ValueError(f"empty or unparsed relations: {len(found)}/{len(unparsed)}")
+            if not found or unparsed:
+                sample=BeautifulSoup(r.text,"html.parser").select("li")
+                evidence=[str(li)[:1800] for li in sample if li.get_text(" ",strip=True).startswith("From ")][:3]
+                write(f"parser-diagnostic-{pid}.json",dict(person=pid,raw_samples=evidence,unparsed=unparsed[:3]))
+                raise ValueError(f"empty or unparsed relations: {len(found)}/{len(unparsed)}")
             rows.extend(found);pages.append(dict(person_id=pid,count=len(found),sha256=hashlib.sha256(r.content).hexdigest()))
         except PermissionError as e:fail.append(dict(person_id=pid,error=str(e)));stopped=True;break
-        except Exception as e:fail.append(dict(person_id=pid,error=str(e)))
+        except Exception as e:
+            fail.append(dict(person_id=pid,error=str(e)))
+            if "empty or unparsed" in str(e):break
         time.sleep(1.0)
     write("dfih-dated-staged.json",dict(schema=1,rights="https://dfih.fr/use",rows=rows,pages=pages,failures=fail,stopped_for_access=stopped,requested=ordered[:32],remaining=ordered[32:]))
     print("TB040_DFIH",len(pages),len(rows),len(fail),stopped)
