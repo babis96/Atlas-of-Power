@@ -14,7 +14,7 @@ concurrency:
 jobs:
   verify:
     if: github.event.repository.private == false
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
@@ -22,6 +22,9 @@ jobs:
         run: node atlas_v02/qa.mjs
       - name: Validate generated static page
         run: node atlas_v02/build.mjs --check
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - name: Install browser test dependencies
         run: |
           python3 -m pip install playwright==1.51.0
