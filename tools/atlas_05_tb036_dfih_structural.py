@@ -28,8 +28,8 @@ def parse(html,date):
             if not any(row):continue
             if len(row) not in (6,7):
                 raise ValueError("unexpected row shape "+str(row))
-            if len(row)==7 and row[3]:
-                raise ValueError("nonempty separator")
+            if len(row)==7 and row[3] not in ("","|","│"):
+                raise ValueError("unrecognized separator "+repr(row[3])+"; row="+repr(row)[:400])
             for side,group in zip(items,(row[:3],row[-3:])):
                 if not any(group):continue
                 label,raw,unit=group
@@ -62,7 +62,8 @@ def selftest():
         try:parse(make(bad),"1910-12-31")
         except ValueError:pass
         else:raise AssertionError("invalid fixture accepted")
-    print("TB036 structural fixture tests PASS (5)")
+    assert parse(make([row[:3]+["|"]+row[4:] for row in rows]),"1910-12-31")["assets"][0]["value"]==7
+    print("TB036 structural fixture tests PASS (6)")
 
 def main(out):
     selftest()
