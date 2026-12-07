@@ -1,0 +1,44 @@
+name: Atlas TB024 US mineral report primary source
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-tb024-mineral.yml']
+permissions:
+  contents: read
+jobs:
+  source:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fetch public federal report once and render cited page if available
+        run: |
+          mkdir -p staged
+          python - <<'PY'
+          import urllib.request,urllib.error,hashlib,json,pathlib
+          u='https://apps.usgs.gov/minerals-information-archives/mineral-resources-1893-1933/mr-1931-metals.pdf'
+          d={'url':u,'state':'not_retrieved','rights_reference':'https://www.usgs.gov/faqs/are-usgs-reportspublications-copyrighted','scope':'Federal Bureau of Mines statistical table; no third-party graphics'}
+          try:
+              with urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'AtlasOfPower historical statistical research/1.0','Accept':'application/pdf'}),timeout=45) as r:
+                  d.update(http_status=r.status,final_url=r.geturl(),content_type=r.headers.get('Content-Type'))
+                  b=r.read(128*1024*1024+1)
+              if len(b)<=128*1024*1024 and b.startswith(b'%PDF-'):
+                  pathlib.Path('/tmp/minerals.pdf').write_bytes(b)
+                  d.update(state='pdf_retrieved',bytes=len(b),sha256=hashlib.sha256(b).hexdigest())
+              else:d.update(state='not_pdf_or_size_gate')
+          except urllib.error.HTTPError as e:d.update(http_status=e.code,state='access_gate' if e.code in (401,403,429) else 'http_error')
+          except Exception as e:d.update(state='fetch_failed',error=type(e).__name__+': '+str(e)[:160])
+          pathlib.Path('staged/mineral-diagnostic.json').write_text(json.dumps(d,indent=2))
+          print(d)
+          PY
+          if test -f /tmp/minerals.pdf; then
+            command -v pdftoppm || (sudo apt-get update -qq && sudo apt-get install -y poppler-utils)
+            pdftoppm -f 136 -l 136 -r 180 -png /tmp/minerals.pdf staged/us-bureau-mines-1931
+            pdftotext -f 136 -l 136 -layout /tmp/minerals.pdf staged/us-bureau-mines-1931.txt
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb024-us-mineral-primary
+          path: staged
+          retention-days: 7
