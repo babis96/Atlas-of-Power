@@ -46,6 +46,8 @@ jobs:
                   m=meta[k]
                   assert m['License Type']==s['license_type']=='CC BY-4.0'
                   assert s['original_unit']==m['Unit of measure'] and m['Source'] in s['attribution']
+                  assert s['title']==m['Indicator Name'] and s['data_title']==data[k]['Indicator Name']
+                  assert s['title_discrepancy']==(s['title']!=s['data_title'])
                   assert {x['period'] for x in s['observations']}=={str(y) for y in range(1960,2026)}
                   for x in s['observations']:
                       v=data[k][x['period']]
