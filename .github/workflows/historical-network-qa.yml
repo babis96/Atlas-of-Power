@@ -10,6 +10,8 @@ on:
       - docs/eie-catalogue.json
       - docs/eie-batch-state.json
       - tools/eie_review_qa.py
+      - tools/test_eie_review_qa.py
+      - docs/eie-recovery-20261207.json
       - docs/military-political-1941-1974.json
       - docs/military-political-1941-1974.html
       - .github/workflows/historical-network-qa.yml
@@ -22,6 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 -m unittest -v test_historical_network_sqlite test_historical_federation
+      - run: python3 -m unittest discover -s tools -p 'test_eie_review_qa.py' -v
       - run: python3 tools/eie_review_qa.py
       - run: python3 historical_network_sqlite.py --out /tmp/atlas-historical.sqlite
       - run: python3 historical_federation.py
