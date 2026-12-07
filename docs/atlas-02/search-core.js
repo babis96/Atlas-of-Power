@@ -43,6 +43,25 @@ function adapt(c,d){
  case "press":for(const x of d.items)add(x.item,list(x.title).join(" / "),list(x.dates).join(", ")+" · "+(x.canvas_count??"άγνωστο")+" σελίδες ευρετηρίου",x.source_url,{year:list(x.dates)[0],rights:list(x.rights).join("; ")||c.rights,status:x.status,attribution:"Μέδουσα / SearchCulture",keywords:["εφημερίδα τύπος",x.item]});break;
  case "geopolitics":for(const x of d.records)add(x.id,x.subject+" — "+x.object,x.label+" · "+x.start+(x.end?" – "+x.end:"")+(x.amount==null?"":" · "+x.amount+" "+x.currency+" ("+x.measure+")"),d.sources[x.source],{year:x.start,end:x.end,status:x.status,attribution:x.source,keywords:[x.predicate,x.label,"γεωπολιτική πολιτική οικονομία",x.measure]});break;
  case "external_economics":for(const s of d.series)for(const x of s.observations){const period=x.period??String(x.year);add(s.indicator+":"+period,(s.title_el??s.title)+" · "+period,(x.value??(x.raw!=null?"αρχική ένδειξη: "+x.raw:"μη διαθέσιμο"))+" "+s.unit+" · "+x.state+(x.date_basis?.startsWith("sequence_inferred")?" · έτος από ακολουθία μηνών (ρητή εκτίμηση)":"")+(s.source_sheet&&x.source_cell?" · "+s.source_sheet+"!"+x.source_cell:"")+(x.flag?" · "+x.flag:""),s.source,{year:Object.prototype.hasOwnProperty.call(x,"year")?x.year:period,attribution:s.attribution,rights:s.rights,terms:s.terms,status:x.state,keywords:[s.indicator,s.original_code,s.title,s.index_title,s.table,s.frequency,"οικονομία δημόσια οικονομικά",x.raw]})}break;
+ case "ilostat_compact":{
+  const fields=["source","indicator","sex","classif1","classif2","time","obs_value","obs_status","note_classif","note_indicator","note_source"];
+  if(d.schema!==1||d.country!=="GRC"||JSON.stringify(d.fields)!==JSON.stringify(fields)||!Array.isArray(d.rows)||d.rows.length>6000||d.rows.length!==c.count)throw Error("Invalid ILO shard");
+  const m=d.metadata,info=m?.indicators?.[d.indicator],sourceLabel=m?.source?.[d.source];
+  if(!info||!sourceLabel||!["thousands of persons","percent"].includes(info.unit))throw Error("Missing ILO metadata");
+  const seen=new Set(),url="https://rplumber.ilo.org/data/ref_area?format=.csv.gz&id=GRC_A";
+  for(const row of d.rows){
+   if(!Array.isArray(row)||row.length!==fields.length||row.some(v=>typeof v!=="string"))throw Error("Invalid ILO row");
+   const [source,indicator,sex,age,cl2,time,raw,flag,nc,ni,ns]=row;
+   const val=Number(raw),sx=m.sex[sex],ag=m.age[age],cl=cl2?m.classif2[cl2]:"";
+   if(source!==d.source||indicator!==d.indicator||!sx||!ag||(cl2&&!cl)||!/^\d{4}$/.test(time)||!raw.trim()||!Number.isFinite(val)||val<0||(info.unit==="percent"&&val>100)||!["","B","U"].includes(flag))throw Error("Invalid ILO dimensions/value");
+   const notes=ns.split("_").filter(Boolean).map(n=>{if(!m.note_source[n])throw Error("Unknown ILO source note");return n+" "+m.note_source[n]});
+   const id=[source,indicator,sex,age,cl2,time].join(":");if(seen.has(id))throw Error("Duplicate ILO row");seen.add(id);
+   const status=flag==="U"?"unreliable_value":flag==="B"?"break_in_series":"source_record";
+   const flagText=flag?flag+" "+m.status[flag]:"source status blank (not certified as reliable)";
+   const title=info.title+" — "+sx+", "+ag+(cl?" / "+cl:"")+" · "+time;
+   add(id,title,raw+" "+info.unit+" · "+sourceLabel+" · "+flagText+" · "+notes.join("; ")+(nc?" · classification note "+nc:"")+(ni?" · indicator note "+ni:""),url,{year:time,status,rights:c.rights,terms:"https://www.ilo.org/rights-and-permissions",attribution:"ILOSTAT (ILO); archived source and unit labels; Atlas adaptation",keywords:[source,indicator,sex,age,cl2,flag,ns,nc,ni,"GRC Greece Ελλάδα εργασία"]});
+  }break;
+ }
  case "worldbank_projects":for(const x of d.records){const amounts=Object.entries(x.reported_amounts).map(([k,v])=>k+": "+(v??"μη διαθέσιμο")+" "+x.currency).join(" · ");add(x.id,x.title,x.approval_date+" · "+x.status+" · "+amounts+" · Δεσμεύσεις, όχι εκταμιεύσεις · "+(d.overlap_geopolitics[x.id]?"Συνδεδεμένη ιστορική εγγραφή: "+d.overlap_geopolitics[x.id]:""),x.source,{year:x.approval_date,status:"source_record",rights:d.rights,terms:d.terms,attribution:d.attribution,keywords:[x.id,x.country,x.product_line,"Παγκόσμια Τράπεζα IBRD έργα χρηματοδότηση",d.overlap_geopolitics[x.id]]});}break;
  case "ibrd_loans":for(const x of d.records){const a=x.original;add(a.loan_number,a.project_name+" · "+a.loan_number,"Έγκριση "+x.approval_date+" · "+a.loan_status+" · αρχικό κεφάλαιο "+a.original_principal_amount+" USD · εκταμιεύσεις "+a.disbursed_amount+" USD · ακυρώσεις "+a.cancelled_amount+" USD · κατάσταση "+d.data_as_of,a.source||d.source,{year:x.approval_date,status:"source_record",rights:d.rights,terms:d.terms,attribution:d.attribution,keywords:[a.project_id,a.borrower,a.guarantor,"IBRD Παγκόσμια Τράπεζα δάνειο"]});}break;
  default:throw Error("Unknown adapter "+c.adapter);
