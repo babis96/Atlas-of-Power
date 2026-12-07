@@ -38,7 +38,7 @@ def register(ref):
     assert CID not in {x["id"] for x in c["collections"]}
     blob=git("rev-parse",ref+":"+PATH);assert git("hash-object",PATH)==blob
     c["collections"].append({"id":CID,"label":"ΕΛΣΤΑΤ — πρόσφυγες κατά οικισμό, 1923 (Κόρινθος)","path":PATH.removeprefix("docs/"),"adapter":"external_economics","domain":"social","commit":ref,"blob":blob,"rights":RIGHTS,"count":147,"unit":"numeric observations","origin_path":PATH})
-    s["entries"].extend({"id":CID+":"+v["indicator"],"collection":CID,"url":v["source"],"rights":RIGHTS,"terms":TERMS,"kind":"official_statistical_source"} for v in d["series"]);s["counts"][CID]=28
+    s["entries"].extend({"id":CID+":"+v["indicator"],"collection":CID,"url":v["source"],"rights":RIGHTS,"terms":TERMS,"kind":"official_statistical_source"} for v in d["series"]);s["counts"][CID]=len(d["series"])
     i["entries"].append({"id":CID.replace("_","-"),"title":"ΕΛΣΤΑΤ — πρόσφυγες κατά οικισμό, επαρχία Κορινθίας","url":URL,"domain":"social","coverage":"1923","scope":"52 settlements, historical boundaries","status":"integrated","rights":RIGHTS,"collection":CID,"provenance":{"type":"official_statistical_source","batch":"ATLAS-MASTER-TB-014"},"retrieval":"Verified PDF hash and visually read cells; exact province reconciliation","evidence":{**d["acquisition"],"data_commit":ref,"rows":147}})
     write(cp,c);write(sp,s);write(ip,i)
 if __name__=="__main__":
