@@ -1,0 +1,47 @@
+name: Atlas TB031 geometry-first and historical polytonic retrieval
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb031-samples.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  geometry:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    concurrency:
+      group: atlas-05-tb024-samples
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: git fetch --no-tags origin greek-press-archive
+      - run: git worktree add --detach /tmp/atlas-press 906b7733a9c76114e1c9f7ce08bf33e80acf2cde
+      - run: pip install Pillow==11.1.0
+      - run: python tools/atlas_05_tb031_geometry_samples.py /tmp/atlas-press/research/greek_press
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb031-geometry-candidates
+          path: staged/tb031-geometry
+          retention-days: 7
+  polytonic:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y poppler-utils
+          pip install Pillow==11.1.0
+      - run: python tools/atlas_05_tb031_polytonic_samples.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb031-polytonic-samples
+          path: staged/tb031-polytonic
+          retention-days: 7
