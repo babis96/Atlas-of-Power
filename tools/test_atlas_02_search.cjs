@@ -220,3 +220,39 @@ if(fs.existsSync(path.join(root,"atlas-04/tb009-education-history-manifest.json"
  assert.ok(searchPage(refugees,"refugee-t2-r15-c1",{limit:100}).results.length>0);
  console.log("TB009 persistent education and historical refugee QA PASS");
 }
+
+if(fs.existsSync(path.join(root,"atlas-04/ilostat-bulk-manifest.json"))){
+ const m=JSON.parse(fs.readFileSync(path.join(root,"atlas-04/ilostat-bulk-manifest.json"),"utf8"));
+ const cs=reg.collections.filter(c=>c.adapter==="ilostat_compact");
+ assert.equal(cs.length,74);
+ assert.equal(cs.reduce((n,c)=>n+c.count,0),328185);
+ const rr=all.filter(x=>x.collection.startsWith("ilostat_bulk_"));
+ assert.equal(rr.length,328185);
+ for(const [status,n] of Object.entries({unreliable_value:13850,break_in_series:2591,source_record:311744}))assert.equal(rr.filter(x=>x.status===status).length,n);
+ assert.equal(counts.ilostat_census_1951_1971,480);
+ const keys=new Set();
+ for(const x of m.collections){
+  const c=cs.find(v=>v.id===x.id);
+  assert.ok(c);assert.equal(c.count,x.rows);
+  const bytes=fs.readFileSync(path.join(root,c.path));
+  assert.equal(crypto.createHash("sha256").update(bytes).digest("hex"),x.sha256);
+  const d=JSON.parse(bytes);
+  assert.ok(d.rows.every(v=>v[0]!=="AA:1186"));
+  for(const v of d.rows){const key=JSON.stringify(v.slice(0,6));assert.ok(!keys.has(key));keys.add(key);}
+ }
+ assert.equal(keys.size,328185);
+ const pilot=JSON.parse(fs.readFileSync(path.join(root,"atlas-04/ilostat_census_1951_1971.json"),"utf8"));
+ assert.equal(Object.keys(pilot.metadata.note_classif).length,7);
+ assert.equal(Object.keys(pilot.metadata.note_indicator).length,1);
+ assert.ok(pilot.series.flatMap(s=>s.observations).some(x=>x.flag.includes("C6:1502")&&x.flag.includes("Including ages 40-44")));
+ console.log("TB018 persistent ILO checksum, note, deduplication and flag QA PASS");
+}
+if(counts.elstat_refugees_1923_table_iv_p26_27_boeotia){
+ assert.equal(counts.elstat_refugees_1923_table_iv_p26_27_boeotia,105);
+ const d=JSON.parse(fs.readFileSync(path.join(root,"atlas-04/elstat_refugees_1923_table_iv_p26_27_boeotia.json"),"utf8"));
+ assert.equal(d.counts.settlements,36);assert.equal(d.excluded.length,3);
+ for(const [province,expected] of [["Θηβών",1494],["Λεβαδείας",576]]){
+  assert.equal(d.series.filter(s=>s.dimensions.province===province&&s.dimensions.measure==="Σύνολο").reduce((n,s)=>n+s.observations[0].value,0),expected);
+ }
+ console.log("TB018 persistent refugee province reconciliation PASS");
+}
