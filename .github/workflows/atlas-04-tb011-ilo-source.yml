@@ -22,7 +22,7 @@ jobs:
           import json, pathlib, urllib.request, urllib.error, hashlib, xml.etree.ElementTree as ET
           p=pathlib.Path('staged');report={}
           for i in ['EMP_TEMP_SEX_AGE_NB','EAP_DWAP_SEX_AGE_RT','EMP_TEMP_SEX_AGE_DSB_NB']:
-              url='https://sdmx.ilo.org/rest/data/ILO,DF_'+i+',1.0/GRC.A?startPeriod=1951&endPeriod=2025&detail=full'
+              url='https://sdmx.ilo.org/rest/data/ILO,DF_'+i+',1.0/GRC.A'+('....' if '_DSB_' in i else '...')+'?startPeriod=1951&endPeriod=2025&detail=full'
               try:
                   req=urllib.request.Request(url,headers={'Accept':'application/vnd.sdmx.structurespecificdata+xml;version=2.1','User-Agent':'Atlas-of-Power research'})
                   with urllib.request.urlopen(req,timeout=45) as f:raw=f.read(25000001)
@@ -42,7 +42,7 @@ jobs:
                                   attrs.setdefault(k,set()).add(v)
                   report[i]={'url':url,'sha256':hashlib.sha256(raw).hexdigest(),'series':len(series),'observations':sum(len(s['observations']) for s in series),'attributes':{k:sorted(v)[:100] for k,v in attrs.items()},'sample':series[0]}
               except urllib.error.HTTPError as e:
-                  report[i]={'url':url,'http':e.code}
+                  report[i]={'url':url,'http':e.code,'response':e.read(2000).decode('utf-8',errors='replace')}
                   if e.code in (401,403,429):break
               except Exception as e:report[i]={'url':url,'error':str(e)}
           (p/'manifest.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
