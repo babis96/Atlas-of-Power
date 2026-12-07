@@ -80,10 +80,10 @@ def register(ref):
         cid=p["id"];path=p["path"];d=read(ROOT/path);blob=git("rev-parse",ref+":"+path)
         assert git("hash-object",path)==blob and cid not in {x["id"] for x in c["collections"]}
         ss=d["series"]
-        c["collections"].append({"id":cid,"label":p["label"],"path":path.removeprefix("docs/"),"adapter":"external_economics","domain":"social" if cid.endswith("population") else "economics","commit":ref,"blob":blob,"rights":RIGHTS,"count":p["rows"],"unit":"numeric observations","origin_path":path})
+        c["collections"].append({"id":cid,"label":p["label"],"path":path.removeprefix("docs/"),"adapter":"external_economics","domain":"social" if cid.endswith("population") else "economic","commit":ref,"blob":blob,"rights":RIGHTS,"count":p["rows"],"unit":"numeric observations","origin_path":path})
         s["entries"].extend({"id":cid+":"+v["indicator"],"collection":cid,"url":v["source"],"rights":RIGHTS,"terms":TERMS,"kind":"historical_research_dataset"} for v in ss)
         s["counts"][cid]=len(ss)
-        i["entries"].append({"id":cid.replace("_","-"),"title":p["label"],"url":ss[0]["source"],"domain":"social" if cid.endswith("population") else "economics","coverage":"1830–1938" if cid.endswith("population") else "1849–1938","scope":p["label"],"status":"integrated","rights":RIGHTS,"collection":cid,"provenance":{"type":"historical_research_dataset","batch":"ATLAS-MASTER-TB-010"},"retrieval":"Exact CC BY workbook with source checksum, raw cells and original scope","evidence":{**d["acquisition"],"data_commit":ref,"rows":p["rows"]}})
+        i["entries"].append({"id":cid.replace("_","-"),"title":p["label"],"url":ss[0]["source"],"domain":"social" if cid.endswith("population") else "economic","coverage":"1830–1938" if cid.endswith("population") else "1849–1938","scope":p["label"],"status":"integrated","rights":RIGHTS,"collection":cid,"provenance":{"type":"historical_research_dataset","batch":"ATLAS-MASTER-TB-010"},"retrieval":"Exact CC BY workbook with source checksum, raw cells and original scope","evidence":{**d["acquisition"],"data_commit":ref,"rows":p["rows"]}})
     write(cp,c);write(sp,s);write(ip,i)
 if __name__=="__main__":
     p=argparse.ArgumentParser();g=p.add_mutually_exclusive_group(required=True);g.add_argument("--normalize",type=pathlib.Path);g.add_argument("--register");a=p.parse_args()
