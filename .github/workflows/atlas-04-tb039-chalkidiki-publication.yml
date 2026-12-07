@@ -1,0 +1,100 @@
+name: Atlas TB039 serial Chalkidiki publication
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-tb039-chalkidiki-publication.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: atlas-04-tb024-refugees
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb009-refugees-education-history
+          run-id: 47776400018
+          github-token: ${{ github.token }}
+          path: /tmp/refugees
+      - run: python tools/atlas_04_tb039_chalkidiki_publication.py normalize /tmp/refugees/refugees.pdf
+      - name: Independent arithmetic and hierarchy reconciliation
+        run: |
+          python - <<'PY'
+          import json,collections
+          from pathlib import Path
+          folder=Path('docs/atlas-04')
+          k=json.loads((folder/'elstat_refugees_1923_table_iv_p42_chalkidiki.json').read_text())
+          staged=json.loads(Path('docs/atlas-05/tb039-refugees-chalkidiki-staged.json').read_text())
+          rows=collections.defaultdict(dict)
+          for s in k['series']:
+              x=s['observations'][0];a=x['attributes'];key=(a['community_number'],a['settlement'])
+              assert a['measure'] not in rows[key] and a['province']=='Χαλκιδικής' and a['pdf_page'] ==42
+              rows[key][a['measure']]=x['value']
+          assert len(rows)==37 and len(k['series'])==109 and len(k['excluded'])==2
+          measures=['Άρρενες','Θήλεις','Σύνολο']
+          assert [sum(v.get(m,0) for v in rows.values()) for m in measures]==[877,832,1709]
+          assert all(x['raw']=='—' for x in k['excluded']) and {x['settlement'] for x in k['excluded']}=={'Κασσανδρινό','Χανιώτη'}
+          for g in staged['groups']:
+              for name,m,f,t in g['rows']:
+                  assert rows[(g['community_number'],name)]=={a:b for a,b in zip(measures,(m,f,t)) if b is not None}
+              if g['printed_subtotal'] is not None:
+                  assert [sum(v.get(m,0) for key,v in rows.items() if key[0]==g['community_number']) for m in measures]==g['printed_subtotal']
+          print('TB039_INDEPENDENT_DATA_PASS',109,37,5)
+          PY
+      - name: Commit and register verified collections
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-04/elstat_refugees_1923_table_iv_p42_chalkidiki.json
+          git commit -m 'MASTER TB-038: normalize 109 source-local numeric observations'
+          python tools/atlas_04_tb039_chalkidiki_publication.py register
+          node tools/atlas_04_tb019_prefilter.cjs
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json docs/atlas-02/search-prefilter.json
+          git commit -m 'MASTER TB-038: synchronize Chalkidiki registries'
+      - name: Search and integration QA
+        run: |
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),a=require('./docs/atlas-02/search-core.js');
+          const r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          for (const [id,n] of [["elstat_refugees_1923_table_iv_p42_chalkidiki",109]]) {
+            const c=r.collections.find(x=>x.id===id);assert.equal(a.adapt(c,JSON.parse(fs.readFileSync('docs/'+c.path))).length,n)
+          }
+          const counts={rows:r.collections.reduce((n,x)=>n+x.count,0),collections:r.collections.length,sources:JSON.parse(fs.readFileSync('docs/atlas-02/sources.json')).entries.length,research:JSON.parse(fs.readFileSync('docs/atlas-02/research-intake.json')).entries.length};
+          assert.deepEqual(counts,{rows:525533,collections:272,sources:14185,research:183});
+          console.log('TB039_COUNTS',JSON.stringify(counts));
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-04/release-0.4.json
+      - name: Real browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only independently verified fast-forward
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb039-chalkidiki-publication-normalized
+          path: |
+            docs/atlas-04/elstat_refugees_1923_table_iv_p42_chalkidiki.json
+          retention-days: 7
