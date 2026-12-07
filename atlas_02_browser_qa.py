@@ -111,11 +111,30 @@ class Atlas02Browser(unittest.TestCase):
           const w=new Worker(\"search-worker.js\");let last=null;
           try { for(const [i,c] of registry.collections.slice(0,12).entries()) {
             last=await new Promise((resolve,reject)=>{w.onmessage=e=>resolve(e.data);w.onerror=reject;w.postMessage({id:i,collection:c,query:\"zzzz-no-match\",options:{limit:30}})});
-            if(last.error||last.page.total!==0||last.cache.collections>4||last.cache.rows>24000)throw Error(JSON.stringify(last));
+            if(last.error||last.page.total!==0||last.cache.collections>4||last.cache.rows>24000||last.cache.indexChars>4000000)throw Error(JSON.stringify(last));
           } return last.cache; } finally {w.terminate();}
         }""")
         self.assertLessEqual(result["collections"],4)
         self.assertLessEqual(result["rows"],24000)
+    def test_worker_repeated_index(self):
+        result=self.page.evaluate("""async () => {
+          const registry=await (await fetch("collections.json")).json();
+          const c=registry.collections.find(x=>x.id==="eie");
+          const w=new Worker("search-worker.js");
+          async function request(id,options){return await new Promise((resolve,reject)=>{w.onmessage=e=>resolve(e.data);w.onerror=reject;w.postMessage({id,collection:c,query:"βουλευτης",options})})}
+          try {
+            const a=await request(1,{limit:30}),b=await request(2,{limit:30}),d=await request(3,{limit:30,offset:30});
+            if(a.error||b.error||d.error)throw Error(JSON.stringify([a,b,d]));
+            return {equal:JSON.stringify(a.page)===JSON.stringify(b.page),first:a.cache.indexedCollections,warm:b.cache.indexedCollections,chars:b.cache.indexChars,total:b.page.total,next:d.page.total,distinct:!d.page.results.some(x=>a.page.results.some(y=>y.id===x.id))};
+          } finally {w.terminate();}
+        }""")
+        self.assertTrue(result["equal"])
+        self.assertEqual(result["first"],0)
+        self.assertEqual(result["warm"],1)
+        self.assertGreater(result["chars"],0)
+        self.assertLessEqual(result["chars"],4000000)
+        self.assertEqual(result["total"],result["next"])
+        self.assertTrue(result["distinct"])
     def test_empty(self):
         self.query("zzzz-no-match","eie")
         self.assertEqual(self.page.locator("#results article").count(),0)
