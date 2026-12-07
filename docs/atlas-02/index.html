@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="el"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Atlas 0.2 — Ενιαία αναζήτηση</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.5 system-ui,sans-serif;margin:0;color:#17283d;background:#f4f6f9}main{max-width:950px;margin:auto;padding:16px}header,form,article{background:white;border:1px solid #dce3eb;border-radius:12px;padding:16px;margin-bottom:12px}h1{font-size:1.55rem;margin:0}h2{font-size:1.1rem}a{color:#145c94;overflow-wrap:anywhere}input,select,button{font:inherit;padding:10px;border:1px solid #9daaba;border-radius:7px;min-width:0;width:100%;background:white;color:inherit}button{background:#1b527e;color:white;cursor:pointer}label{display:block;font-weight:600;margin:8px 0}label input,label select{display:block;font-weight:400}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}article{overflow-wrap:anywhere}article h3{margin:0;font-size:1rem}small{display:block;color:#47586b}p{margin:8px 0}#status{overflow-wrap:anywhere}.muted{color:#47586b}button:disabled{opacity:.6}
+</style><main><header><a href="../index.html">← Επισκόπηση Άτλαντα</a><h1>Ενιαία αναζήτηση</h1><p>Atlas 0.2 · ανάπτυξη · εννέα διακριτές συλλογές</p><small>Οι σχέσεις δεν αποδεικνύουν παρανομία. Οι ταυτότητες παραμένουν διακριτές. Τα αποτελέσματα διατηρούν την πηγή και τα δικαιώματά τους.</small></header>
+<form id="search"><label>Αναζήτηση<input id="q" minlength="2" required placeholder="π.χ. Εθνική Τράπεζα, ΑΕΠ, εφημερίδα"></label><label>Συλλογή<select id="collection"><option value="">Όλες οι συλλογές</option></select></label><div class="grid"><label>Από έτος<input id="from" type="number" min="1" max="9999"></label><label>Έως έτος<input id="to" type="number" min="1" max="9999"></label></div><label>Κατάσταση<select id="evidence"><option value="">Όλες</option><option>documented</option><option>reported</option><option>reviewed_public_facts</option><option>retrieved_unreviewed</option></select></label><small>Με φίλτρο έτους αποκλείονται εγγραφές χωρίς γνωστή αρχή. Μέχρι 30 αποτελέσματα ανά συλλογή.</small><button id="submit" disabled>Αναζήτηση</button></form>
+<p id="status" role="status">Φόρτωση μητρώου…</p><div id="results"></div></main>
+<script src="search-core.js"></script><script>
+"use strict";
+const $=id=>document.getElementById(id), cache=new Map();
+let registry=null;
+const el=(tag,value)=>{const n=document.createElement(tag);n.textContent=value;return n};
+function link(label,url){const a=el("a",label);a.href=url;return a}
+async function load(c){if(!cache.has(c.id)){const r=await fetch("../"+c.path);if(!r.ok)throw Error(c.id);const rows=Atlas02.adapt(c,Atlas02.parse(await r.text(),c.adapter));if(rows.length!==c.count)throw Error(c.id+" count mismatch");cache.set(c.id,rows)}return cache.get(c.id)}
+fetch("collections.json").then(r=>{if(!r.ok)throw Error("registry");return r.json()}).then(r=>{registry=r;for(const c of r.collections){const o=el("option",c.label);o.value=c.id;$("collection").append(o)}$("submit").disabled=false;$("status").textContent="Επίλεξε συλλογή ή αναζήτησε σε όλες."}).catch(()=>{$("status").textContent="Αδυναμία φόρτωσης μητρώου"});
+$("search").addEventListener("submit",async e=>{
+ e.preventDefault();if(!registry)return;$("submit").disabled=true;$("results").replaceChildren();$("status").textContent="Αναζήτηση…";
+ const selected=registry.collections.filter(c=>!$("collection").value||$("collection").value===c.id);
+ let count=0,failed=[];
+ try{
+ for(const c of selected){
+  try{const rows=Atlas02.search(await load(c),$("q").value,{from:$("from").value,to:$("to").value,status:$("evidence").value,limit:30});
+  if(!rows.length)continue;const section=document.createElement("section");section.append(el("h2",c.label+" ("+rows.length+(rows.length===30?"+":"")+")"));
+  for(const x of rows){const a=document.createElement("article");a.append(el("h3",x.label),el("p",x.detail),el("small",x.status+" · "+x.rights),el("small",x.attribution),link("Πηγή",x.source),document.createTextNode(" · "),link("Στιγμιότυπο συλλογής",x.origin));if(x.terms){const u=new URL(x.terms);if(u.protocol==="https:"||u.protocol==="http:")a.append(document.createTextNode(" · "),link("Όροι",u.href))}section.append(a)}$("results").append(section);count+=rows.length;
+  }catch(err){failed.push(c.label)}
+ }
+ $("status").textContent=count+" εμφανιζόμενα αποτελέσματα"+(failed.length?" · Αδυναμία: "+failed.join(", "):"");
+ }finally{$("submit").disabled=false}
+});
+</script></html>
