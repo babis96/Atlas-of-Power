@@ -1,0 +1,62 @@
+name: Atlas TB045 new OCR acquisition
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb045-ocr-acquisition.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  images:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    concurrency:
+      group: atlas-05-tb045-ocr-intake
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install requests==2.32.5 beautifulsoup4==4.13.4
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb040-commons-staged
+          run-id: 47921448565
+          github-token: ${{ github.token }}
+          path: /tmp/first
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb040-commons_fresh-staged
+          run-id: 47922009465
+          github-token: ${{ github.token }}
+          path: /tmp/fresh
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb041-ocr-images
+          run-id: 47924481137
+          github-token: ${{ github.token }}
+          path: /tmp/previous
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb042-ocr-images
+          run-id: 47926793871
+          github-token: ${{ github.token }}
+          path: /tmp/last
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb043-ocr-images
+          run-id: 47929458557
+          github-token: ${{ github.token }}
+          path: /tmp/latest
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb044-ocr-images
+          run-id: 47946091807
+          github-token: ${{ github.token }}
+          path: /tmp/prev044
+      - run: python tools/atlas_05_tb045_ocr_intake.py /tmp/first /tmp/fresh /tmp/previous /tmp/last /tmp/latest /tmp/prev044 /tmp/tb045-images
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb045-ocr-images
+          path: /tmp/tb045-images/
+          retention-days: 7
