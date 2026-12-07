@@ -126,3 +126,27 @@ for(const [id,n] of Object.entries({bis_credit_expanded:3474,oecd_accounts_expan
 assert.ok(searchPage(all,"P008434",{collection:"worldbank_projects",limit:100}).results.some(x=>x.detail.includes("όχι εκταμιεύσεις")));
 assert.ok(searchPage(all,"gatt-1950",{collection:"geopolitics",limit:100}).results.some(x=>x.id==="geopolitics:gatt-1950"));
 console.log("TB007 persistent economic and institutional QA PASS");
+
+if(fs.existsSync(path.join(root,"atlas-04/wdi-social-manifest.json"))){
+ const m=JSON.parse(fs.readFileSync(path.join(root,"atlas-04/wdi-social-manifest.json"),"utf8"));
+ const cs=reg.collections.filter(c=>c.id.startsWith("wdi_social_"));
+ const rs=all.filter(x=>x.collection.startsWith("wdi_social_"));
+ assert.equal(cs.length,m.collections.length);
+ assert.equal(rs.length,25469);
+ assert.equal(rs.filter(x=>x.status==="numeric_zero").length,171);
+ assert.ok(rs.every(x=>["reported_value","numeric_zero"].includes(x.status)));
+ const ids=new Set();
+ for(const c of cs){
+  const d=JSON.parse(fs.readFileSync(path.join(root,c.path),"utf8"));
+  for(const s of d.series){
+   assert.ok(!ids.has(s.indicator));ids.add(s.indicator);
+   assert.equal(s.observations.length+s.blank_years.length,66);
+   assert.equal(s.license_type,"CC BY-4.0");
+   assert.equal(new Set([...s.observations.map(x=>x.year),...s.blank_years]).size,66);
+  }
+ }
+ assert.equal(ids.size,716);
+ assert.equal(m.counts.blank_years,21787);
+ assert.ok(searchPage(rs,"SP.POP.TOTL",{limit:100}).results.length>0);
+ console.log("Atlas 0.4 social numeric and blank integrity PASS");
+}
