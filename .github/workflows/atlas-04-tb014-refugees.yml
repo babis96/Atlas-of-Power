@@ -61,7 +61,7 @@ jobs:
           python tools/atlas_04_tb014_refugees.py --register "$(git rev-parse HEAD)"
           git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json
           git commit -m 'MASTER TB-014: register refugee settlement source with exact pinned provenance'
-      - name: Search and integration QA
+      - name: Search and integration QA (verify source count correction)
         run: |
           node tools/test_atlas_02_search.cjs
           node - <<'JS'
