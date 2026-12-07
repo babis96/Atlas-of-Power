@@ -1,0 +1,68 @@
+name: Atlas TB009 historical and UNESCO acquisition
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-tb009-education-history.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: atlas-04-tb009-education-history
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [sdg, opri, refugees]
+    steps:
+      - name: Acquire and inventory published files
+        env:
+          SOURCE: ${{ matrix.source }}
+        run: |
+          mkdir -p staged
+          python - <<'PY'
+          import csv, hashlib, io, json, os, pathlib, subprocess, zipfile
+          source=os.environ['SOURCE'];out=pathlib.Path('staged')
+          urls={'sdg':'https://download.uis.unesco.org/bdds/202611/SDG.zip','opri':'https://download.uis.unesco.org/bdds/202611/OPRI.zip','refugees':'https://elstat-outsourcers.statistics.gr/ELSTAT-Apografi_Prosfyges_1923.pdf'}
+          url=urls[source];p=out/('refugees.pdf' if source=='refugees' else 'source.zip')
+          subprocess.run(['curl','--fail','--silent','--show-error','--location','--max-time','140','--max-filesize','250000000','-o',str(p),url],check=True,timeout=145)
+          with p.open('rb') as f:h=hashlib.file_digest(f,'sha256').hexdigest()
+          m={'source':source,'url':url,'sha256':h,'bytes':p.stat().st_size}
+          if source=='refugees':
+              with p.open('rb') as f:assert f.read(5)==b'%PDF-'
+          else:
+              with zipfile.ZipFile(p) as z:
+                  assert sum(x.file_size for x in z.infolist())<1800000000
+                  files=[]
+                  for item in z.infolist():
+                      if not item.filename.lower().endswith('.csv'):continue
+                      with z.open(item) as f:
+                          reader=csv.DictReader(io.TextIOWrapper(f,encoding='utf-8-sig',newline=''))
+                          header=reader.fieldnames
+                          assert header
+                          ids=[k for k in header if k.lower().replace('_',' ').strip() in {'country code','reference area','ref area','geo unit','country','country id','geo code'}]
+                          if not ids:
+                              # Inventory metadata; do not dump huge files without recognized country dimension.
+                              files.append({'file':item.filename,'headers':header,'bytes':item.file_size,'state':'metadata_or_unknown_schema'})
+                              if item.file_size<5000000:
+                                  (out/('metadata-'+str(len(files))+'.csv')).write_bytes(z.read(item))
+                              continue
+                          rows=[x for x in reader if any(x.get(k) in {'GRC','Greece','300','GR'} for k in ids)]
+                          files.append({'file':item.filename,'headers':header,'rows':len(rows),'country_columns':ids})
+                          if rows:
+                              (out/('greece-'+str(len(files))+'.json')).write_text(json.dumps(rows,ensure_ascii=False))
+                  m['files']=files
+              p.unlink()
+          (out/'manifest.json').write_text(json.dumps(m,indent=2,ensure_ascii=False))
+          print(json.dumps(m,ensure_ascii=False))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb009-${{ matrix.source }}-education-history
+          path: staged/
+          retention-days: 7
