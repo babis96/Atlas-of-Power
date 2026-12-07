@@ -1,0 +1,31 @@
+name: Atlas 0.3 TB007 economic acquisition
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-03-tb007-acquire.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: atlas-03-tb007-acquire
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        source: [bis, oecd, eurostat, worldbank, wdi, imf]
+    steps:
+      - uses: actions/checkout@v4
+      - run: python tools/atlas_03_tb007_acquire.py --source ${{ matrix.source }} --out staged
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb007-${{ matrix.source }}
+          path: staged/
+          retention-days: 7
+          if-no-files-found: warn
