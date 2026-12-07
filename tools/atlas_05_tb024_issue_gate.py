@@ -29,16 +29,21 @@ def assess(observations,sources):
         assert k not in seen and s and s["http"]["sha256"]==v["image_sha256"] and s["canvas"]==v["canvas"]
         seen.add(k)
         assert v["review_kind"] in ("visual_model_review","independent_human_review")
-        assert v["kind"] in ("binding_cover","library_endpaper","front_page","interior_page","unknown")
+        assert v["kind"] in ("binding_cover","library_endpaper","front_page","interior_page","two_page_spread","unknown")
         assert v.get("date") is None or valid_date(v["date"])
         assert v.get("printed_page") is None or isinstance(v["printed_page"],int) and v["printed_page"]>=1
+        assert v.get("issue_number") is None or isinstance(v["issue_number"],int) and v["issue_number"]>0
+        if v["kind"]=="two_page_spread":assert len(v.get("printed_pages",[]))==2 and v["printed_pages"][1]==v["printed_pages"][0]+1
         items.setdefault(v["item"],[]).append(v)
     starts=[];intervals=[]
     for item,vs in items.items():
         vs=sorted(vs,key=lambda v:v["ordinal"]);lookup={v["ordinal"]:v for v in vs}
-        candidates=[v for v in vs if v["kind"]=="front_page" and v.get("masthead") and valid_date(v.get("date")) and v.get("printed_page")==1]
+        candidates=[v for v in vs if v["kind"]=="front_page" and v.get("masthead") and valid_date(v.get("date")) and (v.get("printed_page")==1 or v.get("issue_number"))]
         for v in candidates:
-            starts.append({"item":item,"ordinal":v["ordinal"],"canvas":v["canvas"],"date":v["date"],"image_sha256":v["image_sha256"],"review_kind":v["review_kind"],"state":"verified_front_page" if v["review_kind"]=="independent_human_review" else "visually_reviewed_front_page_candidate"})
+            prev=lookup.get(v["ordinal"]-1)
+            following=lookup.get(v["ordinal"]+1)
+            corroboration={"prior_different_date":bool(prev and valid_date(prev.get("date")) and prev["date"]!=v["date"]),"next_same_date":bool(following and following.get("date")==v["date"]),"prior_binding_material":bool(prev and prev["kind"] in ("binding_cover","library_endpaper"))}
+            starts.append({"corroboration":corroboration,"issue_number":v.get("issue_number"),"item":item,"ordinal":v["ordinal"],"canvas":v["canvas"],"date":v["date"],"image_sha256":v["image_sha256"],"review_kind":v["review_kind"],"state":"verified_front_page" if v["review_kind"]=="independent_human_review" else "visually_reviewed_front_page_candidate"})
         for a,b in zip(candidates,candidates[1:]):
             n=b["ordinal"]-a["ordinal"]
             middle=[lookup.get(i) for i in range(a["ordinal"],b["ordinal"])]
