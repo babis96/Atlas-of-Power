@@ -1,0 +1,47 @@
+name: Atlas TB020 mobile transfer and release QA
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-tb020-mobile.yml']
+permissions:
+  contents: read
+concurrency:
+  group: atlas-04-tb020-mobile
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify release pin
+        run: |
+          python - <<'PY'
+          import json,subprocess
+          from pathlib import Path
+          d=json.loads(Path('docs/atlas-04/release-0.4.json').read_text())
+          assert d['state']=='certified_integration_snapshot'
+          ref=d['certified_candidate']
+          for path,blob in d['blobs'].items():
+              assert subprocess.check_output(['git','rev-parse',ref+':'+path],text=True).strip()==blob
+          r=json.loads(subprocess.check_output(['git','show',ref+':docs/atlas-02/collections.json']))
+          assert len(r['collections'])==179 and sum(c['count'] for c in r['collections'])==493751
+          for c in r['collections']:
+              assert subprocess.check_output(['git','rev-parse',ref+':docs/'+c['path']],text=True).strip()==c['blob']
+          assert 'release-0.4.json' in Path('docs/atlas-02/index.html').read_text()
+          print('ATLAS_04_RELEASE_PIN_PASS')
+          PY
+      - run: node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python atlas_02_browser_qa.py -v
+      - run: python tools/atlas_04_tb020_mobile.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb020-mobile
+          path: staged/tb020-mobile.json
+          retention-days: 7
