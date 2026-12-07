@@ -2,7 +2,7 @@
   "schema_version": 1,
   "review_date": "2026-12-07",
   "parent_review": "docs/archive-export-review-20261207.json",
-  "policy": "Catalogue metadata only; no OCR or original document content certified; no identity consolidation.",
+  "policy": "Catalogue metadata unless explicitly marked primary image visually verified; factual financial transcription only; no identity consolidation.",
   "fonds": "GR IATE A3",
   "fonds_url": "https://archives1922.gak.gr/index.php/uu-4",
   "repository": "Ιστορικό Αρχείο Τράπεζας της Ελλάδος",
@@ -206,7 +206,7 @@
       "creator": "Μαντζαβίνος, Γεώργιος",
       "repository": "Ιστορικό Αρχείο Τράπεζας της Ελλάδος",
       "level": "item",
-      "status": "item_description_read",
+      "status": "primary_image_visually_verified",
       "locator": "73–128; 182–205",
       "languages": [
         "el"
@@ -215,7 +215,8 @@
         "filename": "A5S1Y8F13T1_0001.jpg",
         "mime": "image/jpeg",
         "size_display": "175.1 KiB",
-        "original_image_examined": false
+        "original_image_examined": true,
+        "master_url": "https://archives1922.gak.gr/uploads/r/93hy-ak5g-2my6/8/a/3/8a3f542b527b572212cf56b9f6ae8b44a7eb291bee7f589e4a38f339d3c938c2/A5S1Y8F13T1_0001.jpg"
       },
       "note": "Catalogue metadata only; title paraphrased; no original content or amounts certified."
     },
@@ -227,7 +228,7 @@
       "creator": "Μαντζαβίνος, Γεώργιος",
       "repository": "Ιστορικό Αρχείο Τράπεζας της Ελλάδος",
       "level": "item",
-      "status": "item_description_read",
+      "status": "primary_image_visually_verified",
       "locator": "72–127; 181–204",
       "languages": [
         "el"
@@ -236,9 +237,89 @@
         "filename": "A5S1Y8F13T2_0001.jpg",
         "mime": "image/jpeg",
         "size_display": "176.5 KiB",
-        "original_image_examined": false
+        "original_image_examined": true,
+        "master_url": "https://archives1922.gak.gr/uploads/r/93hy-ak5g-2my6/d/d/4/dd447b7bd5eccd87f2e377ecea0f9c994ac6f6d6adae14b0dafbe2d0f9b3b019/A5S1Y8F13T2_0001.jpg"
       },
       "note": "Catalogue metadata only; title paraphrased; no original content or amounts certified."
     }
-  ]
+  ],
+  "expenditure_transcription": {
+    "date": "2026-12-07",
+    "method": "Visual reading of archive master JPEGs; printed subtotals only, no OCR or original images redistributed.",
+    "comparability": "Different fiscal coverage; urban includes forecast amounts. Do not compare totals as realized spending.",
+    "records": [
+      {
+        "id": "IATE Α5-S1Y8F13T1/1",
+        "url": "https://archives1922.gak.gr/uploads/r/93hy-ak5g-2my6/8/a/3/8a3f542b527b572212cf56b9f6ae8b44a7eb291bee7f589e4a38f339d3c938c2/A5S1Y8F13T1_0001.jpg",
+        "ministry": "Υπουργείο Γεωργίας",
+        "fiscal_years": "1922–23 to 1925–26",
+        "categories": [
+          [
+            "administration",
+            36026000
+          ],
+          [
+            "productive_loans_and_supplies",
+            285677000
+          ],
+          [
+            "requisition_compensation",
+            25844000
+          ],
+          [
+            "works_and_expropriation",
+            238139000
+          ]
+        ],
+        "printed_total": 585686000,
+        "printed_gbp": [
+          {
+            "rate_grd_per_gbp": 250,
+            "amount": 2342744
+          },
+          {
+            "rate_grd_per_gbp": 300,
+            "amount": 1952286
+          }
+        ],
+        "note": "Printed category subtotals and recap only; individual rows not fully certified; printed pound amounts transcribed, not adjusted.",
+        "currency": "GRD",
+        "date": "1927-02-08",
+        "calculated_total": 585686000
+      },
+      {
+        "id": "IATE Α5-S1Y8F13T2/1",
+        "url": "https://archives1922.gak.gr/uploads/r/93hy-ak5g-2my6/d/d/4/dd447b7bd5eccd87f2e377ecea0f9c994ac6f6d6adae14b0dafbe2d0f9b3b019/A5S1Y8F13T2_0001.jpg",
+        "ministry": "Υπουργείο Προνοίας και Περιθάλψεως",
+        "fiscal_years": "1922–23 to 1927–28",
+        "categories": [
+          [
+            "administration",
+            41060000
+          ],
+          [
+            "allowances_food_and_relief",
+            677727000
+          ],
+          [
+            "housing",
+            589697000
+          ],
+          [
+            "transport",
+            47067000
+          ],
+          [
+            "healthcare",
+            180111000
+          ]
+        ],
+        "printed_total": null,
+        "note": "Includes 1927–28 forecasts; calculated total of five printed category subtotals, not a printed grand total or actual-only expenditure.",
+        "currency": "GRD",
+        "date": "1927-02-08",
+        "calculated_total": 1535662000
+      }
+    ]
+  }
 }
