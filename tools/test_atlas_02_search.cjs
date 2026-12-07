@@ -64,3 +64,8 @@ const page1=searchPage(all,"βουλευτης",{collection:"eie",limit:30});
 const page2=searchPage(all,"βουλευτης",{collection:"eie",limit:30,offset:30});
 assert.equal(page1.total,page2.total);assert.ok(page1.total>60);assert.equal(page1.results.length,30);assert.equal(page2.results.length,30);assert.ok(page2.results.every(x=>!page1.results.some(y=>x.id===y.id)));
 assert.throws(()=>searchPage(all,"βουλευτης",{offset:-1}));
+
+// Exact source-local identifiers must remain discoverable (alternate branch parity).
+const sample=all.find(x=>x.collection==="history_nodes" && x.id.length>15);
+assert.ok(sample);
+assert.ok(searchPage(all,sample.id,{collection:"history_nodes",limit:100}).results.some(x=>x.id===sample.id));
