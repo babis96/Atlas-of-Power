@@ -8,6 +8,8 @@ from PIL import Image,ImageOps
 from io import BytesIO
 out=Path("staged/tb024-samples");out.mkdir(parents=True,exist_ok=True)
 d=json.loads(Path("docs/atlas-02/press-013.json").read_text())
+ordinals={int(x) for x in sys.argv[2].split(",")} if len(sys.argv)>2 else {1,2,3}
+assert len(ordinals)<=8 and all(1<=x<=30 for x in ordinals)
 report={"schema":1,"samples":[],"manifests":[],"blocked":False}
 for key in ["000114-3_1107manifest","000114-3_713manifest"]:
     m=next(x for x in d["items"] if x["item"]==key)
@@ -16,7 +18,8 @@ for key in ["000114-3_1107manifest","000114-3_713manifest"]:
     report["manifests"].append({"item":key,"http":h})
     if h.get("access_gate_detected"):report["blocked"]=True;break
     if not doc:continue
-    for ordinal,c in enumerate([c for s in doc.get("sequences",[]) for c in s.get("canvases",[])][:3],1):
+    for ordinal,c in enumerate([c for s in doc.get("sequences",[]) for c in s.get("canvases",[])],1):
+        if ordinal not in ordinals:continue
         ps=painting(c)
         if len(ps)!=1:continue
         p=ps[0];time.sleep(3)
