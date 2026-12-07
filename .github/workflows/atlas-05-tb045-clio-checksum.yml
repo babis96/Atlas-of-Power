@@ -1,0 +1,50 @@
+name: Atlas TB045 Clio official redirect checksum
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb045-clio-checksum.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Follow only documented public service redirect
+        run: |
+          python - <<'PY'
+          import json,urllib.request,urllib.error,urllib.parse,hashlib,pathlib,zipfile,io
+          p=pathlib.Path('/tmp/tb045-clio');p.mkdir()
+          url='https://dataverse.nl/api/access/datafile/576077'
+          expected='73ffd29d6b8f2d6c6c43ea20824b0c52'
+          class SafeRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,req,fp,code,msg,headers,newurl):
+                  u=urllib.parse.urlsplit(newurl)
+                  if u.scheme!='https' or u.hostname not in ('dataverse.nl','objectstore.surf.nl') or u.username or u.password:
+                      raise ValueError('unapproved redirect')
+                  if u.hostname=='objectstore.surf.nl' and not u.path.startswith('/store/10.34894/VFBJND/'):
+                      raise ValueError('unexpected object path')
+                  return super().redirect_request(req,fp,code,msg,headers,newurl)
+          d=dict(url=url,expected_md5=expected,expected_size=73691,metadata_doi='10.34894/VFBJND',state='not_verified')
+          try:
+              with urllib.request.build_opener(SafeRedirect()).open(urllib.request.Request(url,headers={'User-Agent':'AtlasOfPower public research/0.5'}),timeout=30) as f:
+                  u=urllib.parse.urlsplit(f.url)
+                  d.update(http=f.status,final_host=u.hostname,content_type=f.headers.get_content_type())
+                  b=f.read(200001)
+              d.update(size=len(b),md5=hashlib.md5(b).hexdigest(),sha256=hashlib.sha256(b).hexdigest())
+              if len(b)==73691 and d['md5']==expected and zipfile.is_zipfile(io.BytesIO(b)):
+                  with zipfile.ZipFile(io.BytesIO(b)) as z:assert 'xl/workbook.xml' in z.namelist()
+                  (p/'Urban_population-historical.xlsx').write_bytes(b);d['state']='checksum_verified'
+              else:d['state']='unexpected_content_or_checksum_stop'
+          except urllib.error.HTTPError as e:d.update(http=e.code,state='http_failure_no_retry')
+          except Exception as e:d.update(error_type=type(e).__name__,state='failure_no_retry')
+          (p/'diagnostics.json').write_text(json.dumps(d,indent=2))
+          print('TB045_CLIO',json.dumps(d))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb045-clio-checksum
+          path: /tmp/tb045-clio/
+          retention-days: 7
