@@ -57,7 +57,7 @@ function searchPage(rows,query,options={}){
   if(options.collection&&x.collection!==options.collection)return false;
   if(options.status&&x.status!==options.status)return false;
   if(from!==null||to!==null){if(x.year===null)return false;if(from!==null&&(x.end??x.year)<from)return false;if(to!==null&&x.year>to)return false}
-  const hay=fold([x.label,x.detail,x.keywords,x.status,x.attribution,x.year].join(" "));
+  const hay=fold([x.id,x.label,x.detail,x.keywords,x.status,x.attribution,x.year].join(" "));
   return terms.every(t=>hay.includes(t));
  });
  return {total:matches.length,results:matches.slice(offset,offset+limit)};
