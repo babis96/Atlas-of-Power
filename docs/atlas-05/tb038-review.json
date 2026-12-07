@@ -1,0 +1,115 @@
+{
+  "schema": 1,
+  "batch": "ATLAS-MASTER-TB-038",
+  "state": "review_not_release",
+  "baseline": {
+    "rows": 524841,
+    "collections": 269,
+    "sources": 13493,
+    "research": 180,
+    "settlements": 1067,
+    "certification_run": 47913213434
+  },
+  "ocr": {
+    "run": 47913842765,
+    "reference": "docs/atlas-05/tb038-ocr-holdout.json",
+    "state": "completed; logs verified; no artifact returned by artifact listing",
+    "scope": "Frozen model visual references, two new publications; body and masthead separately reported; no tuning",
+    "samples": [
+      {
+        "id": "pelasgos-1860-editorial",
+        "chars": 87,
+        "words": 14,
+        "baseline": {
+          "edits": 7,
+          "word_edits": 3
+        },
+        "candidate": {
+          "edits": 33,
+          "word_edits": 11
+        },
+        "sha256": "c0cf678fa294ceb9ca2054accd030779312661a7b5d294a84f93097d0ae06f5e"
+      },
+      {
+        "id": "faros-1887-frequency",
+        "chars": 36,
+        "words": 5,
+        "baseline": {
+          "edits": 3,
+          "word_edits": 2
+        },
+        "candidate": {
+          "edits": 5,
+          "word_edits": 3
+        },
+        "sha256": "7d3ccd078e6af0963e824017fcf093d7c360b94567a661a94ec683fa9b898b00"
+      }
+    ],
+    "decision": "Keep adaptive ell+grc as default; grayscale grc remains experimental. Do not select or tune by these holdout outcomes. Need separate calibration and fresh holdout."
+  },
+  "dfih": {
+    "run": 47914516650,
+    "artifact": 16102812138,
+    "failed_run": 47913942374,
+    "artifact_json_sha256": "f272431c40b4e6010b9b65345e888843a8b3a2f4e57fbf4dfc4ca3b9ec1a6481",
+    "pages": 14,
+    "person_links": 239,
+    "persons": 231,
+    "role_labels": 239,
+    "securities": 147,
+    "unique_links": 386,
+    "state": "retrieved and independently inspected; staged not indexed",
+    "scope": "Person roles as catalogue labels; no inferred ownership, tenure or pricing; zero duplicate links",
+    "quarantine": "Issuer 2397, 1927-12-31, difference 100 francs; do not ingest",
+    "financial_research": "docs/atlas-05/tb038-financial-research.json"
+  },
+  "clio": {
+    "file_id": 214,
+    "pid": "hdl:10622/KICLW5",
+    "author": "Jonathan Fink-Jensen",
+    "version": "V1",
+    "license": "CC0 1.0",
+    "md5": "73ffd29d6b8f2d6c6c43ea20824b0c52",
+    "runs": [
+      47914015775,
+      47914964547
+    ],
+    "artifacts": [
+      16101008770,
+      16101668416
+    ],
+    "state": "not retrieved; first timeout; bounded retry returned HTML redirected to https://dataverse.nl/dataverse/KNAW-HuC and wrong MD5; stop retries on this endpoint",
+    "policy": "Use only verified official migration metadata, exact file checksum and source-specific licence; no data import"
+  },
+  "lagkadas": {
+    "path": "docs/atlas-05/tb038-refugees-lagkadas-staged.json",
+    "artifact": 16039074910,
+    "pages": [
+      40,
+      41
+    ],
+    "settlements": 66,
+    "groups": 35,
+    "totals": [
+      6545,
+      6479,
+      13024
+    ],
+    "subtotals": 20,
+    "numeric_observations": 197,
+    "printed_dash": 1
+  },
+  "publication": {
+    "state": "prepared_not_published",
+    "normalizer": "tools/atlas_04_tb038_publication.py",
+    "planned_rows": 197,
+    "expected": {
+      "rows": 525038,
+      "collections": 270,
+      "sources": 13690,
+      "research": 181,
+      "settlements": 1133
+    },
+    "gate": "one serial publication; no branch writes until workflow finishes; fast-forward only after arithmetic, integration and real browser QA"
+  }
+}
