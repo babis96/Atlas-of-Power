@@ -1,0 +1,30 @@
+name: Atlas TB032 portrait outlier retrieval for rotated spread candidates
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb032-rotated.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  geometry:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    concurrency:
+      group: atlas-05-tb024-samples
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: git fetch --no-tags origin greek-press-archive
+      - run: git worktree add --detach /tmp/atlas-press 906b7733a9c76114e1c9f7ce08bf33e80acf2cde
+      - run: pip install Pillow==11.1.0
+      - run: python tools/atlas_05_tb032_rotated_candidates.py /tmp/atlas-press/research/greek_press
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb032-rotated-spread-candidates
+          path: staged/tb032-rotated-spread
+          retention-days: 7
