@@ -1,0 +1,32 @@
+name: Atlas TB017 actual compact ILO search benchmark
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-tb017-ilo-benchmark.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: atlas-04-tb017-ilo-benchmark
+  cancel-in-progress: false
+jobs:
+  benchmark:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb017-ilo-staged-shards
+          run-id: 47791139999
+          github-token: ${{ github.token }}
+          path: /tmp/ilo-stage
+      - run: node --check docs/atlas-02/search-core.js
+      - run: node tools/test_atlas_02_search.cjs
+      - run: node --expose-gc --max-old-space-size=3072 tools/atlas_04_tb017_ilo_benchmark.cjs /tmp/ilo-stage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tb017-ilo-compact-benchmark
+          path: staged/benchmark.json
+          retention-days: 7
