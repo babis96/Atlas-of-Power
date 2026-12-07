@@ -1,0 +1,76 @@
+name: Atlas 0.4 social WDI certified import
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-wdi-social.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: atlas-04-wdi-social
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb007-wdi-corrected
+          run-id: 47770649535
+          github-token: ${{ github.token }}
+          path: /tmp/tb008-wdi
+      - name: Normalize and reconcile against exact source
+        run: |
+          python tools/atlas_04_import_wdi_social.py --normalize /tmp/tb008-wdi
+          python tools/atlas_04_import_wdi_social.py --audit /tmp/tb008-wdi
+      - name: Commit numeric observations, missing years and pin registry
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-04/
+          git commit -m 'MASTER TB-008: import 716 audited WDI social and production series'
+          python tools/atlas_04_import_wdi_social.py --register "$(git rev-parse HEAD)"
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('docs/atlas-02/index.html')
+          s=p.read_text()
+          s=s.replace('Atlas 0.3 — Ενιαία αναζήτηση','Atlas 0.4 — Ενιαία αναζήτηση').replace('Atlas 0.3 · ανάπτυξη','Atlas 0.4 · ανάπτυξη')
+          s=s.replace('Πιστοποιημένο στιγμιότυπο 0.2</a>','Πιστοποιημένο στιγμιότυπο 0.2</a> · <a href="../atlas-03/release-0.3.json">Πιστοποιημένο στιγμιότυπο 0.3</a> · <a href="../atlas-04/wdi-social-manifest.json">Κοινωνικές χρονοσειρές και κενά</a>')
+          p.write_text(s)
+          PY
+          git add docs/atlas-02/
+          git commit -m 'MASTER TB-008: register Atlas 0.4 social collections and retain frozen 0.3 release'
+      - name: Integration and search QA
+        run: |
+          node --check docs/atlas-02/search-core.js
+          node tools/test_atlas_02_search.cjs
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          python -m unittest -v tools/test_atlas_02_intake.py tools/test_atlas_03_geopolitics.py tools/test_atlas_03_wdi_collect.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite
+      - name: Real browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only verified fast-forward
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+          printf 'Published certified HEAD %s\n' "$(git rev-parse HEAD)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb008-wdi-social
+          path: docs/atlas-04/
+          retention-days: 7
