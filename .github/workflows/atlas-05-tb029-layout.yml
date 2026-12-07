@@ -1,0 +1,52 @@
+name: Atlas TB029 independent layout and targeted spread retrieval
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb029-layout.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  layout:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb029-holdout-samples
+          run-id: 47886306130
+          github-token: ${{ github.token }}
+          path: /tmp/samples
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-ell tesseract-ocr-grc
+          pip install Pillow==11.1.0 numpy==2.2.4 opencv-python-headless==4.11.0.86
+      - run: python tools/atlas_05_tb029_layout_holdout.py /tmp/samples docs/atlas-05/tb029-holdout-labels.json /tmp/tb029-layout.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tb029-layout-holdout-evidence
+          path: /tmp/tb029-layout.json
+          retention-days: 7
+  spread_candidates:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    concurrency:
+      group: atlas-05-tb024-samples
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: git fetch --no-tags origin greek-press-archive
+      - run: git worktree add --detach /tmp/atlas-press 906b7733a9c76114e1c9f7ce08bf33e80acf2cde
+      - run: pip install Pillow==11.1.0
+      - run: python tools/atlas_05_tb029_samples.py /tmp/atlas-press/research/greek_press 14,16,17,19 000114-3_713manifest staged/tb029-targeted
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb029-targeted-spread-candidates
+          path: staged/tb029-targeted
+          retention-days: 7
