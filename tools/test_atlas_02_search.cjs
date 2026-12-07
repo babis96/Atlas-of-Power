@@ -76,3 +76,12 @@ assert.ok(searchPage(all,"ΝΑΤΟ",{collection:"geopolitics",from:1952,to:1952,
 const esmRows=searchPage(all,"ESM",{collection:"geopolitics",from:2015,to:2018,limit:100}).results;
 for(const id of ["esm-envelope","esm-disbursed","efsf-2012","imf-2012"])assert.ok(esmRows.some(x=>x.id==="geopolitics:"+id),id);
 assert.ok(search(all,"400000000",{collection:"geopolitics"}).some(x=>x.label.includes("Τουρκία")));
+
+const geo=JSON.parse(fs.readFileSync(path.join(root,"atlas-03/geopolitics.json"),"utf8"));
+assert.equal(counts.geopolitics,geo.records.length);
+const geoSources=new Map(sources.entries.filter(x=>x.collection==="geopolitics").map(x=>[x.id.slice("geopolitics:".length),x.url]));
+assert.equal(geoSources.size,Object.keys(geo.sources).length);
+for(const [id,url] of Object.entries(geo.sources))assert.equal(geoSources.get(id),url);
+assert.ok(searchPage(all,"δάνειο",{collection:"geopolitics",from:1824,to:1825,limit:100}).results.some(x=>x.id==="geopolitics:loan-1824"));
+assert.ok(searchPage(all,"Διεθνής Οικονομική Επιτροπή",{collection:"geopolitics",from:1898,to:1898,limit:100}).results.some(x=>x.id==="geopolitics:ifc-1898"));
+assert.ok(searchPage(all,"TIAS 1786",{collection:"geopolitics",from:1948,to:1948,limit:100}).results.some(x=>x.id==="geopolitics:erp-agreement-1948"));
