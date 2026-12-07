@@ -1,0 +1,125 @@
+name: Atlas TB017 certified ILO census and bulk staging
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-tb017-ilo.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: atlas-04-tb017-ilo
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb008-ilo
+          run-id: 47773121394
+          github-token: ${{ github.token }}
+          path: /tmp/inputs/ilo
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb011-ilo-metadata
+          run-id: 47780299068
+          github-token: ${{ github.token }}
+          path: /tmp/inputs/sdmx
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb016-ilo-archive-review
+          run-id: 47789678897
+          github-token: ${{ github.token }}
+          path: /tmp/inputs/archive
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb016-ilo-units-review
+          run-id: 47790205869
+          github-token: ${{ github.token }}
+          path: /tmp/inputs/units
+      - run: python tools/atlas_04_tb017_ilo.py --normalize /tmp/inputs --stage /tmp/ilo-stage
+      - name: Independent numeric key and raw value QA
+        run: |
+          python - <<'PY'
+          import json,hashlib,collections,csv,gzip
+          from pathlib import Path
+          from decimal import Decimal
+          base=Path('/tmp/ilo-stage');m=json.loads((base/'manifest.json').read_text())
+          assert hashlib.sha256((base/'metadata.json').read_bytes()).hexdigest()==m['metadata_sha256']
+          expected={}
+          for item in m['shards']:
+              p=base/item['file'];assert hashlib.sha256(p.read_bytes()).hexdigest()==item['sha256']
+              d=json.loads(p.read_text());assert len(d['rows'])==item['rows']<=6000
+              for row in d['rows']:
+                  k=tuple(row[:6]);assert k not in expected
+                  expected[k]=tuple(row[6:])
+          assert len(expected)==328665
+          d=json.loads(Path('docs/atlas-04/ilostat_census_1951_1971.json').read_text())
+          assert d['counts']=={'rows':480,'series':168}
+          census={}
+          for s in d['series']:
+              for x in s['observations']:
+                  r=x['attributes'];k=tuple(r[t] for t in ('source','indicator','sex','classif1','classif2','time'))
+                  assert k not in census and x['raw']==expected[k][0] and Decimal(str(x['value']))==Decimal(x['raw'])
+                  assert x['state']=='source_record' and r['note_source']=='T2:239'
+                  census[k]=x['raw']
+          assert set(census)=={k for k in expected if k[0]=='AA:1186'}
+          assert collections.Counter(k[-1] for k in census)=={'1951':168,'1961':168,'1971':144}
+          found=0
+          with gzip.open('/tmp/inputs/ilo/grc_annual.raw','rt',encoding='utf-8-sig',newline='') as f:
+              for r in csv.DictReader(f):
+                  k=tuple(r[t] for t in ('source','indicator','sex','classif1','classif2','time'))
+                  if k in expected:
+                      assert r['ref_area']=='GRC'
+                      assert expected.pop(k)==tuple(r[t] for t in ('obs_value','obs_status','note_classif','note_indicator','note_source'))
+                      found+=1
+          assert found==328665 and not expected
+          print('INDEPENDENT_ILO_RAW_QA_PASS',found,len(census))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tb017-ilo-staged-shards
+          path: /tmp/ilo-stage/
+          retention-days: 7
+      - name: Commit and register census pilot
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-04/ilostat_census_1951_1971.json
+          git commit -m 'MASTER TB-017: import 480 ILO census numeric observations with exact provenance'
+          python tools/atlas_04_tb017_ilo.py --register "$(git rev-parse HEAD)"
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json
+          git commit -m 'MASTER TB-017: register historical ILO census pilot'
+      - name: Integration and search QA
+        run: |
+          node tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),a=require('./docs/atlas-02/search-core.js');
+          const r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json')),c=r.collections.find(x=>x.id==='ilostat_census_1951_1971'),rows=a.adapt(c,JSON.parse(fs.readFileSync('docs/'+c.path)));
+          assert.equal(rows.length,480);assert.equal(new Set(rows.map(x=>x.id)).size,480);
+          assert.equal(a.searchPage(rows,'population census',{from:1951,to:1951}).total,168);
+          assert.equal(a.searchPage(rows,'EAP_DWAP_SEX_AGE_RT',{limit:100}).total,240);
+          assert.equal(a.searchPage(rows,'C6:1502',{limit:100}).total,6);
+          assert.deepEqual(a.searchPage(rows,'Population Census',{},a.prepareSearch(rows)),a.searchPage(rows,'Population Census'));
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json
+      - name: Real browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only independently verified fast-forward
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
