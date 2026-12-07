@@ -1,0 +1,52 @@
+name: Atlas TB026 layout and second-title OCR QA
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb026-layout-qa.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: atlas-05-tb026-layout
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      OMP_THREAD_LIMIT: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb025-licensed-visual-samples
+          run-id: 47805397970
+          github-token: ${{ github.token }}
+          path: /tmp/imerisia
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb026-laos-samples
+          run-id: 47833845155
+          github-token: ${{ github.token }}
+          path: /tmp/laos
+      - name: Install pinned layout and OCR dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-ell tesseract-ocr-osd
+          pip install Pillow==11.1.0 numpy==2.2.3 opencv-python-headless==4.11.0.86
+      - name: Measure layout and OCR on real images
+        run: |
+          mkdir -p staged
+          python tools/test_atlas_05_tb026_layout.py /tmp/imerisia /tmp/laos staged/tb026-layout.json
+      - run: node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python atlas_02_browser_qa.py -v
+      - run: git diff --exit-code -- data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-04/release-0.4.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb026-layout-evidence
+          path: staged
+          retention-days: 7
