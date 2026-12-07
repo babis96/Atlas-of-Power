@@ -51,6 +51,7 @@ def dfih():
     assert rows and len({(x["person_id"],x["issuer_id"],x["start"],x["end"],x["role"]) for x in rows})==len(rows)
 def commons():
     files=["Eλληνικός Τηλέγραφος 107 φ456.jpg","Aνεξάρτητος Εφημερίς της Ελλάδος.png","Ethniki Efimeris 1832 April 17.jpg","Εφημερίδα Ελληνικός Τηλέγραφος φ.31.jpg","Ayine Thessaloniki Newspaper 1875-11-14.jpg","Εμπρός 1896-11-25 fragment.png"]
+    if sys.argv[1]=="commons_fresh":files=["Athena newspaper 24 Feb 1832 Issue 3 first page.jpg","Akropolis newspaper 1883 12 31.jpg","Hugo-Death-Kleiw.jpg","Nea Ellas Newspaper 1914.jpg","SKRIP newspaper.png"]
     pages=[];fail=[]
     for i,name in enumerate(files):
         try:
@@ -73,5 +74,5 @@ def commons():
     assert pages
 if __name__=="__main__":
     if sys.argv[1]=="dfih":dfih()
-    elif sys.argv[1]=="commons":commons()
+    elif sys.argv[1] in ("commons","commons_fresh"):commons()
     else:raise ValueError("invalid mode")
