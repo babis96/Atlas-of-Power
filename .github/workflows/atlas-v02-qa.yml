@@ -1,0 +1,69 @@
+name: Atlas 0.2 integration QA
+on:
+  push:
+    branches: [atlas-v02-integration-20261207]
+    paths:
+      - 'atlas_v02/**'
+      - 'docs/atlas-v02.html'
+      - '.github/workflows/atlas-v02-qa.yml'
+permissions:
+  contents: read
+concurrency:
+  group: atlas-v02-integration-qa
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate source blobs, provenance, namespaces and search
+        run: node atlas_v02/qa.mjs
+      - name: Validate generated static page
+        run: node atlas_v02/build.mjs --check
+      - name: Install browser test dependencies
+        run: |
+          python3 -m pip install playwright==1.51.0
+          python3 -m playwright install --with-deps chromium
+      - name: Exercise mobile search in real Chromium
+        run: |
+          python3 - <<'PY'
+          from functools import partial
+          from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+          from threading import Thread
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          server=ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,directory=str(Path("docs").resolve())))
+          Thread(target=server.serve_forever,daemon=True).start()
+          try:
+            with sync_playwright() as p:
+              browser=p.chromium.launch(headless=True)
+              page=browser.new_page(viewport={"width":320,"height":700},is_mobile=True,has_touch=True)
+              errors=[]
+              page.on("pageerror",lambda e: errors.append(str(e)))
+              page.goto(f"http://127.0.0.1:{server.server_port}/atlas-v02.html")
+              page.wait_for_function("document.querySelectorAll('#collection option').length === 8")
+              assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+              for scope,q,count in [("history","Βενιζέλος",89),("press","Αλλαγή",9),("economy","ΑΕΠ 1833",1),("context","δημοκρατία 1821",1)]:
+                page.locator("#collection").select_option(scope)
+                page.locator("#q").fill(q)
+                page.locator("#search button").click()
+                page.wait_for_function("(n)=>document.querySelector('#status').textContent.startsWith(n+' αντιστοιχίσεις')",arg=count)
+                assert page.locator("#results article").count()==min(count,25)
+                assert page.locator("#results article a").count()>=min(count,25)
+              page.locator("#collection").select_option("all")
+              page.locator("#q").fill("zzzz-unfindable-90878")
+              page.locator("#search button").click()
+              page.wait_for_function("document.querySelector('#status').textContent.includes('0 αντιστοιχίσεις σε 7 συλλογές (0 αποτυχίες')")
+              assert page.locator("#results article").count()==0
+              assert not errors,errors
+              assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+              browser.close()
+              print("Mobile browser QA PASS")
+          finally:
+            server.shutdown()
+            server.server_close()
+          PY
+      - name: Check legacy database unchanged
+        run: git diff --exit-code -- data/atlas.sqlite
