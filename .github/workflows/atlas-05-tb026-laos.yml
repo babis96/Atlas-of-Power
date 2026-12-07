@@ -1,0 +1,29 @@
+name: Atlas TB026 licensed Laos sample
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb026-laos.yml']
+permissions:
+  contents: read
+concurrency:
+  group: atlas-05-tb024-samples
+  cancel-in-progress: false
+jobs:
+  sample:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: git fetch --no-tags origin greek-press-archive
+      - run: git worktree add --detach /tmp/atlas-press 906b7733a9c76114e1c9f7ce08bf33e80acf2cde
+      - run: pip install Pillow==11.1.0
+      - run: python tools/atlas_05_tb026_laos_samples.py /tmp/atlas-press/research/greek_press 4,5,6,7,8,9,10,11
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb026-laos-samples
+          path: staged/tb026-laos
+          retention-days: 1
