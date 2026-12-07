@@ -1,0 +1,38 @@
+name: Atlas TB020 press readiness and release continuation QA
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb020-readiness.yml']
+permissions:
+  contents: read
+concurrency:
+  group: atlas-05-tb020-readiness
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: git fetch --no-tags origin greek-press-archive
+      - name: Require certified 0.4 before 0.5 readiness audit
+        run: |
+          python - <<'PY'
+          import json,subprocess
+          from pathlib import Path
+          d=json.loads(Path('docs/atlas-04/release-0.4.json').read_text())
+          assert d['state']=='certified_integration_snapshot' and d['qa']['conclusion']=='success'
+          for path,blob in d['blobs'].items():
+              assert subprocess.check_output(['git','rev-parse',d['certified_candidate']+':'+path],text=True).strip()==blob
+          PY
+      - run: python tools/atlas_05_tb020_press_readiness.py
+      - run: python tools/atlas_research_intake.py
+      - run: python tools/atlas_02_snapshot_sync.py --inventory
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tb020-press-readiness
+          path: staged/tb020-press-readiness.json
+          retention-days: 7
