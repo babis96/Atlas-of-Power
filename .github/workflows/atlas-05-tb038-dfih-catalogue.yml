@@ -1,0 +1,23 @@
+name: Atlas TB038 DFIH person and securities catalogue QA
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb038-dfih-catalogue.yml']
+permissions:
+  contents: read
+jobs:
+  collect:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          pip install beautifulsoup4==4.13.3
+          python tools/atlas_05_tb038_dfih_catalogue.py /tmp/tb038-dfih-catalogue.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb038-dfih-catalogue-staged
+          path: /tmp/tb038-dfih-catalogue.json
+          retention-days: 7
