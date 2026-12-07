@@ -1,0 +1,59 @@
+name: Atlas TB040 independent OCR selector QA
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb040-selector.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    concurrency:
+      group: atlas-05-tb040-selector
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-ell tesseract-ocr-grc
+          pip install numpy pillow opencv-python-headless
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb040-commons-staged
+          run-id: 47921448565
+          github-token: ${{ github.token }}
+          path: /tmp/ocr-first
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb040-commons_fresh-staged
+          run-id: 47922009465
+          github-token: ${{ github.token }}
+          path: /tmp/ocr-fresh
+      - name: Calibration only
+        run: python tools/atlas_05_tb040_ocr_selector.py calibrate /tmp/ocr-first /tmp/ocr-fresh /tmp/selector
+      - name: Frozen independent evaluation
+        run: |
+          sha256sum /tmp/selector/selector-policy.json
+          python tools/atlas_05_tb040_ocr_selector.py evaluate /tmp/ocr-first /tmp/ocr-fresh /tmp/selector
+          python - <<'PY'
+          import json,hashlib,pathlib
+          p=pathlib.Path('/tmp/selector')
+          c,h,m=[json.loads((p/n).read_text()) for n in ('calibration.json','holdout.json','selector-policy.json')]
+          assert h['policy_sha256']==hashlib.sha256((p/'selector-policy.json').read_bytes()).hexdigest()
+          assert len(c['rows'])==len(h['rows'])==3
+          assert not ({x['publication'] for x in c['rows']}&{x['publication'] for x in h['rows']})
+          assert not m['production_switch']
+          for x in h['rows']:
+              k=x['kind']+':'+x['features']['category']
+              assert x['selected']==m['rules'].get(k,{}).get('choice',m['default'])
+          print('TB040_SELECTOR_INDEPENDENT_PASS')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb040-frozen-selector-qa
+          path: /tmp/selector/
+          retention-days: 7
