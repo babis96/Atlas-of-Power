@@ -1,0 +1,135 @@
+{
+  "schema": 1,
+  "batch": "ATLAS-MASTER-TB-037",
+  "state": "review_not_release",
+  "baseline": {
+    "rows": 523548,
+    "collections": 263,
+    "sources": 12200,
+    "research": 174,
+    "settlements": 955,
+    "certification_run": 47910849451
+  },
+  "ocr": {
+    "calibration_run": 47911437989,
+    "artifact": 16099373782,
+    "samples": 2,
+    "chars": 142,
+    "words": 27,
+    "comparisons": 24,
+    "baseline": {
+      "cer": 0.18309859154929578,
+      "wer": 0.5555555555555556
+    },
+    "candidate": {
+      "method": "gray",
+      "lang": "grc",
+      "dawg": true,
+      "cer": 0.15492957746478872,
+      "wer": 0.48148148148148145
+    },
+    "scope": "1791 same-publication calibration only; not general certification",
+    "comparison": {
+      "failed_run": 47912508569,
+      "reason": "missing SHA1 field in older reference; not access denial",
+      "retry_run": 47912922079,
+      "state": "in_progress_at_review",
+      "frozen_candidate": true,
+      "no_1896_retry": true
+    }
+  },
+  "dfih": {
+    "run": 47911516619,
+    "artifact": 16099733411,
+    "expected": 78,
+    "balanced": 77,
+    "observations": 1069,
+    "per_issuer": {
+      "2391": [
+        30,
+        365
+      ],
+      "2397": [
+        15,
+        215
+      ],
+      "2616": [
+        2,
+        35
+      ],
+      "3034": [
+        22,
+        311
+      ],
+      "10107": [
+        8,
+        143
+      ]
+    },
+    "excluded": {
+      "issuer": 2397,
+      "date": "1927-12-31",
+      "asset_difference": 100,
+      "unit": "francs"
+    },
+    "independent_local_arithmetic": "PASS",
+    "sovereign_metadata": "docs/atlas-05/tb037-dfih-sovereign-research.json",
+    "sovereign_instruments": 8
+  },
+  "kilkis": {
+    "path": "docs/atlas-05/tb037-refugees-kilkis-staged.json",
+    "artifact": 16039074910,
+    "pdf_pages": [
+      38,
+      39,
+      40
+    ],
+    "settlements": 112,
+    "groups": 35,
+    "totals": [
+      10060,
+      9608,
+      19668
+    ],
+    "observations": 224,
+    "excluded_total_cells": 112
+  },
+  "research": {
+    "clio_specific": {
+      "dataset": "Total Urban Population",
+      "author": "Jonathan Fink-Jensen",
+      "version": "V1",
+      "pid": "hdl:10622/KICLW5",
+      "file": "Urban_population-historical.xlsx",
+      "file_id": 214,
+      "md5": "73ffd29d6b8f2d6c6c43ea20824b0c52",
+      "license": "CC0 1.0",
+      "evidence": "https://datasets.iisg.amsterdam/file.xhtml?fileId=214&version=1.0",
+      "state": "specific rights verified; file not retrieved; source attribution and boundary review required"
+    },
+    "clio_urbanization_ratio": {
+      "pid": "hdl:10622/LZ0Y36",
+      "state": "search metadata indicates CC0, direct source challenge; do not bypass; no ingestion"
+    },
+    "malanima": {
+      "url": "https://histecon.fas.harvard.edu/energyhistory/data_papers.html",
+      "state": "specific redistribution rights unresolved"
+    },
+    "mining_1937": {
+      "state": "catalogue confirmed; original endpoint inaccessible; no table retrieved"
+    }
+  },
+  "publication": {
+    "state": "prepared_not_published",
+    "normalizer": "tools/atlas_04_tb037_publication.py",
+    "planned_rows": 1293,
+    "expected": {
+      "rows": 524841,
+      "collections": 269,
+      "sources": 13493,
+      "research": 180,
+      "settlements": 1067
+    },
+    "gate": "one serial publication; no branch writes until workflow finishes; fast-forward only after arithmetic, integration and real browser QA"
+  }
+}
