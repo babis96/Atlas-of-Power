@@ -1,0 +1,150 @@
+{
+  "schema": 1,
+  "batch": "ATLAS-MASTER-TB-024",
+  "state": "0.5_development_not_release",
+  "snapshot": "23296421978b982dccc4039490e0348e73a9cf31",
+  "blobs": {
+    "docs/atlas-02/collections.json": "034b6774b0fc216a0c86b345a1487808ce0983f4",
+    "docs/atlas-02/sources.json": "d2c930c600eacb18c52ac0ae649d85391fa482eb",
+    "docs/atlas-02/research-intake.json": "70ca4a346d56b7d397edc805490e3ca181f543cc",
+    "docs/atlas-02/search-prefilter.json": "36e860c3e090b1e16f50da30f5a56c999ab50228",
+    "docs/atlas-05/tb024-cover-review.json": "cebc1d60803a3a0487f6ba1f301ef0622ee48ce3",
+    "docs/atlas-05/tb024-content-review.json": "75c7da873f0c39b6896648ba08eaf9fc0b01b8a4",
+    "tools/atlas_05_tb024_issue_gate.py": "b8e274a8751a99a6c0319261e8272e25580870f8",
+    "tools/atlas_05_tb024_ocr_benchmark.py": "5d4bc979df22ffedde59d3dbecff7da8218ba256",
+    "docs/atlas-04/usbm-bauxite-1927-1931.json": "c029e75e0ab50620e00319b18830ef17235a55b3",
+    "docs/atlas-04/release-0.4.json": "a75f8283a72b419d387ef3c620996b6b44127b37"
+  },
+  "counts": {
+    "rows": 521942,
+    "collections": 247,
+    "sources": 10630,
+    "research": 158,
+    "refugee_settlements": 547,
+    "press": 27454
+  },
+  "qa": {
+    "previous": [
+      47802236486,
+      47802237858
+    ],
+    "sample_covers": 47802611258,
+    "sample_content": 47803200765,
+    "refugees": 47802887784,
+    "ocr_and_issue_gate": 47804321830,
+    "minerals_retrieval": 47803419198,
+    "minerals_publication": 47804548093
+  },
+  "ocr": {
+    "artifacts": {
+      "covers": 16051279951,
+      "later": 16051083669,
+      "evidence": 16053311479
+    },
+    "visual_samples": 22,
+    "nonpress": 9,
+    "front_page_candidates": 2,
+    "interior_single": 10,
+    "spreads": 1,
+    "complete_issues": 0,
+    "review": "visual model review; independent human review missing",
+    "reference_chars": 88,
+    "regions": 6,
+    "variants": 7,
+    "local_tesseract": "5.5.0",
+    "ci_tesseract": "5.3.4",
+    "local_edits": [
+      29,
+      23,
+      37,
+      33,
+      20,
+      24,
+      33
+    ],
+    "ci_edits": [
+      29,
+      23,
+      37,
+      33,
+      20,
+      19,
+      33
+    ],
+    "variant_order": [
+      "raw_psm11",
+      "raw_psm7",
+      "contrast_scale_psm7",
+      "otsu_scale_psm7",
+      "ell_raw_psm11",
+      "ell_raw_psm7",
+      "ell_raw_psm13"
+    ],
+    "scope": "Exploratory factual metadata crops, no held-out body text ground truth. Nine nonpress canvases, one two-page spread; no one-canvas-one-page assumption. No raw image bytes in Git. Sample artifacts have one-day retention.",
+    "next": "Acquire bounded consecutive canvases 12 onward for 1986 issue 787 and 2007 issue 6748; verify spread segments and actual final page/next front, obtain independent human review, add holdout metadata/body crops and assess orientation and page layout."
+  },
+  "refugees": {
+    "artifact": 16039074910,
+    "pages": [
+      31,
+      32
+    ],
+    "new_settlements": 78,
+    "new_cells": 234,
+    "totals": {
+      "Νέστου": [
+        3050,
+        3132,
+        6182
+      ],
+      "Πραβίου": [
+        2512,
+        2574,
+        5086
+      ]
+    },
+    "prefecture_total": [
+      26540,
+      29303,
+      55843
+    ],
+    "next": "PDF page 32 right column, next prefecture after Drama"
+  },
+  "minerals": {
+    "artifact": 16051153517,
+    "source_sha256": "177effeba06a785d846fae82e83d60b2cf48f22e2b464c0ae5eb1cf9a8fbdc7a",
+    "render_sha256": "8f998749f5bc2465397e71d2e9b1f5729b928546bfdc658242b26c07b196e57f",
+    "pdf_page": 136,
+    "printed_page": 18,
+    "unit": "metric tons",
+    "values": [
+      [
+        1927,
+        4300
+      ],
+      [
+        1928,
+        300
+      ],
+      [
+        1929,
+        6280
+      ],
+      [
+        1930,
+        1317
+      ]
+    ],
+    "missing_1931": true,
+    "published_collection": "usbm_bauxite_1927_1931",
+    "bgs": "No visual confirmation of British table; no restricted table copied",
+    "clio": "Unresolved original edition rights and comparison; no overwrite",
+    "malanima": "2024 paper points to same 2022 PDF; license unresolved"
+  },
+  "release_gates": {
+    "metadata": "pass within pinned scope",
+    "ocr": "open",
+    "issue_boundaries": "open",
+    "release_0_5": "not certified"
+  }
+}
