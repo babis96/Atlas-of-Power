@@ -1,0 +1,101 @@
+{
+  "schema": 1,
+  "batch": "ATLAS-MASTER-TB-043",
+  "state": "review_not_release",
+  "baseline": {
+    "rows": 526519,
+    "collections": 277,
+    "sources": 15171,
+    "research": 188,
+    "settlements": 1259,
+    "certification_run": 47928241367
+  },
+  "dfih": {
+    "run": 47929458557,
+    "artifact": 16107259268,
+    "sha256": "96182a231403a17d0f904775365b852a0e140373898508937593547993358dd8",
+    "new_persons": 60,
+    "new_rows": 287,
+    "issuers": 131,
+    "failures": 0,
+    "remaining_persons": 59,
+    "prior_rows": 729,
+    "prior_persons": 112,
+    "state": "staged; independent key and person count checks passed"
+  },
+  "ocr": {
+    "acquisition_run": 47929458557,
+    "image_artifact": 16109306396,
+    "images": 8,
+    "scored_publications": 6,
+    "calibration": 6,
+    "holdout": {
+      "heading": {
+        "chars": 105,
+        "baseline_edits": 24,
+        "adaptive_block_guarded_edits": 18,
+        "adaptive_block_accepted": 4,
+        "total": 4
+      },
+      "masthead": {
+        "chars": 32,
+        "baseline_edits": 23,
+        "adaptive_block_raw_edits": 3153,
+        "adaptive_block_guarded_edits": 55,
+        "adaptive_block_accepted": 2,
+        "total": 3
+      }
+    },
+    "methods": 5,
+    "comparisons": 65,
+    "run": 47930271443,
+    "artifact": 16110115474,
+    "state": "experimental only; selected baseline in both categories, no production switch",
+    "guard": {
+      "calibration_longest_rejected_output_chars": 1233,
+      "holdout_longest_rejected_output_chars": 3114,
+      "warning": "Accepted output can still be wrong. Rejection counted as empty output. No threshold tuning on old or new holdout. Reference labels provisional."
+    }
+  },
+  "census": {
+    "source_artifact": 16039074910,
+    "pages": [
+      44,
+      45
+    ],
+    "groups": 40,
+    "settlements": 49,
+    "rows": 143,
+    "excluded_dashes": 4,
+    "municipal_totals": [
+      3631,
+      4462,
+      8093
+    ],
+    "province_totals": [
+      4459,
+      5547,
+      10006
+    ],
+    "state": "staged"
+  },
+  "research": {
+    "review": "docs/atlas-05/tb043-historical-source-review.json",
+    "clio_candidate_doi": "10.34894/VFBJND",
+    "clio_candidate_file": 576077,
+    "clio_metadata_run": 47930705546,
+    "clio_metadata_artifact": 16110010668,
+    "state": "Filename match; original handle, MD5 and file licence not yet certified. Landing challenge respected. No mining or Malanima table import."
+  },
+  "publication": {
+    "state": "prepared_not_published",
+    "expected": {
+      "rows": 526949,
+      "collections": 279,
+      "sources": 15601,
+      "research": 190,
+      "settlements": 1308
+    },
+    "normalizer": "tools/atlas_05_tb043_publication.py"
+  }
+}
