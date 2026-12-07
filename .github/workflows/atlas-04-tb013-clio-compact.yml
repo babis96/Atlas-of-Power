@@ -1,0 +1,96 @@
+name: Atlas TB013 official Clio compact workbook reconciliation
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-tb013-clio-compact.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: atlas-04-tb013-clio-compact
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb012-clio-cells
+          run-id: 47781643741
+          github-token: ${{ github.token }}
+          path: /tmp/cells
+      - run: pip install openpyxl==3.1.5
+      - name: Acquire publisher-linked open compact workbooks
+        run: |
+          mkdir -p staged
+          python - <<'PY'
+          import json,math,urllib.request,urllib.error,hashlib,io
+          from pathlib import Path
+          from openpyxl import load_workbook
+          p=Path('staged');d=json.loads(Path('/tmp/cells/cells.json').read_text());wide=d['Data Clio Infra Format'];report={}
+          specs={'Height':'Height','Book Titles per Capita':'BookTitlesperCapita','Average Years of Education':'AverageYearsofEducation'}
+          for name,slug in specs.items():
+              url='https://clio-infra.eu/data/'+slug+'_Compact.xlsx'
+              entry={'url':url,'state':'not_reconciled'}
+              try:
+                  req=urllib.request.Request(url,headers={'User-Agent':'Atlas-of-Power research'})
+                  with urllib.request.urlopen(req,timeout=45) as f:raw=f.read(25000001)
+                  assert raw[:2]==b'PK' and 0<len(raw)<=25000000
+                  (p/(slug+'.xlsx')).write_bytes(raw)
+                  entry['sha256']=hashlib.sha256(raw).hexdigest()
+                  wb=load_workbook(io.BytesIO(raw),read_only=True,data_only=True)
+                  candidates=[];inventory=[]
+                  expected={int(y):v for row in wide[1:] if row[2]==name for y,v in zip(wide[0][3:],row[3:]) if 1821<=int(y)<=1959 and isinstance(v,(int,float)) and math.isfinite(v)}
+                  for ws in wb:
+                      ws.reset_dimensions()
+                      rows=[]
+                      for row in ws.iter_rows(values_only=True):
+                          if len(rows)>=100000 or len(row)>1000:raise ValueError('worksheet size')
+                          if any(x is not None for x in row):rows.append(list(row))
+                      inventory.append({'sheet':ws.title,'rows':len(rows),'header':rows[:3]})
+                      # Find actual year header and a Greece-labelled data row.
+                      for hi,h in enumerate(rows[:12]):
+                          yrs={}
+                          for col,v in enumerate(h):
+                              try:
+                                  y=int(v)
+                                  if str(v).strip() not in (str(y),str(float(y))):continue
+                                  if 1821<=y<=1959:yrs[col]=y
+                              except (ValueError,TypeError):continue
+                          if not set(expected)<=set(yrs.values()):continue
+                          for ri,row in enumerate(rows[hi+1:],hi+1):
+                              if not any(isinstance(v,str) and v.strip().casefold()=='greece' for v in row[:5]):continue
+                              got={y:row[col] for col,y in yrs.items() if col<len(row) and isinstance(row[col],(int,float)) and not isinstance(row[col],bool) and math.isfinite(row[col])}
+                              if got.keys()==expected.keys() and all(math.isclose(v,got[y],rel_tol=1e-6,abs_tol=1e-9) for y,v in expected.items()):
+                                  candidates.append({'sheet':ws.title,'header_row':hi+1,'data_row':ri+1,'matched_rows':len(got),'exact_rows':sum(v==got[y] for y,v in expected.items()),'values':got})
+                  entry['inventory']=[{'sheet':x['sheet'],'rows':x['rows'],'header':str(x['header'])[:1800]} for x in inventory]
+                  entry['matches']=candidates
+                  entry['state']='reconciled' if candidates else 'schema_or_value_mismatch'
+              except urllib.error.HTTPError as e:
+                  entry['http']=e.code
+                  report[name]=entry
+                  if e.code in (401,403,429):break
+              except Exception as e:entry['error']=str(e)[:250]
+              report[name]=entry
+          (p/'reconciliation.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
+          print('CLIO_COMPACT',json.dumps(report,ensure_ascii=False)[:22000])
+          assert report
+          PY
+      - name: Check downloaded file digests
+        run: |
+          python - <<'PY'
+          import hashlib,json
+          from pathlib import Path
+          p=Path('staged');report=json.loads((p/'reconciliation.json').read_text())
+          for k,v in report.items():
+              if 'sha256' in v:
+                  assert hashlib.sha256((p/v['url'].rsplit('/',1)[1]).read_bytes()).hexdigest()==v['sha256']
+          print('Compact retrieval diagnostic QA PASS; examine reconciliation states')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb013-clio-compact
+          path: staged/
+          retention-days: 7
