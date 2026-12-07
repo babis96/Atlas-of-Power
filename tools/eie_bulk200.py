@@ -119,6 +119,37 @@ def fetch(url):
         raw=r.read(2000001)
         if len(raw)>2000000: raise ValueError("response too large")
         return raw.decode(r.headers.get_content_charset() or "utf-8",errors="strict")
+def recovery_targets(manifest, entries):
+    """Use only previously failed, manually verified recovery targets."""
+    lookup = {e["url"]: e for e in entries}
+    targets = {}
+    rows = [(e, e.get("verified_alternative_url")) for e in manifest["entries"]
+            if e.get("original_status") == "http_error"
+            and e.get("original_http_code") == 404
+            and e.get("verification") == "manual_web_read_full_biography"]
+    rows += [(e, e.get("manual_recheck_url"))
+             for e in manifest["remaining_content_errors"]
+             if e.get("original_status") == "error"
+             and e.get("manual_recheck_status") == "biographical_body_available"]
+    for row, actual in rows:
+        original = row["catalogue_url"]
+        entry = lookup.get(original)
+        if not entry or entry["title"] != row["title"]:
+            raise ValueError("recovery catalogue identity mismatch")
+        if entry["review_status"] != "not_reviewed":
+            continue
+        if original in targets or not actual:
+            raise ValueError("invalid or duplicate recovery URL")
+        for url in (original, actual):
+            parsed = urlsplit(url)
+            if (parsed.scheme != "https" or parsed.netloc != HOST
+                    or parsed.query or parsed.fragment or parsed.path in ("", "/")):
+                raise ValueError("recovery URL outside allowed source")
+        targets[original] = actual
+    if len(targets) > 4:
+        raise ValueError("recovery scope exceeds four targets")
+    return targets
+
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("--catalogue",default="docs/eie-catalogue.json")
@@ -126,12 +157,27 @@ def main():
     ap.add_argument("--limit",type=int,default=200,choices=range(1,201))
     ap.add_argument("--plan",action="store_true")
     ap.add_argument("--terms-reviewed",action="store_true")
+    ap.add_argument("--recovery-manifest", help="Target only the four verified exception URLs; use a separate recovery checkpoint")
     args=ap.parse_args()
     entries=json.loads(Path(args.catalogue).read_text(encoding="utf-8"))["entries"]
     path=Path(args.checkpoint)
     state=json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"records":{},"batch":[]}
     records=state["records"]
-    batch=state["batch"] or [e["url"] for e in entries if e["review_status"]=="not_reviewed" and e["url"] not in records][:args.limit]
+    targets={}
+    if args.recovery_manifest:
+        if not path.name.startswith("eie-recovery-") or path.suffix != ".json":
+            ap.error("recovery requires a dedicated eie-recovery-*.json checkpoint")
+        manifest=json.loads(Path(args.recovery_manifest).read_text(encoding="utf-8"))
+        targets=recovery_targets(manifest,entries)
+        if set(records)-set(targets) or (state["batch"] and set(state["batch"])!=set(targets)):
+            ap.error("recovery checkpoint does not match the exception manifest")
+        if len(targets)>args.limit:
+            ap.error("limit too small for recovery targets")
+        batch=state["batch"] or list(targets)
+    else:
+        if path.name.startswith("eie-recovery-"):
+            ap.error("dedicated recovery checkpoint requires recovery manifest")
+        batch=state["batch"] or [e["url"] for e in entries if e["review_status"]=="not_reviewed" and e["url"] not in records][:args.limit]
     lookup={e["url"]:e for e in entries}
     assert len(batch)==len(set(batch)) and len(batch)<=200
     if args.plan:
@@ -157,11 +203,14 @@ def main():
     failures=0
     for url in batch:
         if records.get(url,{}).get("status")=="retrieved_unreviewed": continue
-        if not robots.can_fetch(AGENT,url):
-            state["blocker"]={"stage":"robots_denied","url":url}; save(path,state); break
+        actual_url=targets.get(url,url)
+        if not robots.can_fetch(AGENT,actual_url):
+            state["blocker"]={"stage":"robots_denied","url":actual_url}; save(path,state); break
         try:
-            html=fetch(url); candidates=extract(html,lookup[url]["title"])
+            html=fetch(actual_url); candidates=extract(html,lookup[url]["title"])
             records[url]={"title":lookup[url]["title"],"url":url,"status":"retrieved_unreviewed","sha256":hashlib.sha256(html.encode()).hexdigest(),"candidates":candidates}
+            if args.recovery_manifest:
+                records[url]["retrieval_url"]=actual_url
             failures=0
         except HTTPError as exc:
             records[url]={"status":"http_error","code":exc.code}; save(path,state)
