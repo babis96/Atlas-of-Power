@@ -1,0 +1,100 @@
+name: Atlas TB040 serial Ioannina publication
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-tb040-ioannina-publication.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: atlas-04-tb024-refugees
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb009-refugees-education-history
+          run-id: 47776400018
+          github-token: ${{ github.token }}
+          path: /tmp/refugees
+      - run: python tools/atlas_04_tb040_ioannina_publication.py normalize /tmp/refugees/refugees.pdf
+      - name: Independent arithmetic and hierarchy reconciliation
+        run: |
+          python - <<'PY'
+          import json,collections
+          from pathlib import Path
+          folder=Path('docs/atlas-04')
+          k=json.loads((folder/'elstat_refugees_1923_table_iv_p42_43_ioannina.json').read_text())
+          staged=json.loads(Path('docs/atlas-05/tb040-refugees-ioannina-staged.json').read_text())
+          rows=collections.defaultdict(dict)
+          for s in k['series']:
+              x=s['observations'][0];a=x['attributes'];key=(a['community_number'],a['settlement'])
+              assert a['measure'] not in rows[key] and a['province']=='Ιωαννίνων' and a['pdf_page'] in (42,43)
+              rows[key][a['measure']]=x['value']
+          assert len(rows)==34 and len(k['series'])==94 and len(k['excluded'])==8
+          measures=['Άρρενες','Θήλεις','Σύνολο']
+          assert [sum(v.get(m,0) for v in rows.values()) for m in measures]==[1145,1609,2754]
+          assert all(x['raw']=='—' for x in k['excluded']) and {(x['community_number'],x['column']) for x in k['excluded']}=={(1,2),(5,2),(13,1),(16,2),(17,2),(19,2),(21,2),(27,2)}
+          for g in staged['groups']:
+              for name,m,f,t in g['rows']:
+                  assert rows[(g['community_number'],name)]=={a:b for a,b in zip(measures,(m,f,t)) if b is not None}
+              if g['printed_subtotal'] is not None:
+                  assert [sum(v.get(m,0) for key,v in rows.items() if key[0]==g['community_number']) for m in measures]==g['printed_subtotal']
+          print('TB040_INDEPENDENT_DATA_PASS',94,34,1)
+          PY
+      - name: Commit and register verified collections
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-04/elstat_refugees_1923_table_iv_p42_43_ioannina.json
+          git commit -m 'MASTER TB-038: normalize 94 source-local numeric observations'
+          python tools/atlas_04_tb040_ioannina_publication.py register
+          node tools/atlas_04_tb019_prefilter.cjs
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json docs/atlas-02/search-prefilter.json
+          git commit -m 'MASTER TB-038: synchronize Ioannina registries'
+      - name: Search and integration QA
+        run: |
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),a=require('./docs/atlas-02/search-core.js');
+          const r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          for (const [id,n] of [["elstat_refugees_1923_table_iv_p42_43_ioannina",94]]) {
+            const c=r.collections.find(x=>x.id===id);assert.equal(a.adapt(c,JSON.parse(fs.readFileSync('docs/'+c.path))).length,n)
+          }
+          const counts={rows:r.collections.reduce((n,x)=>n+x.count,0),collections:r.collections.length,sources:JSON.parse(fs.readFileSync('docs/atlas-02/sources.json')).entries.length,research:JSON.parse(fs.readFileSync('docs/atlas-02/research-intake.json')).entries.length};
+          assert.deepEqual(counts,{rows:525627,collections:273,sources:14279,research:184});
+          console.log('TB040_COUNTS',JSON.stringify(counts));
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-04/release-0.4.json
+      - name: Real browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only independently verified fast-forward
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb040-ioannina-publication-normalized
+          path: |
+            docs/atlas-04/elstat_refugees_1923_table_iv_p42_43_ioannina.json
+          retention-days: 7
