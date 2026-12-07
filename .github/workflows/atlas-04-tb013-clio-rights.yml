@@ -1,0 +1,85 @@
+name: Atlas TB013 Clio DOI metadata and pilot cell reconciliation
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-tb013-clio-rights.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: atlas-04-tb013-clio-rights
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb012-clio-cells
+          run-id: 47781643741
+          github-token: ${{ github.token }}
+          path: /tmp/cells
+      - name: Review DataCite public metadata (not restricted Dataverse file access)
+        run: |
+          mkdir -p staged
+          python - <<'PY'
+          import json,math,re,urllib.request,urllib.parse,urllib.error,hashlib
+          from pathlib import Path
+          p=Path('staged');cells=Path('/tmp/cells/cells.json')
+          d=json.loads(cells.read_text())
+          wide=d['Data Clio Infra Format'];long=d['Data Long Format']
+          assert wide[0][:3]==['Country Code','Country Name','Indicator'] and long[0][-2:]==['year','value']
+          names={'Height':('10622/IAEKLA','Baten','10.34894/CGMOIO'),'Book Titles per Capita':('10622/AOQMAZ','Fink-Jensen',None),'Average Years of Education':('10622/KCBMKI','Leeuwen',None)}
+          result={}
+          for name,(handle,author,doi) in names.items():
+              rows=[r for r in wide[1:] if r[2]==name];assert len(rows)==1 and rows[0][0]==300
+              values={int(y):v for y,v in zip(wide[0][3:],rows[0][3:]) if 1821<=int(y)<=1959 and isinstance(v,(int,float)) and math.isfinite(v)}
+              other={int(r[-2]):r[-1] for r in long[1:] if r[0]==300 and r[2]==name and isinstance(r[-2],(int,float)) and 1821<=r[-2]<=1959 and isinstance(r[-1],(int,float)) and math.isfinite(r[-1])}
+              assert values.keys()==other.keys() and all(math.isclose(v,other[y],rel_tol=1e-6,abs_tol=1e-9) for y,v in values.items())
+              citation=[r[1] for r in d['Text Citations'][1:] if handle.lower() in r[1].lower()];assert len(citation)==1
+              x={'old_handle':handle,'citation':citation[0],'rows':len(values),'years':sorted(values),'status':'unverified_rights'}
+              url='https://api.datacite.org/dois/'+doi if doi else 'https://api.datacite.org/dois?'+urllib.parse.urlencode({'query':'titles.title:"'+name+'" AND creators.name:'+author+' AND publisher:DataverseNL','page[size]':50})
+              x['metadata_url']=url
+              try:
+                  req=urllib.request.Request(url,headers={'Accept':'application/vnd.api+json','User-Agent':'Atlas-of-Power metadata review'})
+                  with urllib.request.urlopen(req,timeout=30) as resp:raw=resp.read(5000001)
+                  assert len(raw)<=5000000
+                  obj=json.loads(raw);items=obj['data'];items=items if isinstance(items,list) else [items]
+                  matched=[]
+                  for item in items:
+                      a=item['attributes']
+                      if not any(t['title'].casefold()==name.casefold() for t in a.get('titles',[])):continue
+                      if not any(author.casefold() in t.get('name','').casefold() for t in a.get('creators',[])):continue
+                      matched.append({k:a.get(k) for k in ['doi','titles','creators','rightsList','version','publisher','url','relatedIdentifiers','identifiers','descriptions']})
+                  (p/(handle.split('/')[-1]+'.json')).write_bytes(raw)
+                  x.update({'metadata_sha256':hashlib.sha256(raw).hexdigest(),'matches':matched,'status':'metadata_retrieved_review_required'})
+              except urllib.error.HTTPError as e:
+                  x['http']=e.code
+                  if e.code in (401,403,429):
+                      result[name]=x;break
+              except Exception as e:x['error']=str(e)[:300]
+              result[name]=x
+          (p/'review.json').write_text(json.dumps(result,ensure_ascii=False,indent=2))
+          print('PILOT_REVIEW',json.dumps(result,ensure_ascii=False)[:32000])
+          assert result
+          PY
+      - name: Independently verify metadata hashes and pilot reconciliation inventory
+        run: |
+          python - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          p=Path('staged');m=json.loads((p/'review.json').read_text())
+          for name,x in m.items():
+              assert x['rows']==len(x['years']) and len(set(x['years']))==x['rows']
+              if 'metadata_sha256' in x:
+                  f=p/(x['old_handle'].split('/')[-1]+'.json')
+                  assert hashlib.sha256(f.read_bytes()).hexdigest()==x['metadata_sha256']
+          print('Pilot inventory QA PASS; metadata rights do not establish workbook version identity by themselves')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb013-clio-rights-review
+          path: staged/
+          retention-days: 7
