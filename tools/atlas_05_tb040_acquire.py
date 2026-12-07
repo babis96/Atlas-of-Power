@@ -17,13 +17,13 @@ def parse_person(pid,html):
     for li in soup.select("li"):
         raw=re.sub(r"\s+"," ",li.get_text(" ",strip=True)).strip()
         if not raw.startswith("From "):continue
-        links=[a for a in li.select("a[href]") if re.fullmatch(r"/?issuers/\d+/?",urllib.parse.urlparse(a["href"]).path)]
+        links=[a for a in li.select("a[href]") if re.fullmatch(r"/issuers/\d+/?",urllib.parse.urlparse(urllib.parse.urljoin(f"https://dfih.fr/persons/{pid}",a["href"])).path) and urllib.parse.urlparse(urllib.parse.urljoin(f"https://dfih.fr/persons/{pid}",a["href"])).netloc=="dfih.fr"]
         m=re.fullmatch(r"From\s+(\d{4}-\d{2}-\d{2})\s+to\s+(\d{4}-\d{2}-\d{2})\s*,\s*(.+?)\s+of\s+(.+)",raw)
         if not m or len(links)!=1 or re.sub(r"\s+"," ",links[0].get_text(" ",strip=True))!=m[4]:
             unparsed.append(raw);continue
         a,b,role,label=m.groups()
         if datetime.date.fromisoformat(a)>datetime.date.fromisoformat(b):raise ValueError("invalid interval")
-        issuer=int(urllib.parse.urlparse(links[0]["href"]).path.rstrip("/").split("/")[-1]);key=(pid,issuer,a,b,role)
+        issuer=int(urllib.parse.urlparse(urllib.parse.urljoin(f"https://dfih.fr/persons/{pid}",links[0]["href"])).path.rstrip("/").split("/")[-1]);key=(pid,issuer,a,b,role)
         if key in seen:raise ValueError("duplicate exact source relation")
         seen.add(key);rows.append(dict(person_id=pid,issuer_id=issuer,start=a,end=b,role=role,issuer_label=label,source=f"https://dfih.fr/persons/{pid}",issuer_url=f"https://dfih.fr/issuers/{issuer}",scope="DFIH displayed yearbook coverage, not independently verified tenure or ownership"))
     return rows,unparsed
@@ -40,9 +40,10 @@ def dfih():
         try:
             r=get(url)
             if urllib.parse.urlparse(r.url).netloc!="dfih.fr" or urllib.parse.urlparse(r.url).path!=f"/persons/{pid}":raise ValueError("unexpected URL")
-            found,unparsed=parse_person(pid,r.text)
+            html=r.content.decode("utf-8",errors="strict")
+            found,unparsed=parse_person(pid,html)
             if not found or unparsed:
-                sample=BeautifulSoup(r.text,"html.parser").select("li")
+                sample=BeautifulSoup(html,"html.parser").select("li")
                 evidence=[str(li)[:1800] for li in sample if li.get_text(" ",strip=True).startswith("From ")][:3]
                 write(f"parser-diagnostic-{pid}.json",dict(person=pid,raw_samples=evidence,unparsed=unparsed[:3]))
                 raise ValueError(f"empty or unparsed relations: {len(found)}/{len(unparsed)}")
