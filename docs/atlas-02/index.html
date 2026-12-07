@@ -14,16 +14,17 @@ function link(label,url){const a=el("a",label);a.href=url;return a}
 async function load(c){if(!cache.has(c.id)){if(!files.has(c.path)){const r=await fetch("../"+c.path);if(!r.ok)throw Error(c.id);files.set(c.path,await r.text())}const rows=Atlas02.adapt(c,Atlas02.parse(files.get(c.path),c.adapter));if(rows.length!==c.count)throw Error(c.id+" count mismatch");cache.set(c.id,rows)}return cache.get(c.id)}
 fetch("collections.json").then(r=>{if(!r.ok)throw Error("registry");return r.json()}).then(r=>{registry=r;for(const c of r.collections){const o=el("option",c.label);o.value=c.id;$("collection").append(o)}$("submit").disabled=false;$("status").textContent="Επίλεξε συλλογή ή αναζήτησε σε όλες."}).catch(()=>{$("status").textContent="Αδυναμία φόρτωσης μητρώου"});
 $("search").addEventListener("submit",async e=>{
- e.preventDefault();if(!registry)return;$("submit").disabled=true;$("results").replaceChildren();$("status").textContent="Αναζήτηση…";
- const selected=registry.collections.filter(c=>!$("collection").value||$("collection").value===c.id);
+ e.preventDefault();if(!registry||$("submit").disabled)return;$("submit").disabled=true;$("results").replaceChildren();$("status").textContent="Αναζήτηση…";
+ const scope=$("collection").value,query=$("q").value,options={from:$("from").value,to:$("to").value,status:$("evidence").value,limit:30};
+ const selected=registry.collections.filter(c=>!scope||scope===c.id);
  let count=0,failed=[];
  try{
  for(const c of selected){
   try{
-   const data=await load(c),query=$("q").value,options={from:$("from").value,to:$("to").value,status:$("evidence").value,limit:30};
+   const data=await load(c);
    let offset=0;const first=Atlas02.searchPage(data,query,options);if(!first.total)continue;
    const section=document.createElement("section"),title=el("h2",c.label+" ("+first.total+")"),body=document.createElement("div"),more=el("button","Επόμενα αποτελέσματα");more.type="button";section.append(title,body,more);
-   function append(page){for(const x of page.results){const a=document.createElement("article");a.append(el("h3",x.label),el("p",x.detail),el("small",x.status+" · "+x.rights),el("small",x.attribution),link("Πηγή",x.source),document.createTextNode(" · "),link("Στιγμιότυπο συλλογής",x.origin));if(x.terms){try{const u=new URL(x.terms);if(u.protocol==="https:"||u.protocol==="http:")a.append(document.createTextNode(" · "),link("Όροι",u.href))}catch{}}body.append(a)}offset+=page.results.length;more.hidden=offset>=page.total}
+   function append(page){for(const x of page.results){const a=document.createElement("article");a.append(el("h3",x.label),el("p",x.detail),el("small",x.status+" · "+x.rights),el("small",x.attribution),el("small",x.id),link("Πηγή",x.source),document.createTextNode(" · "),link("Στιγμιότυπο συλλογής",x.origin));if(x.terms){try{const u=new URL(x.terms);if(u.protocol==="https:"||u.protocol==="http:")a.append(document.createTextNode(" · "),link("Όροι",u.href))}catch{}}body.append(a)}offset+=page.results.length;more.hidden=offset>=page.total}
    append(first);more.addEventListener("click",()=>append(Atlas02.searchPage(data,query,{...options,offset})));$("results").append(section);count+=first.total;
 
   }catch(err){failed.push(c.label)}
