@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "batch": "ATLAS-MASTER-TB-036",
+  "state": "review_not_release",
+  "baseline": {
+    "rows": 523163,
+    "collections": 261,
+    "sources": 11815,
+    "research": 172,
+    "settlements": 937,
+    "certification_run": 47906226943
+  },
+  "dfih": {
+    "run": 47909722579,
+    "failed_run": 47909266224,
+    "artifact": 16099288796,
+    "previous_artifact": 16097951923,
+    "balanced": 25,
+    "observations": 334,
+    "overlap_verified": 14,
+    "fixture_tests": 6,
+    "issuer_catalogue": "docs/atlas-05/tb036-dfih-issuer-catalogue.json",
+    "new_balance_targets": 78
+  },
+  "ocr": {
+    "run": 47909501934,
+    "state": "incomplete_http_429_no_retry",
+    "reference": "docs/atlas-05/tb036-polytonic-holdout.json",
+    "planned_samples": 3,
+    "retrieved": 2,
+    "measurements": 18,
+    "chars": 107,
+    "words": 15,
+    "ell_grc": {
+      "block_cer": 0.4485981308411215,
+      "original_cer": 0.4953271028037383,
+      "core_v2_cer": 0.4205607476635514,
+      "core_v2_wer": 1,
+      "line_counts_correct": 2
+    },
+    "limitation": "Model visual references, short crops; no aggregate certification across planned three; do not retry rate-limited resource immediately or tune on holdout."
+  },
+  "katerini": {
+    "path": "docs/atlas-05/tb036-refugees-katerini-staged.json",
+    "artifact": 16039074910,
+    "settlements": 18,
+    "groups": 11,
+    "totals": [
+      1718,
+      1796,
+      3514
+    ],
+    "printed_subtotals": 3,
+    "observations_for_publication": 51,
+    "excluded_derived_totals": 3
+  },
+  "research": {
+    "clio": "https://clio-infra.eu/",
+    "clio_status": "Portal disclaimer requires underlying source review; specific redistribution rights unresolved.",
+    "malanima_status": "Exact dataset-specific redistribution rights unresolved; no ingestion.",
+    "elstat_mining_1937": "Primary mining table not retrieved in this batch."
+  },
+  "publication": {
+    "state": "prepared_not_published",
+    "normalizer": "tools/atlas_04_tb036_publication.py",
+    "planned_rows": 385,
+    "expected": {
+      "rows": 523548,
+      "collections": 263,
+      "sources": 12200,
+      "research": 174,
+      "settlements": 955
+    },
+    "gate": "one serial publication; no branch writes until workflow finishes; fast-forward only after arithmetic, integration and real browser QA"
+  }
+}
