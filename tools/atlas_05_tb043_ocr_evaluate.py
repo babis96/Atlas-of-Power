@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Frozen OCR guard evaluation; report rejection as deletion, never hide errors."""
-import csv,hashlib,io,json,sys,tempfile,subprocess
+import hashlib,json,sys
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -14,17 +14,8 @@ METHODS={"gray_block_grc":("gray","grc",6),"gray_line_grc":("gray","grc",7),"gra
 MAN=Path("docs/atlas-05/tb043-ocr-frozen-split.json")
 def digest(p):return hashlib.sha256(Path(p).read_bytes()).hexdigest()
 def write(p,x):Path(p).write_text(json.dumps(x,ensure_ascii=False,indent=2,allow_nan=False)+"\n",encoding="utf-8")
-def tsv(mask,lang,psm):
-    with tempfile.TemporaryDirectory() as d:
-        p=Path(d)/"crop.png"
-        im=Image.fromarray(255-np.pad(mask,((12,12),(12,12))))
-        im.save(p)
-        out=subprocess.check_output(["tesseract",str(p),"stdout","-l",lang,"--psm",str(psm),"tsv"],stderr=subprocess.DEVNULL,text=True,timeout=60)
-        words=[]
-        for r in csv.DictReader(io.StringIO(out),delimiter="\t"):
-            if r.get("level")!="5" or not (r.get("text") or "").strip():continue
-            words.append(dict(text=r["text"],left=int(r["left"]),top=int(r["top"]),width=int(r["width"]),height=int(r["height"]),confidence=float(r["conf"])))
-        return " ".join(w["text"] for w in words),words,im.width,im.height
+# TB045: literal TSV parsing; archived TB043 measurements remain historical and are superseded by regression.
+from atlas_05_tb044_tsv_literal import tsv
 def examine(ref,folder):
     p=Path(folder)/ref["path"];assert digest(p)==ref["sha256"]
     with Image.open(p) as src:
