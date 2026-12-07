@@ -21,7 +21,9 @@ def local_regions(mask):
     x0,x1=int(w*.04),int(w*.96);y0,y1=int(h*.04),int(h*.96)
     v=mask[y0:y1,x0:x1].mean(axis=1)
     k=max(3,int(h*.003));v=np.convolve(v,np.ones(k)/k,mode="same")
-    base=float(np.percentile(v,65))
+    active=v[v>.001]
+    if not len(active):return []
+    base=float(np.percentile(active,65))
     if base<.004:return []
     gaps=runs(v<base*.18,max(4,int(h*.006)))
     cuts=[y0]
@@ -34,7 +36,9 @@ def local_regions(mask):
         m=mask[a:b,x0:x1]
         if m.mean()<.007:continue
         p=m.mean(axis=0);k=max(3,int(w*.003))
-        p=np.convolve(p,np.ones(k)/k,mode="same");base=float(np.percentile(p,65))
+        p=np.convolve(p,np.ones(k)/k,mode="same");active=p[p>.001]
+        if not len(active):continue
+        base=float(np.percentile(active,65))
         cs=[x0]
         for l,r in runs(p<base*.27,max(4,int(w*.007))):
             cut=x0+(l+r)//2
@@ -78,7 +82,7 @@ def benchmark(directory,refs,out):
                 if angle is not None:
                     for box in sorted(regions,key=lambda z:(z[3]-z[1])*(z[2]-z[0]),reverse=True)[:2]:
                         cr=upright.crop(box).convert("L");factor=glyph_scale(ink_mask(cr))["scale"]
-                        factor=min(factor,2000/max(cr.size)) if max(cr.size)>2000 else min(factor,2000/max(cr.size))
+                        factor=min(factor,2000/max(cr.size))
                         cr=cr.resize((max(1,round(cr.width*factor)),max(1,round(cr.height*factor))),Image.Resampling.LANCZOS)
                         txt=read(cr,"ell",6,p,True)
                         words=[l.split("\t",11) for l in txt.splitlines()[1:] if l.startswith("5\t")]
