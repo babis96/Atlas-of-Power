@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "batch": "ATLAS-MASTER-TB-027",
+  "state": "0.5_development_not_release",
+  "baseline": {
+    "commit": "dc2e2c49743406920da18e2373bb5e5ca541501e",
+    "rows": 522160,
+    "collections": 250,
+    "sources": 10844,
+    "research": 161,
+    "refugee_settlements": 616,
+    "press": 27454
+  },
+  "qa": {
+    "prior": [
+      47836200210,
+      47836200173,
+      47835305999
+    ],
+    "holdout": 47837055283,
+    "layout_initial_failure": 47837889605,
+    "layout_corrected": 47838322276
+  },
+  "ocr": {
+    "v2_artifact": 16067467500,
+    "v2_artifact_sha256": "1a6a4c637dfc3551829c592d7c3de6e41870d2951a9b3752a82db580a2aaf121",
+    "v2_regression": {
+      "orientation_correct": 12,
+      "orientation_abstained": 0,
+      "spread_correct": 12,
+      "spread_detected": 3,
+      "multicolumn_candidates": 9,
+      "automatic_column_runs": 2,
+      "tokens": 1568
+    },
+    "new_holdout": {
+      "artifact": 16067124268,
+      "sha256": "7a9040637b5120e52644d98e8703e06456ef0d448e88f397de765f8cd1829b10",
+      "images": 6,
+      "labels": "six upright single pages, model visual inspection; no fresh positive spreads",
+      "references": "docs/atlas-05/tb027-holdout-references.json"
+    },
+    "layout": "local horizontal bands and columns; first QA failed sparse projection fixture; active-positive baseline fix retains fixture acceptance",
+    "comparison": "ell, ell+grc, grc+ell x raw, 2x, adaptive2; corrected run pending",
+    "complete_issues_certified": 0,
+    "model_reviewed_candidate_intervals": 3
+  },
+  "refugees": {
+    "artifact": 16039074910,
+    "pdf_page": 33,
+    "settlements": 74,
+    "cells": 222,
+    "totals": {
+      "Ορεστιάδος": [
+        5763,
+        6470,
+        12233
+      ],
+      "Σουφλίου": [
+        6428,
+        6678,
+        13106
+      ]
+    },
+    "prefecture_total": [
+      23856,
+      25868,
+      49724
+    ],
+    "state": "model transcription and printed totals reconcile; CI/publication pending",
+    "next": "PDF page 34 next prefecture; inspect heading before importing"
+  },
+  "minerals": {
+    "artifact": 16066466186,
+    "pdf_checksums": [
+      "b7c0a718fef430b2716f57cf58657bdcca27414a829d2a8ff56d5b2e29d74810",
+      "7570b0302d5c93f12f8eb9bccfdb37745d4e6bf20436e3b7c48d15bb449125b7"
+    ],
+    "staged": "docs/atlas-04/usbm-chromite-1924-1928.json",
+    "printed_pages": [
+      52,
+      78,
+      80,
+      244
+    ],
+    "rows": 23,
+    "series": 15,
+    "chromite_company_total": 17314,
+    "stock_total": 1063,
+    "pyrites": "not yet located and verified",
+    "barite": "not yet located and verified",
+    "clio": "unresolved",
+    "malanima": "unresolved"
+  },
+  "release_gates": {
+    "ocr": "open",
+    "issue_boundaries": "open",
+    "release_0_5": "not certified"
+  }
+}
