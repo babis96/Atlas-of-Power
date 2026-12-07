@@ -1,0 +1,61 @@
+name: Atlas TB042 reference source diagnostics
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb042-reference-diagnostics.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency:
+      group: atlas-05-tb042-reference-diagnostics
+      cancel-in-progress: false
+    steps:
+      - name: Check official alternative files, no ingestion
+        run: |
+          python - <<'PY'
+          import urllib.request,urllib.error,urllib.parse,hashlib,zipfile,io,json,pathlib
+          p=pathlib.Path('/tmp/tb042-reference');p.mkdir()
+          targets=[
+              ('clio_broad','https://clio-infra.eu/data/TotalUrbanPopulation_Broad.xlsx',20*1024*1024,'clio-infra.eu'),
+              ('ntua_policy','https://dspace.lib.ntua.gr/xmlui/bitstream/handle/123456789/1236/NTUA-policy.xml?isAllowed=y&sequence=2',65536,'dspace.lib.ntua.gr')]
+          result=[]
+          for key,url,limit,host in targets:
+              item=dict(key=key,url=url,state='unverified')
+              try:
+                  request=urllib.request.Request(url,headers={'User-Agent':'AtlasOfPower public research/0.5 (bounded source diagnostics)'})
+                  with urllib.request.urlopen(request,timeout=25) as f:
+                      item.update(status=f.status,final_url=f.url,content_type=f.headers.get_content_type())
+                      assert urllib.parse.urlparse(f.url).hostname==host,'unexpected redirect'
+                      b=f.read(limit+1)
+                  assert len(b)<=limit,'size limit'
+                  item.update(size=len(b),sha256=hashlib.sha256(b).hexdigest(),md5=hashlib.md5(b).hexdigest())
+                  if key=='clio_broad':
+                      item['xlsx']=zipfile.is_zipfile(io.BytesIO(b))
+                      if item['xlsx']:
+                          with zipfile.ZipFile(io.BytesIO(b)) as z:item['xlsx']='xl/workbook.xml' in z.namelist()
+                      item['checksum_matches']=item['md5']=='73ffd29d6b8f2d6c6c43ea20824b0c52'
+                      if item['xlsx'] and item['checksum_matches']:
+                          item['state']='exact_file_candidate_requires_license_gate'
+                          (p/'candidate.xlsx').write_bytes(b)
+                      else:item['state']='not_certified'
+                  else:
+                      import xml.etree.ElementTree as ET
+                      ET.fromstring(b)
+                      item['state']='xml_retrieved_manual_rights_review_required'
+                      (p/'ntua-policy.xml').write_bytes(b)
+              except urllib.error.HTTPError as e:item.update(status=e.code,state='http_failure_no_retry')
+              except Exception as e:item.update(error=repr(e),state='diagnostic_failure_no_retry')
+              result.append(item)
+          (p/'diagnostics.json').write_text(json.dumps(result,ensure_ascii=False,indent=2))
+          print('TB042_REFERENCE_DIAGNOSTICS',json.dumps(result))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb042-reference-diagnostics
+          path: /tmp/tb042-reference/
+          retention-days: 7
