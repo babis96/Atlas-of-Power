@@ -1,0 +1,23 @@
+name: Atlas TB038 Clio CC0 retrieval
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb038-clio.yml']
+permissions:
+  contents: read
+jobs:
+  collect:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          pip install openpyxl==3.1.5
+          python tools/atlas_05_tb038_clio.py /tmp/tb038-clio
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb038-clio-urban-population
+          path: /tmp/tb038-clio
+          retention-days: 7
