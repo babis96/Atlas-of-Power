@@ -22,6 +22,13 @@ function adapt(c,d){
    add(i,(a?.label||x.subject)+" — "+(b?.label||x.object),x.predicate+" · "+(x.start||"άγνωστη αρχή")+(x.end?" – "+x.end:""),s.url,{year:x.start,end:x.end,status:x.status,rights:s.rights,keywords:[x.predicate,x.subject,x.object,x.source],attribution:s.kind});
   }break;
  }
+ case "history_nodes":for(const n of d.nodes)add(n.id,n.label,n.kind,null,{status:n.identity_status||"source_record",keywords:[n.id,n.kind],attribution:"Source-local historical identity; see linked claims"});break;
+ case "institution_nodes":for(const n of d.nodes)add(n.id,n.label,n.kind||n.dataset,null,{keywords:[n.id,n.dataset],attribution:n.dataset});break;
+ case "ekt_relations":{
+  const names=new Map(d.records.map(n=>[n.uri,n.labels.map(l=>l.value).join(" / ")]));
+  const terms={hasCorporateParentAuthority:"Θεσμική υπαγωγή",hasCorporateSubsidiaryAuthority:"Υπαγόμενος φορέας",hadCorporateParentAuthority:"Παλαιότερη υπαγωγή",hadCorporateSubsidiaryAuthority:"Παλαιότερος υπαγόμενος φορέας",hasEarlierEstablishedForm:"Προγενέστερη μορφή",hasLaterEstablishedForm:"Μεταγενέστερη μορφή",productOfSplit:"Προϊόν διάσπασης",splitInto:"Διάσπαση σε",productOfMerger:"Προϊόν συγχώνευσης",absordedBy:"Απορροφήθηκε από",absorded:"Απορρόφησε",hasRelatedAuthority:"Σχετιζόμενος φορέας"};
+  for(const [i,x] of d.relations.entries()){const p=x.predicate.split("#").at(-1);add(i,(names.get(x.subject)||x.subject)+" — "+(names.get(x.object)||x.object),terms[p]||p,x.subject,{attribution:d.attribution,rights:d.license,keywords:[x.subject,x.object,x.predicate,"θεσμική σχέση"],terms:d.license_url});}break;
+ }
  case "institutions":{
   const n=new Map(d.nodes.map(x=>[x.id,x.label]));
   for(const x of d.edges)add(x.id,(n.get(x.subject)||x.subject)+" — "+(n.get(x.object)||x.object),x.predicate,x.sources?.[0],{year:x.year,keywords:[x.dataset,x.predicate],attribution:x.dataset});

@@ -45,3 +45,10 @@ const historySources=new Map(sources.entries.filter(x=>x.collection==="history")
 assert.equal(historySources.size,Object.keys(history.sources).length);
 for(const [id,s] of Object.entries(history.sources)){assert.equal(historySources.get(id).url,s.url)}
 console.log("Source registry: "+sources.entries.length+" source-local references PASS");
+
+assert.equal(counts.history_nodes,2495);
+assert.equal(counts.institution_nodes,31);
+assert.equal(counts.ekt_relations,8197);
+assert.ok(search(all,"Νευροφυσιολογίας",{collection:"ekt_relations"}).length);
+assert.ok(search(all,"Βενιζέλος",{collection:"history_nodes"}).length);
+assert.equal(search(all,"θεσμική σχέση",{collection:"ekt_relations",from:1900,to:2000}).length,0);

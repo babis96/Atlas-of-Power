@@ -119,6 +119,48 @@
       "count": 50,
       "unit": "manifest summary items",
       "origin_path": "research/greek_press/iiif_014/summary.json"
+    },
+    {
+      "id": "history_nodes",
+      "label": "Ιστορικές οντότητες",
+      "path": "military-political-1941-1974.json",
+      "adapter": "history_nodes",
+      "domain": "historical",
+      "commit": "3be6a68c675c44a885da4e86ecdf1e8d9e6f94cc",
+      "blob": "a21f9c39177b0a0e8d957126b76cab26f337423b",
+      "rights": "Per-source factual rights; see source rights",
+      "count": 2495,
+      "unit": "nodes",
+      "origin_path": "docs/military-political-1941-1974.json",
+      "source_collection": "history"
+    },
+    {
+      "id": "institution_nodes",
+      "label": "Θεσμικές οντότητες",
+      "path": "institutional-relation-graph.json",
+      "adapter": "institution_nodes",
+      "domain": "institutional",
+      "commit": "3be6a68c675c44a885da4e86ecdf1e8d9e6f94cc",
+      "blob": "7d8f3096fca55564e7ed1c0d9d5814ca90fadf75",
+      "rights": "Per-source rights; references and facts",
+      "count": 31,
+      "unit": "nodes",
+      "origin_path": "docs/institutional-relation-graph.json",
+      "source_collection": "institutions"
+    },
+    {
+      "id": "ekt_relations",
+      "label": "Θεσμικές σχέσεις ΕΚΤ",
+      "path": "ekt-corporate/data.json",
+      "adapter": "ekt_relations",
+      "domain": "institutional",
+      "commit": "3be6a68c675c44a885da4e86ecdf1e8d9e6f94cc",
+      "blob": "ba4f27b50b00cca3fca29fc6f01f090095a2ef36",
+      "rights": "CC BY-SA 4.0",
+      "count": 8197,
+      "unit": "statements",
+      "origin_path": "docs/ekt-corporate/data.json",
+      "source_collection": "ekt"
     }
   ],
   "press_qa": {
@@ -128,5 +170,64 @@
     "local_path": "atlas-02/press-qa.json",
     "prior_run": 47613240654,
     "exact_head_push_qa": "not found"
-  }
+  },
+  "canonical_branch": "atlas-0.2-integration",
+  "alternative_branch": {
+    "ref": "af19ee80183ec3f40c669bc22407a56f58d44923",
+    "policy": "Feature-level consolidation; alternate preserved, not deployed. Legacy aggregate coverage retained separately; no additive identity counts."
+  },
+  "coverage_only": [
+    {
+      "id": "legacy",
+      "title": "Παλαιότερη συγκεντρωτική βάση",
+      "kind": "aggregate",
+      "ref": "3be6a68c675c44a885da4e86ecdf1e8d9e6f94cc",
+      "path": "docs/aggregate-data.js",
+      "blob": "5f01a769bf524432292cd25b690c4b605073378d",
+      "license": "CC0 (source-specific)",
+      "attribution": "US Congress historical / Wikidata",
+      "source": null,
+      "metrics": {
+        "cabinet_memberships": 50,
+        "claims": 96,
+        "claims_by_type": {
+          "cabinet_membership": 62,
+          "child": 3,
+          "employer": 10,
+          "father": 5,
+          "founded_by": 7,
+          "owned_by": 2,
+          "sibling": 3,
+          "spouse": 4
+        },
+        "collection_checkpoints": {
+          "office_done_v3": 600,
+          "ownership_done_v2": 268,
+          "relationship_done_v3": 400
+        },
+        "connected_entity_ids": 106,
+        "distinct_edges": 82,
+        "distinct_edges_by_type": {
+          "cabinet_membership": 50,
+          "child": 3,
+          "employer": 10,
+          "father": 5,
+          "founded_by": 5,
+          "owned_by": 2,
+          "sibling": 3,
+          "spouse": 4
+        },
+        "distinct_identity_keys": 20637,
+        "foreign_key_errors": 0,
+        "greek_tracked_qids": 4841,
+        "integrity": "ok",
+        "organization_rows": 1683,
+        "people_rows": 18954,
+        "political_offices": 815,
+        "terms": 42749
+      },
+      "availability": "inherited-local-snapshot",
+      "searchable": false
+    }
+  ]
 }
