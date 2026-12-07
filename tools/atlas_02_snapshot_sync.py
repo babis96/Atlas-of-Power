@@ -60,10 +60,22 @@ def stage_history(reg,sources,ref,out,passed):
     for name,obj in (("collections.json",reg),("sources.json",sources)):
         dest=out/"docs/atlas-02"/name;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_text(json.dumps(obj,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     return {"staged":str(out),"commit":ref,"qa":passed,"claims":len(h["claims"]),"nodes":len(ids),"sources":len(h["sources"])}
+def snapshot_inventory(reg):
+    """Read-only inventory of pinned origins, grouping shared upstream files."""
+    groups={}
+    for c in reg["collections"]:
+        key=(c["commit"],c["origin_path"])
+        group=groups.setdefault(key,{"commit":key[0],"origin_path":key[1],"collections":[]})
+        group["collections"].append({"id":c["id"],"local_path":c["path"],"blob":c["blob"],"rows":c["count"]})
+    return {"schema":1,"state":"pinned_not_latest","origins":list(groups.values()),"press_qa":reg["press_qa"],"total_rows":sum(c["count"] for c in reg["collections"])}
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument("--stage-history");p.add_argument("--out",type=pathlib.Path);a=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument("--stage-history");p.add_argument("--out",type=pathlib.Path);p.add_argument("--inventory",action="store_true");a=p.parse_args()
     reg=read(DOCS/"atlas-02/collections.json")
-    if a.stage_history:
+    if a.inventory:
+        if a.stage_history or a.out: p.error("--inventory is read-only and standalone")
+        verify(reg)
+        print(json.dumps(snapshot_inventory(reg),ensure_ascii=False))
+    elif a.stage_history:
         if not a.out: p.error("--out required")
         print(json.dumps(stage_history(reg,read(DOCS/"atlas-02/sources.json"),a.stage_history,a.out,certify(a.stage_history))))
     else: print(json.dumps({"verified_collections":verify(reg),"status":"PASS"}))
