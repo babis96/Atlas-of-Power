@@ -1,0 +1,92 @@
+name: Atlas TB022 EKT catalogue publication
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb022-ekt.yml']
+permissions:
+  contents: write
+concurrency:
+  group: atlas-05-tb022-ekt
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: git fetch --no-tags origin greek-press-archive
+      - name: Stage exact upstream metadata
+        run: |
+          git worktree add --detach /tmp/atlas-press 906b7733a9c76114e1c9f7ce08bf33e80acf2cde
+          python tools/atlas_05_tb022_ekt.py prepare /tmp/atlas-press/research/greek_press
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-05
+          git commit -m 'MASTER TB-022: stage 3179 EKT catalogue metadata records'
+          python tools/atlas_05_tb022_ekt.py register
+          python tools/atlas_05_tb022_stage_ekt.py
+          node tools/atlas_04_tb019_prefilter.cjs
+          git add docs/atlas-02
+          git commit -m 'MASTER TB-022: register five EKT catalogue collections and refresh filter'
+      - name: Independent metadata equality and integration QA
+        run: |
+          python - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          m=json.loads(Path('docs/atlas-05/tb022-ekt-manifest.json').read_text())
+          raw=Path('/tmp/atlas-press/research/greek_press/qa_008/press_candidates.jsonl').read_bytes()
+          assert hashlib.sha256(raw).hexdigest()==m['source_sha256']
+          expected={x['provider_key']:x for x in map(json.loads,raw.splitlines())}
+          seen=set()
+          for c in m['collections']:
+              b=Path(c['path']).read_bytes()
+              assert hashlib.sha256(b).hexdigest()==c['sha256']
+              d=json.loads(b);assert d['whole_issue_count'] is None and d['ocr'] is None
+              for x in d['items']:
+                  k=x['provider_key'];assert k not in seen;seen.add(k)
+                  assert all(x[f]==v for f,v in expected[k].items())
+                  assert x['metadata_license']=='CC0-1.0' and not x['whole_issue_verified']
+          assert seen==set(expected) and len(seen)==3179
+          print('EKT_EXACT_EQUALITY_PASS',len(seen))
+          PY
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          python tools/atlas_research_intake.py
+          python tools/atlas_02_snapshot_sync.py --inventory
+      - name: Chromium category and search benchmark QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+          python - <<'PY'
+          import functools,threading
+          from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
+          from playwright.sync_api import sync_playwright
+          server=ThreadingHTTPServer(('127.0.0.1',0),functools.partial(SimpleHTTPRequestHandler,directory='docs'))
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          try:
+              with sync_playwright() as p:
+                  b=p.chromium.launch()
+                  page=b.new_page(viewport={'width':320,'height':700},is_mobile=True)
+                  page.goto(f'http://127.0.0.1:{server.server_port}/atlas-02/')
+                  page.wait_for_function("!document.querySelector('#submit').disabled")
+                  for category,n in [('periodical',1608),('clipping',58),('newspaper_part',57),('newspaper_candidate',11),('official_publication_review',1445)]:
+                      page.locator('#collection').select_option('press_ekt_'+category+'_022')
+                      page.locator('#evidence').select_option('ekt_'+category)
+                      page.locator('#q').fill('Μη πιστοποιημένο φύλλο')
+                      page.locator('#submit').click()
+                      page.wait_for_function("!document.querySelector('#submit').disabled")
+                      assert f'{n} αποτελέσματα' in page.locator('#status').inner_text()
+                      assert 'OCR μη διαθέσιμο' in page.locator('#results article').first.inner_text()
+                  b.close()
+          finally:server.shutdown();server.server_close()
+          PY
+      - name: Guarded fast-forward publication
+        run: |
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-04/release-0.4.json
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
