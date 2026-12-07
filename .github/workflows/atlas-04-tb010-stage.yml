@@ -1,0 +1,77 @@
+name: Atlas TB010 read-only source audit
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-tb010-stage.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: atlas-04-tb010-stage
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb008-ilo
+          run-id: 47773121394
+          github-token: ${{ github.token }}
+          path: /tmp/tb010/ilo
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb009-refugees-education-history
+          run-id: 47776400018
+          github-token: ${{ github.token }}
+          path: /tmp/tb010/refugees
+      - name: Verify syntax and test parser without network
+        run: |
+          python -m py_compile tools/atlas_04_tb010_stage.py
+          python - <<'PY'
+          from tools.atlas_04_tb010_stage import parse_codelists
+          data=b'<root xmlns:s="urn:sdmx"><s:Codelist id="CL_TEST" version="1.0" agencyID="ILO"><s:Code id="X"><s:Name xml:lang="en">Example</s:Name></s:Code></s:Codelist></root>'
+          assert parse_codelists(data)["CL_TEST"]["codes"]["X"]["en"]=="Example"
+          for x in (b'<root/>',b'<!DOCTYPE root><root/>',b'<root><Codelist id="X"><Code id="Y"/><Code id="Y"/></Codelist></root>'):
+              try: parse_codelists(x)
+              except ValueError: pass
+              else: raise AssertionError("invalid input accepted")
+          PY
+      - name: Inspect exact staged source artifacts
+        run: |
+          command -v pdfinfo
+          command -v pdftotext
+          command -v pdftoppm
+          python tools/atlas_04_tb010_stage.py --ilo /tmp/tb010/ilo/ilo-selected.json --refugees /tmp/tb010/refugees/refugees.pdf --out staged
+      - name: Independent staging reconciliation
+        run: |
+          python - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          p=Path('/tmp/tb010/ilo/ilo-selected.json')
+          m=json.loads(Path('staged/ilo-inventory.json').read_text())
+          with p.open('rb') as f: assert hashlib.file_digest(f,'sha256').hexdigest()==m['sha256']
+          assert sum(m['numeric_states'].values())==343717
+          assert all(sum(x.values())==343717 for x in m['dimensions'].values())
+          assert m['distinct_keys']+m['duplicate_key_rows']==343717
+          r=json.loads(Path('staged/refugees-inventory.json').read_text())
+          assert r['pages']==len(r['page_inventory'])
+          assert all(x['already_imported_modern_tables']==(74<=x['page']<=77) for x in r['page_inventory'])
+          assert not any(74<=i<=77 for i in r['rendered_pages'])
+          print('Staging reconciliation PASS; no rows published')
+          PY
+          git diff --exit-code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb010-audit-reports
+          path: |
+            staged/ilo-inventory.json
+            staged/ilo-sdmx-report.json
+            staged/refugees-inventory.json
+          retention-days: 7
