@@ -150,3 +150,22 @@ if(fs.existsSync(path.join(root,"atlas-04/wdi-social-manifest.json"))){
  assert.ok(searchPage(rs,"SP.POP.TOTL",{limit:100}).results.length>0);
  console.log("Atlas 0.4 social numeric and blank integrity PASS");
 }
+
+if(fs.existsSync(path.join(root,"atlas-04/tb008-external-manifest.json"))){
+ const m=JSON.parse(fs.readFileSync(path.join(root,"atlas-04/tb008-external-manifest.json"),"utf8"));
+ for(const c of m.collections)assert.equal(counts[c.id],c.rows,c.id);
+ assert.equal(m.collections.reduce((n,c)=>n+c.rows,0),9268);
+ const fdi=all.filter(x=>x.collection.startsWith("oecd_fdi_"));
+ assert.equal(fdi.length,6980);
+ assert.equal(fdi.filter(x=>x.status==="numeric_zero").length,4149);
+ const loans=JSON.parse(fs.readFileSync(path.join(root,"atlas-04/ibrd_loans.json"),"utf8")).records;
+ assert.equal(new Set(loans.map(x=>x.original.project_id)).size,17);
+ const cancelled=loans.find(x=>x.original.project_id==="P008433").original;
+ assert.equal(Number(cancelled.disbursed_amount),0);
+ assert.equal(Number(cancelled.cancelled_amount),60000000);
+ assert.ok(searchPage(all,"IBRD15390",{collection:"ibrd_loans",limit:100}).results.length>0);
+ const census=all.filter(x=>x.collection==="elstat_census_historical");
+ assert.equal(census.filter(x=>x.status==="historical_estimate").length,1);
+ assert.ok(searchPage(census,"1821",{limit:100}).results.length>0);
+ console.log("TB008 persistent external source regression QA PASS");
+}
