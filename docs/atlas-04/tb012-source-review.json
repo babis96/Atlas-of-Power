@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "batch": "ATLAS-MASTER-TB-012",
+  "state": "review_pending_not_searchable",
+  "clio": {
+    "artifact": 16042441743,
+    "cells_artifact": 16041669909,
+    "qa_run": 47781643741,
+    "workbook_sha256": "9af05b95ed040d4621eb0c26aa13cd7cf03cfaddb5f0bbb33cebb2fb303ce0f0",
+    "indicators": 76,
+    "matched_citation_handles": 76,
+    "selected_indicators": 70,
+    "selected_rows": 4377,
+    "exact_same_cells": 4050,
+    "rounding_differences": 327,
+    "relative_tolerance": 0.000001,
+    "duplicate_keys": 0,
+    "territory": "Country workbook for modern 2012 boundaries, not historic state boundaries",
+    "rights_state": "Per-indicator rights review required; historic IISH records now redirect in some cases",
+    "pilot": [
+      {
+        "indicator": "Height",
+        "handle": "10622/IAEKLA",
+        "unit": "cm (male height equivalent)",
+        "period_semantics": "birth decade; not annual observation",
+        "metadata": "https://clio-infra.eu/Indicators/Height.html",
+        "license_evidence": "Indexed historic IISH record indicates CC0; current record redirects, verify exact version before publication",
+        "record": "https://datasets.iisg.amsterdam/dataset.xhtml?persistentId=hdl%3A10622%2FIAEKLA&version=1.0",
+        "rows": 8
+      },
+      {
+        "indicator": "Book Titles per Capita",
+        "handle": "10622/AOQMAZ",
+        "unit": "new book titles per million inhabitants",
+        "metadata": "https://clio-infra.eu/Indicators/BookTitlesperCapita.html",
+        "license_evidence": "Indexed historic IISH record indicates CC0; current record redirects, verify exact version before publication",
+        "record": "https://datasets.iisg.amsterdam/dataset.xhtml?persistentId=hdl%3A10622%2FAOQMAZ",
+        "rows": 21
+      },
+      {
+        "indicator": "Average Years of Education",
+        "handle": "10622/KCBMKI",
+        "unit": "years; population aged 15+",
+        "metadata": "https://clio-infra.eu/Indicators/AverageYearsofEducation.html",
+        "license_evidence": "Historic file record for historical boundaries indicates CC0; modern-boundary version must be verified separately",
+        "record": "https://datasets.iisg.amsterdam/dataset.xhtml?persistentId=hdl%3A10622%2FKCBMKI",
+        "rows": 9
+      }
+    ]
+  },
+  "ilo": {
+    "artifact": 16038064705,
+    "metadata_artifact": 16041258233,
+    "selected_rows": 343717,
+    "numeric_rows": 328665,
+    "source_inventory": [
+      {
+        "code": "BA:317",
+        "rows": 331564,
+        "numeric": 317557,
+        "period": [
+          1981,
+          2025
+        ],
+        "notes": {
+          "R1:3513": 308391,
+          "R1:2384": 21100,
+          "T3:104": 1563,
+          "S3:9_S5:41_T2:83": 306,
+          "S3:9_T2:83": 204
+        },
+        "candidate_label": "LFS - Labour Force Survey",
+        "candidate_evidence": "https://huggingface.co/datasets/electricsheepeurope/europe-ilo-ear-ehrm-sex-geo-cur-nb-median-hourly-earnings-of-employees-by-sex-rural-u/viewer/default/train?p=16",
+        "official_survey": "https://webapps.ilo.org/surveyLib/index.php/catalog/8998/study-description",
+        "status": "secondary exact-code evidence; official survey exists but source code crosswalk not certified"
+      },
+      {
+        "code": "AA:1186",
+        "rows": 480,
+        "numeric": 480,
+        "period": [
+          1951,
+          1971
+        ],
+        "notes": {
+          "T2:239": 480
+        },
+        "status": "unresolved"
+      },
+      {
+        "code": "BB:319",
+        "rows": 11673,
+        "numeric": 10628,
+        "period": [
+          2004,
+          2025
+        ],
+        "notes": {
+          "R1:3513_T2:85": 11673
+        },
+        "candidate_label": "HIES - EU Statistics on Income and Living Conditions",
+        "candidate_evidence": "https://huggingface.co/datasets/electricsheepeurope/europe-ilo-ear-emtm-sex-nb-median-monthly-earnings-of-employees-by-sex-local/viewer/default/train?p=8",
+        "status": "secondary exact-code evidence only"
+      }
+    ],
+    "official_bulk": "https://ilostat.ilo.org/data/bulk/",
+    "denied_run": 47780823398,
+    "policy": "No rerun of denied path; no inferred provenance or publication from secondary evidence alone."
+  }
+}
