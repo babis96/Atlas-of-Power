@@ -1,0 +1,33 @@
+name: Atlas TB033 automatic historical line calibration
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb033-line-qa.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  calibration:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-ell tesseract-ocr-grc
+          pip install Pillow==11.1.0 numpy==2.2.3 opencv-python-headless==4.11.0.86
+          python tools/atlas_05_tb033_line_segmentation.py --selftest
+      - name: Fetch pinned calibration archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/babis96/Atlas-of-Power/actions/artifacts/16090623497/zip > /tmp/refs.zip
+          unzip -q /tmp/refs.zip -d /tmp/refs
+      - run: python tools/atlas_05_tb033_line_segmentation.py /tmp/refs /tmp/tb033-line.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb033-line-calibration
+          path: /tmp/tb033-line.json
+          retention-days: 7
