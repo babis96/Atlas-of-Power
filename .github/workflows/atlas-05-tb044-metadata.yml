@@ -1,0 +1,45 @@
+name: Atlas TB044 official metadata diagnostics
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb044-metadata.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Public DataCite metadata and Handle registry
+        run: |
+          python - <<'PY'
+          import json,urllib.request,urllib.error,urllib.parse,hashlib,pathlib
+          p=pathlib.Path('/tmp/tb044-metadata');p.mkdir()
+          targets={'datacite':'https://api.datacite.org/dois/10.34894/VFBJND','handle':'https://hdl.handle.net/api/handles/10622/KICLW5'}
+          results=[]
+          for key,url in targets.items():
+              r={'key':key,'url':url,'state':'not_verified'}
+              try:
+                  req=urllib.request.Request(url,headers={'Accept':'application/json','User-Agent':'AtlasOfPower public research metadata/0.5'})
+                  with urllib.request.urlopen(req,timeout=25) as f:
+                      r.update(http=f.status,final_url=f.url,content_type=f.headers.get_content_type())
+                      assert urllib.parse.urlparse(f.url).hostname==urllib.parse.urlparse(url).hostname
+                      b=f.read(1048577)
+                  assert len(b)<=1048576
+                  d=json.loads(b);r.update(sha256=hashlib.sha256(b).hexdigest(),state='metadata_only')
+                  (p/(key+'.json')).write_bytes(b)
+                  if key=='datacite':
+                      a=d['data']['attributes'];r.update(doi=a.get('doi'),titles=a.get('titles'),rights=a.get('rightsList'),related=a.get('relatedIdentifiers'),alternate=a.get('identifiers'),url_target=a.get('url'))
+              except urllib.error.HTTPError as e:r.update(http=e.code,state='http_failure_no_retry')
+              except Exception as e:r.update(error=repr(e),state='diagnostic_failure_no_retry')
+              results.append(r)
+          (p/'diagnostics.json').write_text(json.dumps(results,ensure_ascii=False,indent=2))
+          print('TB044_METADATA',json.dumps(results,ensure_ascii=False))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb044-official-metadata
+          path: /tmp/tb044-metadata/
+          retention-days: 7
