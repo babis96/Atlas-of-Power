@@ -1,5 +1,6 @@
 """End-to-end Atlas 0.2 browser checks on static local snapshots."""
 import functools
+import json
 import threading
 import unittest
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -64,6 +65,12 @@ class Atlas02Browser(unittest.TestCase):
         self.query("Ημερησια","press_013","1986","1986")
         self.assertEqual(self.page.locator("#results article").count(),1)
         self.assertIn("165",self.page.locator("#results article").inner_text())
+    def test_source_local_identifier(self):
+        data=json.loads(Path("docs/military-political-1941-1974.json").read_text(encoding="utf-8"))
+        node=next(x for x in data["nodes"] if len("history_nodes:"+x["id"])>15)
+        ident="history_nodes:"+node["id"]
+        self.query(ident,"history_nodes")
+        self.assertIn(ident,self.page.locator("#results").inner_text())
     def test_empty(self):
         self.query("zzzz-no-match","eie")
         self.assertEqual(self.page.locator("#results article").count(),0)
