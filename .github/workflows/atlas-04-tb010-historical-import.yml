@@ -1,0 +1,121 @@
+name: Atlas TB010 certified historical workbook import
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-tb010-historical-import.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: atlas-04-tb010-historical-import
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb010-historical-dataverse
+          run-id: 47778534925
+          github-token: ${{ github.token }}
+          path: /tmp/tb010
+      - run: python tools/atlas_04_tb010_historical_import.py --normalize /tmp/tb010
+      - name: Independent original workbook reconciliation
+        run: |
+          pip install openpyxl==3.1.5
+          python - <<'PY'
+          import json, math, collections, hashlib
+          from pathlib import Path
+          from openpyxl import load_workbook
+          base=Path('docs/atlas-04');raw=Path('/tmp/tb010')
+          def read(p):return json.loads(p.read_text())
+          manifest=read(base/'tb010-historical-manifest.json')
+          expected={'population':{'Greece':('B',)},'trade':{'Current prices':('B','C','E','F'),'Constant prices':('B','C','E','F')}}
+          counts={}
+          for kind, sheets in expected.items():
+              original=load_workbook(raw/(kind+'.xlsx'),data_only=True,read_only=True)
+              formulas=load_workbook(raw/(kind+'.xlsx'),data_only=False,read_only=True)
+              d=read(base/('federico_tena_'+kind+'.json'))
+              actual={}
+              for s in d['series']:
+                  sheet=s['source_sheet']
+                  for x in s['observations']:
+                      cell=x['source_cell'];yc=x['attributes']['year_cell']
+                      assert (sheet,cell) not in actual
+                      actual[sheet,cell]=(x['year'],x['value'])
+                      assert original[sheet][cell].value==x['value']
+                      assert original[sheet][yc].value==x['year']
+                      assert (formulas[sheet][cell].data_type=='f')==x['attributes']['value_formula_cached']
+                      assert x['state']=='historical_reconstruction' and math.isfinite(x['value'])
+              target={}
+              for sheet,cols in sheets.items():
+                  ws=original[sheet]
+                  for row in ws.iter_rows():
+                      if not row or not isinstance(row[0].value,int):continue
+                      y=row[0].value
+                      if not (1830 if kind=='population' else 1849)<=y<=1938:continue
+                      for col in cols:
+                          c=ws[f'{col}{row[0].row}']
+                          if isinstance(c.value,(float,int)) and not isinstance(c.value,bool):target[sheet,c.coordinate]=(y,c.value)
+              assert actual==target,(kind,len(actual),len(target))
+              assert d['counts']['rows']==len(actual)
+              assert len(d['series'])==(1 if kind=='population' else 8)
+              counts[kind]=len(actual)
+          assert sum(counts.values())==manifest['counts']['rows']
+          print('INDEPENDENT_RECONCILIATION_PASS',json.dumps(counts))
+          PY
+      - name: Commit and register exact historical collections
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-04/federico_tena_population.json docs/atlas-04/federico_tena_trade.json docs/atlas-04/tb010-historical-manifest.json
+          git commit -m 'MASTER TB-010: import independently reconciled historical population and trade'
+          python tools/atlas_04_tb010_historical_import.py --register "$(git rev-parse HEAD)"
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json
+          git commit -m 'MASTER TB-010: register historical workbook collections with pinned provenance'
+      - name: Integration and search QA
+        run: |
+          node --check docs/atlas-02/search-core.js
+          node tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict');
+          const a=require('./docs/atlas-02/search-core.js'),reg=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          const m=JSON.parse(fs.readFileSync('docs/atlas-04/tb010-historical-manifest.json'));
+          const rows=m.collections.flatMap(v=>{const c=reg.collections.find(x=>x.id===v.id);return a.adapt(c,JSON.parse(fs.readFileSync('docs/'+c.path)));});
+          assert.equal(rows.length,m.counts.rows);
+          assert.ok(rows.every(x=>x.status==='historical_reconstruction'));
+          assert.ok(a.searchPage(rows,'FTWPHD:GRC:POP:1830',{limit:100}).results.length>0);
+          assert.ok(a.searchPage(rows,'1913 boundaries',{limit:100}).results.length>0);
+          console.log('TB010_COUNTS',JSON.stringify({newRows:rows.length,totalRows:reg.collections.reduce((n,x)=>n+x.count,0),collections:reg.collections.length,sources:JSON.parse(fs.readFileSync('docs/atlas-02/sources.json')).entries.length,research:JSON.parse(fs.readFileSync('docs/atlas-02/research-intake.json')).entries.length}));
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          python -m unittest -v tools/test_atlas_02_intake.py tools/test_atlas_03_geopolitics.py tools/test_atlas_03_wdi_collect.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json
+      - name: Real browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only independently verified fast-forward
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb010-historical-normalized
+          path: |
+            docs/atlas-04/federico_tena_population.json
+            docs/atlas-04/federico_tena_trade.json
+            docs/atlas-04/tb010-historical-manifest.json
+          retention-days: 7
