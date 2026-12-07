@@ -1,0 +1,116 @@
+name: Atlas TB014 packed index comparative benchmark
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-tb014-packed-benchmark.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: atlas-04-tb014-packed-benchmark
+  cancel-in-progress: false
+jobs:
+  benchmark:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: git show a289e585edcf85760d0533f58d5f0ce895a5d398:docs/atlas-02/search-core.js > /tmp/old-search-core.cjs
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb008-ilo
+          run-id: 47773121394
+          github-token: ${{ github.token }}
+          path: /tmp/ilo
+      - name: Benchmark actual certified corpus and isolated unpublished candidate values
+        run: |
+          mkdir -p staged
+          node --expose-gc --max-old-space-size=4096 - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),crypto=require('node:crypto'),os=require('node:os'),{performance}=require('node:perf_hooks');
+          const a=require('./docs/atlas-02/search-core.js'),old=require('/tmp/old-search-core.cjs'),reg=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          const start=performance.now(),rows=[];
+          for(const c of reg.collections){
+            const raw=fs.readFileSync('docs/'+c.path);
+            assert.equal(crypto.createHash('sha1').update('blob '+raw.length+'\0').update(raw).digest('hex'),c.blob);
+            const part=a.adapt(c,a.parse(raw.toString('utf8'),c.adapter));assert.equal(part.length,c.count);
+            for(const x of part)rows.push(x);
+          }
+          const published=rows.length,loadMs=performance.now()-start;
+          const input=fs.readFileSync('/tmp/ilo/ilo-selected.json');
+          assert.equal(crypto.createHash('sha256').update(input).digest('hex'),'03ecf05ad251af35bc7da56e363b94be00b289457895faa1c55ff902a2515401');
+          const t=performance.now();const selected=JSON.parse(input).rows;
+          assert.equal(selected.length,343717);
+          let n=0;
+          for(const x of selected){
+            if(x.obs_value===''||!Number.isFinite(Number(x.obs_value)))continue;
+            rows.push({id:'unpublished-test:'+JSON.stringify([x.indicator,x.source,x.sex,x.classif1,x.classif2,x.time]),collection:'unpublished-test',domain:'social',label:x.indicator+' '+x.sex+' '+x.classif1+' '+x.classif2,detail:x.obs_value+' '+x.obs_status,source:'https://ilostat.ilo.org/data/bulk/',origin:'test-only',rights:'not for publication',status:'unpublished_test_only',year:Number(x.time),end:null,attribution:'ILOSTAT test only',terms:'',keywords:x.source});n++;
+          }
+          assert.equal(n,328665);assert.equal(new Set(rows.map(x=>x.id)).size,rows.length);
+          const candidateMs=performance.now()-t;
+          const queries=[['NE.TRD.GNFS.ZS',{}],['Εθνικη Τραπεζα',{}],['zzzz-no-match',{}],['EMP_TEMP_SEX_AGE_NB',{collection:'unpublished-test'}],['BA:317',{collection:'unpublished-test',from:2020,to:2025}],['BA:317',{collection:'unpublished-test',from:2020,to:2025,offset:30}]];
+          assert.ok(rows.length>=492402);
+          global.gc();const heapBefore=process.memoryUsage().heapUsed;
+          const it=performance.now();
+          // Resident test-only index: production worker uses the much smaller shared 4M cap.
+          const index=a.prepareSearch(rows,200000000);assert.ok(index);const indexMs=performance.now()-it;
+          global.gc();const indexHeap=process.memoryUsage().heapUsed-heapBefore;
+          assert.equal(a.prepareSearch(rows,10),null);
+          assert.throws(()=>a.searchPage(rows.slice(0,1),'test',{},index));
+          // Experimental packed blocks. No production change. Preserve exact substrings,
+          // including punctuation and inter-field whitespace, via per-row offsets.
+          function packedIndex(rows){
+            const blocks=[],offsets=new Uint32Array(rows.length+Math.ceil(rows.length/512)),sizes=[];
+            let cursor=0,chars=0;
+            for(let base=0;base<rows.length;base+=512){
+              let parts=[],n=0;
+              const block=blocks.length;
+              offsets[cursor++]=0;
+              for(let i=base;i<Math.min(base+512,rows.length);i++){
+                const x=rows[i],s=a.fold([x.id,x.label,x.detail,x.keywords,x.status,x.attribution,x.year].join(" "));
+                parts.push(s);n+=s.length;offsets[cursor++]=n;
+              }
+              blocks.push(parts.join(""));sizes.push(parts.length);chars+=n;
+            }
+            return {blocks,offsets,sizes,chars};
+          }
+          function packedPage(rows,p,q,opts={}){
+            const terms=a.fold(q).split(/\s+/).filter(Boolean);
+            if(a.fold(q).length<2)return {total:0,results:[]};
+            let total=0,results=[],pos=0,base=0;
+            const from=opts.from??null,to=opts.to??null,offset=opts.offset??0,limit=opts.limit??30;
+            for(let bi=0;bi<p.blocks.length;bi++){
+              const block=p.blocks[bi],size=p.sizes[bi];
+              for(let j=0;j<size;j++){
+                const x=rows[base+j];if(opts.collection&&x.collection!==opts.collection)continue;
+                if(opts.status&&x.status!==opts.status)continue;
+                if(from!==null||to!==null){if(x.year===null)continue;if(from!==null&&(x.end??x.year)<from)continue;if(to!==null&&x.year>to)continue}
+                const text=block.slice(p.offsets[pos+j],p.offsets[pos+j+1]);
+                if(!terms.every(t=>text.includes(t)))continue;
+                if(total>=offset&&results.length<limit)results.push(x);total++;
+              }
+              pos+=size+1;base+=size;
+            }
+            return {total,results};
+          }
+          global.gc();const packedBefore=process.memoryUsage().heapUsed,pt=performance.now(),packed=packedIndex(rows),packedMs=performance.now()-pt;
+          global.gc();const packedHeap=process.memoryUsage().heapUsed-packedBefore;
+          assert.equal(packed.chars,index.chars);
+          const measures=[];
+          for(const [q,opts] of queries){
+            let durations=[],oldDurations=[],packedDurations=[],total;
+            for(let i=0;i<3;i++){const t=performance.now(),r=a.searchPage(rows,q,{limit:30,...opts},index);durations.push(performance.now()-t);const ot=performance.now(),previous=old.searchPage(rows,q,{limit:30,...opts});oldDurations.push(performance.now()-ot);assert.deepEqual(r,previous);const p0=performance.now(),p=packedPage(rows,packed,q,{limit:30,...opts});packedDurations.push(performance.now()-p0);assert.deepEqual(p,r);if(total!==undefined)assert.equal(total,r.total);total=r.total;assert.ok(r.results.length<=30);if(opts.collection)assert.ok(r.results.every(x=>x.collection===opts.collection&&x.status==='unpublished_test_only'))}
+            measures.push({q,opts,total,ms:durations.map(x=>Math.round(x)),old_ms:oldDurations.map(x=>Math.round(x)),packed_ms:packedDurations.map(x=>Math.round(x))});
+          }
+          assert.equal(measures[2].total,0);assert.ok(measures[3].total>0&&measures[4].total>30);assert.equal(measures[4].total,measures[5].total);
+          const result={published,candidates:n,total:rows.length,packed_build_ms:Math.round(packedMs),packed_heap_mib:Math.round(packedHeap/1048576),packed_offset_bytes:packed.offsets.byteLength,index_build_ms:Math.round(indexMs),index_chars:index.chars,index_heap_mib:Math.round(indexHeap/1048576),production_cache_chars:4000000,load_ms:Math.round(loadMs),candidate_build_ms:Math.round(candidateMs),rss_mib:Math.round(process.memoryUsage().rss/1048576),node:process.version,cpu:os.cpus()[0].model,environment:'GitHub Actions Node; unpublished candidates use raw codes, not a physical mobile device',measures};
+          fs.writeFileSync('staged/benchmark.json',JSON.stringify(result,null,2));console.log('BENCHMARK',JSON.stringify(result));
+          JS
+          git diff --exit-code
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tb014-packed-benchmark
+          path: staged/benchmark.json
+          retention-days: 7
