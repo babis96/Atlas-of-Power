@@ -1,0 +1,122 @@
+name: Atlas TB036 serial DFIH and Katerini publication
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-tb036-publication.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: atlas-04-tb024-refugees
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb009-refugees-education-history
+          run-id: 47776400018
+          github-token: ${{ github.token }}
+          path: /tmp/refugees
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb036-dfih-structural-staged
+          run-id: 47909722579
+          github-token: ${{ github.token }}
+          path: /tmp/dfih
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb035-dfih-public-balance-sheets
+          run-id: 47906049171
+          github-token: ${{ github.token }}
+          path: /tmp/dfih-previous
+      - run: python tools/atlas_04_tb036_publication.py normalize /tmp/dfih/tb036-dfih.json /tmp/dfih-previous/tb035-dfih.json /tmp/refugees/refugees.pdf
+      - name: Independent arithmetic and hierarchy reconciliation
+        run: |
+          python - <<'PY'
+          import json,collections
+          from pathlib import Path
+          folder=Path('docs/atlas-04')
+          d=json.loads((folder/'dfih_laurium_balance_1910_1951.json').read_text())
+          k=json.loads((folder/'elstat_refugees_1923_table_iv_p38_katerini.json').read_text())
+          raw=json.loads(Path('/tmp/dfih/tb036-dfih.json').read_text())
+          expected={(r['date'],side,x['label']):(x['value'],x['unit'],x['raw']) for r in raw['rows'] for side,items in r['items'].items() for x in items}
+          actual={}
+          for s in d['series']:
+              a=s['dimensions'];o=s['observations'][0]
+              key=(a['balance_date'],a['side'],a['source_label'])
+              assert key not in actual
+              actual[key]=(o['value'],s['unit'],o['raw'])
+              assert a['issuer']=='DFIH:2256' and a['source_unit']==s['unit']
+          assert actual==expected and len(actual)==334
+          rows=collections.defaultdict(dict)
+          for s in k['series']:
+              x=s['observations'][0];a=x['attributes'];key=(a['administrative_heading'],a['settlement'])
+              assert a['measure'] not in rows[key] and a['province']=='Κατερίνης' and a['pdf_page']==38
+              rows[key][a['measure']]=x['value']
+          assert len(rows)==18 and len(k['series'])==51 and len(k['excluded'])==3
+          assert sum(v['Άρρενες'] for v in rows.values())==1718
+          assert sum(v['Θήλεις'] for v in rows.values())==1796
+          for v in rows.values():
+              if 'Σύνολο' in v:assert v['Άρρενες']+v['Θήλεις']==v['Σύνολο']
+          for admin,total in [('Κατερίνης',[645,726]),('Κολινδρού',[176,185]),('Μεθώνης',[559,526])]:
+              assert [sum(v[m] for key,v in rows.items() if key[0]==admin) for m in ['Άρρενες','Θήλεις']]==total
+          assert {x['settlement'] for x in k['excluded']}=={'Πάλιανη','Παραλία Ελευθεροχωρίου','Τόχοβα'}
+          print('TB036_INDEPENDENT_DATA_PASS',334,51,18)
+          PY
+      - name: Commit and register verified collections
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-04/dfih_laurium_balance_1910_1951.json docs/atlas-04/elstat_refugees_1923_table_iv_p38_katerini.json
+          git commit -m 'MASTER TB-035: normalize 385 source-local numeric observations'
+          python tools/atlas_04_tb036_publication.py register
+          node tools/atlas_04_tb019_prefilter.cjs
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json docs/atlas-02/search-prefilter.json
+          git commit -m 'MASTER TB-035: synchronize DFIH and Katerini publication registries'
+      - name: Search and integration QA
+        run: |
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),a=require('./docs/atlas-02/search-core.js');
+          const r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          for (const [id,n] of [['dfih_laurium_balance_1910_1951',334],['elstat_refugees_1923_table_iv_p38_katerini',51]]) {
+            const c=r.collections.find(x=>x.id===id);assert.equal(a.adapt(c,JSON.parse(fs.readFileSync('docs/'+c.path))).length,n)
+          }
+          const counts={rows:r.collections.reduce((n,x)=>n+x.count,0),collections:r.collections.length,sources:JSON.parse(fs.readFileSync('docs/atlas-02/sources.json')).entries.length,research:JSON.parse(fs.readFileSync('docs/atlas-02/research-intake.json')).entries.length};
+          assert.deepEqual(counts,{rows:523548,collections:263,sources:12200,research:174});
+          console.log('TB036_COUNTS',JSON.stringify(counts));
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-04/release-0.4.json
+      - name: Real browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only independently verified fast-forward
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb036-publication-normalized
+          path: |
+            docs/atlas-04/dfih_laurium_balance_1910_1951.json
+            docs/atlas-04/elstat_refugees_1923_table_iv_p38_katerini.json
+          retention-days: 7
