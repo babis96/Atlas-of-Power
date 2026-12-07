@@ -1,0 +1,122 @@
+name: Atlas TB041 serial evidence and census publication
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb041-publication.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: atlas-04-tb024-refugees
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb040-dfih-relative-staged
+          run-id: 47922361910
+          github-token: ${{ github.token }}
+          path: /tmp/old
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb041-dfih-evidence-repaired
+          run-id: 47924901145
+          github-token: ${{ github.token }}
+          path: /tmp/audit
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb009-refugees-education-history
+          run-id: 47776400018
+          github-token: ${{ github.token }}
+          path: /tmp/refugees
+      - run: python tools/atlas_05_tb041_publication.py normalize /tmp/old/dfih-dated-staged.json /tmp/audit/dfih-audit.json /tmp/refugees/refugees.pdf
+      - name: Independent source reconciliation
+        run: |
+          python - <<'PY'
+          import json,collections
+          from pathlib import Path
+          def read(p):return json.loads(Path(p).read_text())
+          d=read('docs/atlas-05/dfih_greek_dated_links.json')
+          a=read('/tmp/audit/dfih-audit.json')
+          old=read('/tmp/old/dfih-dated-staged.json')
+          key=lambda x:(x['person_id'],x['issuer_id'],x['start'],x['end'],x['role'])
+          assert len(d['rows'])==len({key(x) for x in d['rows']})==471
+          assert {key(x) for x in d['rows']}=={key(x) for x in old['rows']+a['additional_rows']}
+          assert len({x['person_id'] for x in d['rows']})==64
+          assert len([x for x in d['rows'] if x['person_id']==55776])==9
+          assert all(x['visible_text'].startswith('From '+x['start']+' to '+x['end']) for x in d['rows'])
+          c=read('docs/atlas-04/elstat_refugees_1923_table_iv_p43_four_subdistricts.json')
+          sums=collections.defaultdict(lambda:[0,0,0])
+          seen=set()
+          for s in c['series']:
+              o=s['observations'][0];x=o['attributes'];k=(x['province'],x['community_number'],x['settlement'],x['column'])
+              assert k not in seen;seen.add(k)
+              sums[x['province']][x['column']-1]+=o['value']
+          assert len(seen)==73 and len({k[:3] for k in seen})==25
+          assert dict(sums)=={'Κονίτσης':[8,6,14],'Μετσόβου':[1,1,2],'Παραμυθίας':[404,502,906],'Πωγωνίου':[14,19,33]}
+          assert len(c['excluded'])==2 and all(x['raw']=='—' for x in c['excluded'])
+          print('TB041_INDEPENDENT_DATA_PASS')
+          PY
+      - name: Commit and register verified collections
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-05/dfih_greek_dated_links.json docs/atlas-04/elstat_refugees_1923_table_iv_p43_four_subdistricts.json docs/atlas-02/search-core.js
+          git commit -m 'MASTER TB-041: normalize evidence-audited DFIH and census collections'
+          python tools/atlas_05_tb041_publication.py register
+          node tools/atlas_04_tb019_prefilter.cjs
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json docs/atlas-02/search-prefilter.json
+          git commit -m 'MASTER TB-041: synchronize verified collection registries'
+      - name: Search and integration QA
+        run: |
+          node --check docs/atlas-02/search-core.js
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),a=require('./docs/atlas-02/search-core.js');
+          const r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          const c=r.collections.find(x=>x.id==='dfih_greek_dated_links'),d=JSON.parse(fs.readFileSync('docs/'+c.path)),rows=a.adapt(c,d);
+          assert.equal(rows.length,471);assert.equal(new Set(rows.map(x=>x.id)).size,471);
+          assert.ok(rows.every(x=>x.status==='dated_catalogue_role'&&x.year!==null&&x.end!==null&&x.year<=x.end));
+          assert.ok(a.search(rows,'Salem',{from:1917,to:1917}).length);
+          assert.equal(a.search(rows,'Salem',{from:1800,to:1800}).length,0);
+          const invalid=structuredClone(d);invalid.rows[1]=invalid.rows[0];assert.throws(()=>a.adapt(c,invalid));
+          const e=r.collections.find(x=>x.id==='elstat_refugees_1923_table_iv_p43_four_subdistricts');
+          assert.equal(a.adapt(e,JSON.parse(fs.readFileSync('docs/'+e.path))).length,73);
+          const counts={rows:r.collections.reduce((n,x)=>n+x.count,0),collections:r.collections.length,sources:JSON.parse(fs.readFileSync('docs/atlas-02/sources.json')).entries.length,research:JSON.parse(fs.readFileSync('docs/atlas-02/research-intake.json')).entries.length};
+          assert.deepEqual(counts,{rows:526171,collections:275,sources:14823,research:186});
+          console.log('TB041_COUNTS',JSON.stringify(counts));
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-04/release-0.4.json
+      - name: Real browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only independently verified fast-forward
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb041-publication-normalized
+          path: |
+            docs/atlas-05/dfih_greek_dated_links.json
+            docs/atlas-04/elstat_refugees_1923_table_iv_p43_four_subdistricts.json
+          retention-days: 7
