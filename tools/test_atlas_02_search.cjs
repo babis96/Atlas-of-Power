@@ -97,3 +97,19 @@ for(const s of fiscal.series){
 }
 assert.ok(searchPage(all,"χρέος",{collection:"eurostat_fiscal",from:2020,to:2020,limit:100}).results.some(x=>x.detail.includes("209.4")));
 assert.ok(searchPage(all,"gov_10dd_edpt1:B9:2025",{collection:"eurostat_fiscal",limit:100}).results.some(x=>x.detail.startsWith("2 ")));
+
+const expanded=JSON.parse(fs.readFileSync(path.join(root,"atlas-03/seemhn-expanded-manifest.json"),"utf8"));
+assert.equal(expanded.collections.reduce((sum,c)=>sum+c.rows,0),expanded.counts.rows);
+const historicalCollections=reg.collections.filter(c=>c.id.startsWith("seemhn_"));
+assert.equal(historicalCollections.length,8);
+const historicalRows=all.filter(x=>x.collection.startsWith("seemhn_"));
+assert.equal(historicalRows.length,20362);
+assert.equal(historicalRows.filter(x=>x.detail.includes("ρητή εκτίμηση")).length,315);
+assert.equal(historicalRows.filter(x=>x.status==="numeric_zero").length,28);
+assert.ok(searchPage(historicalRows,"GR7A_M:1949-12",{limit:100}).results.some(x=>x.detail.includes("1858613000")));
+const bisRows=all.filter(x=>x.collection==="bis_credit"),oecdRows=all.filter(x=>x.collection==="oecd_national_accounts");
+assert.equal(bisRows.length,567);assert.equal(oecdRows.length,124);
+assert.equal(oecdRows.filter(x=>x.status==="provisional_value").length,8);
+assert.ok(searchPage(bisRows,"Q.GR.G.A.N.770.A:2026-Q1",{limit:100}).results.some(x=>x.detail.includes("143.6")));
+assert.ok(searchPage(all,"ICSID",{collection:"geopolitics",from:1969,to:1969,limit:100}).results.some(x=>x.id==="geopolitics:icsid-force-1969"));
+console.log("Expanded economic and institutional regression QA PASS");
