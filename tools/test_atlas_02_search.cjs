@@ -1,0 +1,37 @@
+"use strict";
+const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict"),crypto=require("node:crypto");
+const {fold,parse,adapt,search}=require("../docs/atlas-02/search-core.js");
+const root=path.resolve(__dirname,"../docs");
+const reg=JSON.parse(fs.readFileSync(path.join(root,"atlas-02/collections.json"),"utf8"));
+const all=[],counts={};
+function gitBlob(buf){return crypto.createHash("sha1").update("blob "+buf.length+"\0").update(buf).digest("hex")}
+assert.equal(reg.schema,1);
+assert.equal(new Set(reg.collections.map(c=>c.id)).size,reg.collections.length);
+for(const c of reg.collections){
+ const bytes=fs.readFileSync(path.join(root,c.path));
+ assert.equal(gitBlob(bytes),c.blob,c.id+" blob integrity");
+ assert.match(c.commit,/^[a-f0-9]{40}$/);assert.ok(c.rights);
+ const rows=adapt(c,parse(bytes.toString("utf8"),c.adapter));
+ assert.equal(rows.length,c.count,c.id+" count");
+ assert.equal(new Set(rows.map(x=>x.id)).size,rows.length,c.id+" duplicate IDs");
+ for(const r of rows){assert.ok(r.id.startsWith(c.id+":"));assert.ok(r.rights);assert.match(r.source,/^https?:\/\//);assert.match(r.origin,/^https:\/\/github\.com\//)}
+ all.push(...rows);counts[c.id]=rows.length;
+}
+assert.equal(new Set(all.map(x=>x.id)).size,all.length);
+const p=reg.press_qa,bytes=fs.readFileSync(path.join(root,p.local_path));
+assert.equal(gitBlob(bytes),p.blob);const qa=JSON.parse(bytes);
+assert.equal(qa.whole_issue_count,null);assert.equal(qa.unique_page_urls,23400);
+assert.equal(fold("Ελλάς"),fold("ελλασ"));
+assert.ok(search(all,"εθνικη τραπεζα",{collection:"institutions"}).length);
+assert.ok(search(all,"ΑΕΠ",{collection:"economy",from:1950,to:1950}).every(x=>x.year===1950));
+assert.equal(search(all,"ΑΕΠ",{collection:"economy",from:1950,to:1950}).length,1);
+assert.ok(search(all,"εφημεριδα",{collection:"press"}).length);
+assert.ok(search(all,"ναυτιλια",{collection:"sealit"}).length);
+assert.ok(search(all,"δημοκρατια",{collection:"democracy",from:1974,to:1974}).length);
+assert.ok(search(all,"βουλευτης",{collection:"eie",limit:5}).length===5);
+assert.ok(search(all,"reported",{collection:"history",status:"reported"}).length);
+assert.equal(search(all,"zzzzzz-no-record").length,0);
+assert.equal(search(all,"a").length,0);
+assert.throws(()=>search(all,"ΑΕΠ",{from:2000,to:1900}));
+assert.equal(search(all,"θεσμος",{collection:"ekt",from:1900,to:2000}).length,0);
+console.log(JSON.stringify({status:"PASS",counts,total_search_rows:all.length,warning:"Not unique people or comparable units"},null,2));
