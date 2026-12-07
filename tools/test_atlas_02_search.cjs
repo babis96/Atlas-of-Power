@@ -35,3 +35,13 @@ assert.equal(search(all,"a").length,0);
 assert.throws(()=>search(all,"ΑΕΠ",{from:2000,to:1900}));
 assert.equal(search(all,"θεσμος",{collection:"ekt",from:1900,to:2000}).length,0);
 console.log(JSON.stringify({status:"PASS",counts,total_search_rows:all.length,warning:"Not unique people or comparable units"},null,2));
+
+const sources=JSON.parse(fs.readFileSync(path.join(root,"atlas-02/sources.json"),"utf8"));
+assert.equal(sources.entries.length,1365);
+assert.equal(new Set(sources.entries.map(x=>x.id)).size,sources.entries.length);
+for(const s of sources.entries){assert.ok(reg.collections.some(c=>c.id===s.collection));assert.ok(s.id.startsWith(s.collection+":"));assert.ok(s.rights);assert.match(s.url,/^https?:\/\//)}
+const history=JSON.parse(fs.readFileSync(path.join(root,"military-political-1941-1974.json"),"utf8"));
+const historySources=new Map(sources.entries.filter(x=>x.collection==="history").map(x=>[x.id.slice(8),x]));
+assert.equal(historySources.size,Object.keys(history.sources).length);
+for(const [id,s] of Object.entries(history.sources)){assert.equal(historySources.get(id).url,s.url)}
+console.log("Source registry: "+sources.entries.length+" source-local references PASS");
