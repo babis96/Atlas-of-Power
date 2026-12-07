@@ -1,0 +1,41 @@
+name: EIE recovery and review QA
+on:
+  push:
+    branches: [eie-next-20261206]
+    paths:
+      - '.github/workflows/eie-recovery-qa.yml'
+      - 'tools/test_eie_bulk200_recovery.py'
+      - 'tools/eie_review_qa.py'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: eie-bulk200-eie-next-20261206
+  cancel-in-progress: false
+jobs:
+  recovery:
+    if: github.ref == 'refs/heads/eie-next-20261206' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Offline regression suite
+        run: |
+          python3 -m unittest discover -s tools -p 'test_eie_bulk200*.py' -v
+          python3 tools/eie_review_qa.py
+      - name: Targeted recovery only
+        id: recovery
+        run: |
+          python3 tools/eie_bulk200.py --recovery-manifest docs/eie-retrieval-exceptions-review-20261207.json --checkpoint docs/eie-recovery-20261207.json --limit 4 --plan
+          timeout 4m python3 tools/eie_bulk200.py --recovery-manifest docs/eie-retrieval-exceptions-review-20261207.json --checkpoint docs/eie-recovery-20261207.json --limit 4 --terms-reviewed
+      - name: Save independent checkpoint even on retrieval failure
+        if: always() && steps.recovery.outcome != 'skipped'
+        run: |
+          if [ ! -f docs/eie-recovery-20261207.json ]; then exit 0; fi
+          python3 -m json.tool docs/eie-recovery-20261207.json > /dev/null
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- docs/eie-recovery-20261207.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Save independent four-target EIE recovery checkpoint"
+          git push origin HEAD:refs/heads/eie-next-20261206
