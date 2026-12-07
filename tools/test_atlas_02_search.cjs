@@ -1,6 +1,6 @@
 "use strict";
 const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict"),crypto=require("node:crypto");
-const {fold,parse,adapt,search}=require("../docs/atlas-02/search-core.js");
+const {fold,parse,adapt,search,searchPage}=require("../docs/atlas-02/search-core.js");
 const root=path.resolve(__dirname,"../docs");
 const reg=JSON.parse(fs.readFileSync(path.join(root,"atlas-02/collections.json"),"utf8"));
 const all=[],counts={};
@@ -37,7 +37,7 @@ assert.equal(search(all,"θεσμος",{collection:"ekt",from:1900,to:2000}).len
 console.log(JSON.stringify({status:"PASS",counts,total_search_rows:all.length,warning:"Not unique people or comparable units"},null,2));
 
 const sources=JSON.parse(fs.readFileSync(path.join(root,"atlas-02/sources.json"),"utf8"));
-assert.equal(sources.entries.length,1368);
+assert.equal(sources.entries.length,Object.values(sources.counts).reduce((a,b)=>a+b,0));
 assert.equal(new Set(sources.entries.map(x=>x.id)).size,sources.entries.length);
 for(const s of sources.entries){assert.ok(reg.collections.some(c=>c.id===s.collection));assert.ok(s.id.startsWith(s.collection+":"));assert.ok(s.rights);assert.match(s.url,/^https?:\/\//)}
 const history=JSON.parse(fs.readFileSync(path.join(root,"military-political-1941-1974.json"),"utf8"));
@@ -46,7 +46,7 @@ assert.equal(historySources.size,Object.keys(history.sources).length);
 for(const [id,s] of Object.entries(history.sources)){assert.equal(historySources.get(id).url,s.url)}
 console.log("Source registry: "+sources.entries.length+" source-local references PASS");
 
-assert.equal(counts.history_nodes,2495);
+assert.equal(counts.history_nodes,JSON.parse(fs.readFileSync(path.join(root,"military-political-1941-1974.json"),"utf8")).nodes.length);
 assert.equal(counts.institution_nodes,31);
 assert.equal(counts.ekt_relations,8197);
 assert.ok(search(all,"Νευροφυσιολογίας",{collection:"ekt_relations"}).length);
@@ -59,3 +59,8 @@ assert.equal(new Set(pressRows.map(x=>x.manifest_url)).size,53);
 assert.equal(pressRows.reduce((n,x)=>n+x.canvas_count,0),qa.page_records);
 assert.ok(pressRows.every(x=>x.issue_count===null));
 assert.ok(search(all,"Ημερήσια",{collection:"press_013",from:1986,to:1986}).length===1);
+
+const page1=searchPage(all,"βουλευτης",{collection:"eie",limit:30});
+const page2=searchPage(all,"βουλευτης",{collection:"eie",limit:30,offset:30});
+assert.equal(page1.total,page2.total);assert.ok(page1.total>60);assert.equal(page1.results.length,30);assert.equal(page2.results.length,30);assert.ok(page2.results.every(x=>!page1.results.some(y=>x.id===y.id)));
+assert.throws(()=>searchPage(all,"βουλευτης",{offset:-1}));

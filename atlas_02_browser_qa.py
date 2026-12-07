@@ -55,6 +55,15 @@ class Atlas02Browser(unittest.TestCase):
         self.query("reported","history",status="reported")
         self.assertGreater(self.page.locator("#results article").count(),0)
         self.assertIn("reported",self.page.locator("#results article").first.inner_text())
+    def test_pagination(self):
+        self.query("βουλευτης","eie")
+        self.assertEqual(self.page.locator("#results article").count(),30)
+        self.page.get_by_role("button",name="Επόμενα αποτελέσματα").click()
+        self.assertEqual(self.page.locator("#results article").count(),60)
+    def test_early_press(self):
+        self.query("Ημερησια","press_013","1986","1986")
+        self.assertEqual(self.page.locator("#results article").count(),1)
+        self.assertIn("165",self.page.locator("#results article").inner_text())
     def test_empty(self):
         self.query("zzzz-no-match","eie")
         self.assertEqual(self.page.locator("#results article").count(),0)

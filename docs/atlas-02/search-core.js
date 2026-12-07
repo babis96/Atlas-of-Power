@@ -45,19 +45,23 @@ function adapt(c,d){
  }
  return out;
 }
-function search(rows,query,options={}){
+function searchPage(rows,query,options={}){
  const q=fold(query),terms=q.split(/\s+/).filter(Boolean);
- if(q.length<2)return [];
+ if(q.length<2)return {total:0,results:[]};
  const from=options.from==null||options.from===""?null:Number(options.from),to=options.to==null||options.to===""?null:Number(options.to);
  if([from,to].some(v=>v!==null&&(!Number.isInteger(v)||v<1||v>9999))||(from!==null&&to!==null&&from>to))throw Error("Invalid year range");
  const limit=Math.min(100,Math.max(1,Number(options.limit)||30));
- return rows.filter(x=>{
+ const offset=options.offset??0;
+ if(!Number.isSafeInteger(offset)||offset<0)throw Error("Invalid offset");
+ const matches=rows.filter(x=>{
   if(options.collection&&x.collection!==options.collection)return false;
   if(options.status&&x.status!==options.status)return false;
   if(from!==null||to!==null){if(x.year===null)return false;if(from!==null&&(x.end??x.year)<from)return false;if(to!==null&&x.year>to)return false}
   const hay=fold([x.label,x.detail,x.keywords,x.status,x.attribution,x.year].join(" "));
   return terms.every(t=>hay.includes(t));
- }).slice(0,limit);
+ });
+ return {total:matches.length,results:matches.slice(offset,offset+limit)};
 }
-const api={fold,parse,adapt,search};if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.Atlas02=api;
+function search(rows,query,options={}){return searchPage(rows,query,options).results;}
+const api={fold,parse,adapt,search,searchPage};if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.Atlas02=api;
 })(globalThis);
