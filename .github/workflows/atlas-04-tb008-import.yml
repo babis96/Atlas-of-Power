@@ -1,0 +1,163 @@
+name: Atlas TB008 external certified import
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-tb008-import.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: atlas-04-tb008-import
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb008-finance
+          run-id: 47773121394
+          github-token: ${{ github.token }}
+          path: /tmp/tb008/finance
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb008-bis
+          run-id: 47773121394
+          github-token: ${{ github.token }}
+          path: /tmp/tb008/bis
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb008-eurostat
+          run-id: 47773121394
+          github-token: ${{ github.token }}
+          path: /tmp/tb008/eurostat
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb008-elstat
+          run-id: 47773121394
+          github-token: ${{ github.token }}
+          path: /tmp/tb008/elstat
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb008-ibrd-paginated
+          run-id: 47773404969
+          github-token: ${{ github.token }}
+          path: /tmp/tb008/loans
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb007-oecd
+          run-id: 47770295143
+          github-token: ${{ github.token }}
+          path: /tmp/tb008/structure
+      - run: python tools/atlas_04_tb008_import.py --normalize /tmp/tb008
+      - name: Independent source reconciliation
+        run: |
+          python - <<'PY'
+          import json, csv, xml.etree.ElementTree as ET
+          from pathlib import Path
+          base=Path('docs/atlas-04');raw=Path('/tmp/tb008')
+          def read(p):return json.loads(p.read_text())
+          manifest=read(base/'tb008-external-manifest.json')
+          assert sum(x['rows'] for x in manifest['collections'])==9268
+          source={}
+          with (raw/'finance/oecd_fdi.raw').open(encoding='utf-8-sig') as f:
+              for x in csv.DictReader(f):
+                  if x['TYPE_ENTITY']=='ALL' and x['ACCOUNTING_ENTRY']=='NET_FDI' and x['OBS_VALUE']!='':
+                      k=(x['MEASURE_PRINCIPLE'],x['COUNTERPART_AREA'],x['TIME_PERIOD'])
+                      assert k not in source;source[k]=x
+          seen=set()
+          for p in base.glob('oecd_fdi_*.json'):
+              for s in read(p)['series']:
+                  for x in s['observations']:
+                      k=(s['dimensions']['MEASURE_PRINCIPLE'],s['dimensions']['COUNTERPART_AREA'],x['period'])
+                      assert k not in seen;seen.add(k)
+                      assert x['attributes']==source[k] and x['value']==float(source[k]['OBS_VALUE'])
+          assert seen==set(source) and len(seen)==6980
+          for s in read(base/'bis_lbs.json')['series']:
+              name={'C.5A.GR':'foreign_claims'}
+              key=s['indicator']
+              file='greek_bank_claims' if s['dimensions']['L_REP_CTY']=='GR' else 'foreign_claims' if s['dimensions']['L_POSITION']=='C' else 'foreign_liabilities'
+              r=ET.parse(raw/'bis'/(file+'.raw'));rows={x.attrib['TIME_PERIOD']:x.attrib for x in r.iter() if x.tag.split('}')[-1]=='Obs'}
+              assert len(rows)==len(s['observations'])
+              for x in s['observations']:assert x['attributes']==rows[x['period']] and x['value']==float(rows[x['period']]['OBS_VALUE'])
+          for s in read(base/'eurostat_social.json')['series']:
+              d=read(raw/'eurostat'/(s['dataset']+'.raw'))
+              for x in s['observations']:
+                  ix=0
+                  for name,n in zip(d['id'],d['size']):
+                      code=x['period'] if name=='time' else s['dimensions'][name]
+                      ix=ix*n+d['dimension'][name]['category']['index'][code]
+                  assert x['attributes']['flat_index']==ix and x['value']==d['value'][str(ix)]
+                  assert x['flag']==d.get('status',{}).get(str(ix))
+          loans=read(base/'ibrd_loans.json')['records']
+          original=read(raw/'loans/greece-loans.json')['greek_rows']
+          assert [x['original'] for x in loans]==original and len(loans)==17
+          assert sum(x['original']['original_principal_amount'] for x in loans)==490800000
+          assert round(sum(x['original']['disbursed_amount'] for x in loans),2)==372340660.22
+          assert round(sum(x['original']['cancelled_amount'] for x in loans),2)==118459339.78
+          x=next(x['original'] for x in loans if x['project_id']=='P008433')
+          assert x['disbursed_amount']==0 and x['cancelled_amount']==60000000
+          census=read(base/'elstat_census_historical.json')['series'][0]
+          assert len(census['observations'])==21 and census['observations'][0]['state']=='historical_estimate'
+          assert census['observations'][-1]['value']==6204684
+          print('Machine-readable reconciliation PASS; historical table manually visually transcribed and structural QA PASS')
+          PY
+      - name: Commit and register verified data
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-04/
+          git commit -m 'MASTER TB-008: add audited international finance and social statistical collections'
+          python tools/atlas_04_tb008_import.py --register "$(git rev-parse HEAD)"
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json
+          git commit -m 'MASTER TB-008: register exact external source collections'
+      - name: Integration and search QA
+        run: |
+          node --check docs/atlas-02/search-core.js
+          node tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict');
+          const a=require('./docs/atlas-02/search-core.js'),reg=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          const rows=id=>{const c=reg.collections.find(x=>x.id===id);return a.adapt(c,JSON.parse(fs.readFileSync('docs/'+c.path)));};
+          const loan=a.searchPage(rows('ibrd_loans'),'P008433',{limit:100}).results;
+          assert.equal(loan.length,1);assert.ok(loan[0].detail.includes('εκταμιεύσεις 0 USD')&&loan[0].detail.includes('ακυρώσεις 60000000 USD'));
+          assert.equal(rows('eurostat_social').length,1769);
+          assert.equal(rows('bis_lbs').length,481);
+          assert.equal(rows('elstat_census_historical').length,21);
+          assert.equal(reg.collections.filter(c=>c.id.startsWith('oecd_fdi_')).reduce((n,c)=>n+c.count,0),6980);
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          python -m unittest -v tools/test_atlas_02_intake.py tools/test_atlas_03_geopolitics.py tools/test_atlas_03_wdi_collect.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite
+      - name: Real browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only verified fast-forward
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb008-external-normalized
+          path: |
+            docs/atlas-04/tb008-external-manifest.json
+            docs/atlas-04/bis_lbs.json
+            docs/atlas-04/ibrd_loans.json
+            docs/atlas-04/eurostat_social.json
+            docs/atlas-04/elstat_census_historical.json
+            docs/atlas-04/oecd_fdi_*.json
+          retention-days: 7
