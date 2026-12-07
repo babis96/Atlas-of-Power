@@ -2,6 +2,7 @@
 import functools
 import json
 import threading
+import time
 import unittest
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -90,6 +91,19 @@ class Atlas02Browser(unittest.TestCase):
         self.assertGreater(self.page.locator("#results article").count(),0)
         self.assertIn("not_applicable_or_not_calculated",self.page.locator("#results").inner_text())
         self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+    def test_tb007_full_mobile_search(self):
+        registry=json.loads(Path("docs/atlas-02/collections.json").read_text(encoding="utf-8"))
+        self.assertGreaterEqual(sum(c["count"] for c in registry["collections"]),81160)
+        t=time.perf_counter()
+        self.query("NE.TRD.GNFS.ZS")
+        cold=time.perf_counter()-t
+        self.assertIn("Trade",self.page.locator("#results").inner_text())
+        self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+        t=time.perf_counter()
+        self.query("P008434")
+        warm=time.perf_counter()-t
+        self.assertIn("Forestry Project",self.page.locator("#results").inner_text())
+        print(json.dumps({"viewport_width":320,"collections":len(registry["collections"]),"cold_search_seconds":round(cold,3),"warm_search_seconds":round(warm,3),"environment":"headless Chromium CI; not physical phone"}),flush=True)
     def test_empty(self):
         self.query("zzzz-no-match","eie")
         self.assertEqual(self.page.locator("#results article").count(),0)
