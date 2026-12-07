@@ -1,0 +1,112 @@
+name: Atlas TB031 serial Heraklion and pyrites publication
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-tb031-publication.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: atlas-04-tb024-refugees
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb009-refugees-education-history
+          run-id: 47776400018
+          github-token: ${{ github.token }}
+          path: /tmp/refugees
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb026-mineral-primary
+          run-id: 47834947237
+          github-token: ${{ github.token }}
+          path: /tmp/minerals
+      - run: python tools/atlas_04_tb031_publication.py normalize /tmp/refugees/refugees.pdf /tmp/minerals/mr-1931-nonmetals.pdf
+      - name: Independent arithmetic and hierarchy reconciliation
+        run: |
+          python - <<'PY'
+          import json,collections
+          from pathlib import Path
+          folder=Path('docs/atlas-04')
+          d=json.loads((folder/'elstat_refugees_1923_table_iv_p35_heraklion_three.json').read_text())
+          rows=collections.defaultdict(dict)
+          for s in d['series']:
+              x=s['observations'][0];a=x['attributes'];k=(a['province'],a['administrative_heading'],a['settlement'])
+              assert a['measure'] not in rows[k] and a['level']=='settlement'
+              assert a['prefecture']=='Ηρακλείου' and a['pdf_page']==35 and a['printed_page']==14 and x['year']==1923
+              rows[k][a['measure']]=x['value']
+          assert len(rows)==23 and len(d['series'])==67 and len(d['excluded'])==2
+          measures=['Άρρενες','Θήλεις','Σύνολο']
+          for v in rows.values():assert v.get(measures[0],0)+v.get(measures[1],0)==v[measures[2]]
+          for province,n,total in [('Καινουρίου',8,[69,75,144]),('Μαλεβυζίου',12,[330,302,632]),('Μονοφατσίου',3,[34,45,79])]:
+              vs=[v for k,v in rows.items() if k[0]==province]
+              assert len(vs)==n and [sum(v.get(m,0) for v in vs) for m in measures]==total
+          assert [sum(v.get(m,0) for v in rows.values()) for m in measures]==[433,422,855]
+          assert [sum(v.get(m,0) for k,v in rows.items() if k[1]=='Βουτών') for m in measures]==[42,38,80]
+          z=json.loads((folder/'usbm_pyrites_1927_1930.json').read_text())
+          assert len(z['series'])==2 and len(z['excluded'])==2
+          for v,exp in zip(z['series'],[[(1927,100050),(1928,94270),(1929,134399),(1930,177808)],[(1927,48884),(1928,45360),(1929,64434),(1930,85403)]]):
+              assert v['unit']=='metric tons' and v['dimensions']['pdf_page']==152
+              assert [(x['year'],x['value']) for x in v['observations']]==exp
+          assert all(x['year']==1931 and x['reason']=='not_available_note_2' for x in z['excluded'])
+          print('TB031_INDEPENDENT_DATA_PASS',len(rows),75)
+          PY
+      - name: Commit and register verified collections
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-04/elstat_refugees_1923_table_iv_p35_heraklion_three.json docs/atlas-04/usbm_pyrites_1927_1930.json
+          git commit -m 'MASTER TB-031: normalize 75 source-local numeric observations'
+          python tools/atlas_04_tb031_publication.py register
+          node tools/atlas_04_tb019_prefilter.cjs
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json docs/atlas-02/search-prefilter.json
+          git commit -m 'MASTER TB-031: synchronize Heraklion and pyrites publication registries'
+      - name: Search and integration QA
+        run: |
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),a=require('./docs/atlas-02/search-core.js');
+          const r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          for (const [id,n] of [['elstat_refugees_1923_table_iv_p35_heraklion_three',67],['usbm_pyrites_1927_1930',8]]) {
+            const c=r.collections.find(x=>x.id===id);assert.equal(a.adapt(c,JSON.parse(fs.readFileSync('docs/'+c.path))).length,n)
+          }
+          const counts={rows:r.collections.reduce((n,x)=>n+x.count,0),collections:r.collections.length,sources:JSON.parse(fs.readFileSync('docs/atlas-02/sources.json')).entries.length,research:JSON.parse(fs.readFileSync('docs/atlas-02/research-intake.json')).entries.length};
+          assert.deepEqual(counts,{rows:522704,collections:258,sources:11356,research:169});
+          console.log('TB031_COUNTS',JSON.stringify(counts));
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-04/release-0.4.json
+      - name: Real browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only independently verified fast-forward
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb031-publication-normalized
+          path: |
+            docs/atlas-04/elstat_refugees_1923_table_iv_p35_heraklion_three.json
+            docs/atlas-04/usbm_pyrites_1927_1930.json
+          retention-days: 7
