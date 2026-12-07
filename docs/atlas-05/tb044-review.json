@@ -1,0 +1,186 @@
+{
+  "schema": 1,
+  "batch": "ATLAS-MASTER-TB-044",
+  "state": "review_not_release",
+  "baseline": {
+    "rows": 526949,
+    "collections": 279,
+    "sources": 15601,
+    "research": 190,
+    "settlements": 1308,
+    "certification_run": 47931171197
+  },
+  "dfih": {
+    "run": 47945685648,
+    "artifact": 16116153856,
+    "sha256": "7baf7466d37b952119eef98b4d5a4376a6a105b077693fbc5a324b0d026d6d44",
+    "new_persons": 59,
+    "new_rows": 282,
+    "new_issuers": 112,
+    "failures": 0,
+    "remaining_persons": 0,
+    "coverage": {
+      "persons": 231,
+      "registry": 231,
+      "intervals": 1298,
+      "distinct_issuers": 426,
+      "earliest_start": "1880-01-01",
+      "latest_end": "1998-12-31"
+    },
+    "state": "all initial registry persons retrieved, last shard not yet published"
+  },
+  "ocr": {
+    "acquisition_run": 47946091807,
+    "image_artifact": 16116897074,
+    "files": 5,
+    "new_publication_families": 2,
+    "calibration": 3,
+    "holdout": {
+      "heading": {
+        "chars": 127,
+        "words": 17,
+        "baseline_edits": 32,
+        "baseline_word_edits": 13,
+        "block_edits": 24,
+        "block_word_edits": 12,
+        "isolated_edits": 21,
+        "isolated_word_edits": 9,
+        "accepted": 3,
+        "total": 3
+      },
+      "masthead": {
+        "chars": 6,
+        "baseline_edits": 60,
+        "block_edits": 27,
+        "isolated_edits": 37,
+        "guarded_edits": 6,
+        "accepted": 0,
+        "total": 1
+      }
+    },
+    "methods": 3,
+    "comparisons_per_run": 21,
+    "initial_run": 47946745070,
+    "initial_artifact": 16115283855,
+    "regression_run": 47947192485,
+    "regression_artifact": 16117966009,
+    "state": "Exploratory; no fitted policy or production change",
+    "exclusions": [
+      "Faros Thessalonikis aliases previously seen Faros Makedonias/Ermis; https://www.searchculture.gr/aggregator/edm/ELIA/000100-33_346378",
+      "Ellinika Chronika appeared in TB035",
+      "prior SHA1",
+      "CC BY outside conservative allowlist"
+    ],
+    "parser_defect": {
+      "cause": "CSV quote interpretation embedded technical TSV rows in word text",
+      "old_affected": [
+        [
+          "tb043-0-masthead-0",
+          "gray_sparse_grc"
+        ],
+        [
+          "tb043-1-masthead-6",
+          "adaptive_block_ell_grc"
+        ]
+      ],
+      "tb044_affected": [
+        [
+          "tb044-estia-body",
+          "gray_block"
+        ],
+        [
+          "tb044-estia-body",
+          "isolated_block"
+        ]
+      ],
+      "repair": "tools/atlas_05_tb044_tsv_literal.py",
+      "regression": "PASS; no controls in word text, original labels unchanged; no fresh holdout claim; audit earlier TSV artifacts",
+      "body_corrected": {
+        "chars": 35,
+        "baseline_edits": 3,
+        "block_edits": 4,
+        "isolated_edits": 4
+      }
+    },
+    "isolation_caveat": "No isolated rules removed on the actual seven crops; observed differences are scale-related. Synthetic rule removal fixture passed. Need novel publication families and robust text-region detector."
+  },
+  "census": {
+    "source_artifact": 16039074910,
+    "pages": [
+      45,
+      46
+    ],
+    "groups": 32,
+    "settlements": 46,
+    "rows": 137,
+    "excluded_dashes": 1,
+    "subtotals": 7,
+    "province_totals": {
+      "Λευκάδος": [
+        1840,
+        3850,
+        5690
+      ],
+      "Παξών": [
+        107,
+        175,
+        282
+      ]
+    },
+    "prefecture_total": [
+      6406,
+      9572,
+      15978
+    ],
+    "state": "staged"
+  },
+  "research": {
+    "clio": {
+      "doi": "10.34894/VFBJND",
+      "handle": "10622/KICLW5",
+      "file_id": 576077,
+      "official_metadata_run": 47946212583,
+      "artifact": 16117625185,
+      "datacite_sha256": "0cbae33d0c6d4ce339f01d4fd8bfeeb8ad713513e192f2aadc730c6ea57c8b53",
+      "handle_sha256": "f7fb127cb184f0637875cea819b92c719fab59be49073f526a40087afb0d4af5",
+      "rights": "CC0-1.0 at dataset level",
+      "expected_md5": "73ffd29d6b8f2d6c6c43ea20824b0c52",
+      "state": "Official handle resolves to new DOI, DataCite confirms title and CC0. No file bytes or file checksum verified. No protected file access."
+    },
+    "mining": {
+      "stage": "docs/atlas-05/tb044-gounaris-mining-staged.json",
+      "numeric": 24,
+      "excluded_dashes": 2,
+      "author_death": 1954,
+      "original_term_end": "2024-12-31",
+      "articles": [
+        1236,
+        1238
+      ],
+      "books_restricted": [
+        59542,
+        59557
+      ],
+      "new_elstat_catalogues": [
+        10097357,
+        10097360
+      ],
+      "state": "Visual numerical transcription only; no scan redistribution; fingerprint and integration QA still needed"
+    },
+    "malanima": {
+      "state": "No specific reuse licence verified; no import"
+    },
+    "source_diagnostics_run": 47947556393
+  },
+  "publication": {
+    "state": "prepared_not_published",
+    "expected": {
+      "rows": 527368,
+      "collections": 281,
+      "sources": 16020,
+      "research": 192,
+      "settlements": 1354
+    },
+    "normalizer": "tools/atlas_05_tb044_publication.py"
+  }
+}
