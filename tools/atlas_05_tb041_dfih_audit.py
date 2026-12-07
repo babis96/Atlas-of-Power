@@ -5,7 +5,14 @@ from pathlib import Path
 from urllib.parse import urljoin,urlparse
 from bs4 import BeautifulSoup
 # Reuse tested bounded HTTP client and original parser.
-from atlas_05_tb040_acquire import get,parse_person
+# Legacy collector initializes its output directory on import; isolate that side effect.
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+_saved=sys.argv[:]
+try:
+    sys.argv=["legacy","dfih","/tmp/tb041-legacy-scratch"]
+    from atlas_05_tb040_acquire import get,parse_person
+finally:
+    sys.argv=_saved
 def digest(b):return hashlib.sha256(b).hexdigest()
 def key(x):return (x["person_id"],x["issuer_id"],x["start"],x["end"],x["role"])
 def independent(pid,raw):
