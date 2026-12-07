@@ -1,0 +1,152 @@
+name: Atlas 0.3 expanded economic certified import
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-03-expanded-certified-import.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: atlas-03-expanded-certified-import
+  cancel-in-progress: false
+jobs:
+  verify-and-publish:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: atlas-03-seemhn-nbs
+          run-id: 47765084602
+          github-token: ${{ github.token }}
+          path: /tmp/atlas-seemhn-nbs
+      - uses: actions/download-artifact@v4
+        with:
+          name: atlas-03-seemhn-albania
+          run-id: 47765084602
+          github-token: ${{ github.token }}
+          path: /tmp/atlas-seemhn-albania
+      - uses: actions/download-artifact@v4
+        with:
+          name: atlas-03-bis-staged
+          run-id: 47768440721
+          github-token: ${{ github.token }}
+          path: /tmp/atlas-bis
+      - uses: actions/download-artifact@v4
+        with:
+          name: atlas-03-oecd-staged
+          run-id: 47768440721
+          github-token: ${{ github.token }}
+          path: /tmp/atlas-oecd
+      - name: Normalize and independently audit original workbook
+        run: |
+          cmp /tmp/atlas-seemhn-nbs/Data_3_GREECE.xlsx /tmp/atlas-seemhn-albania/Data_3_GREECE.xlsx
+          pip install openpyxl==3.1.5
+          python tools/atlas_03_expand_seemhn.py --input /tmp/atlas-seemhn-nbs/Data_3_GREECE.xlsx --out /tmp/expanded.json
+          python tools/test_atlas_03_seemhn_expanded.py --workbook /tmp/atlas-seemhn-nbs/Data_3_GREECE.xlsx --expanded /tmp/expanded.json --prior docs/atlas-03/seemhn-fiscal-trade.json
+          python tools/atlas_03_register_seemhn_expanded.py --split /tmp/expanded.json
+      - name: Normalize exact BIS and OECD response bytes
+        run: |
+          test ! -e docs/atlas-03/bis-credit.json
+          test ! -e docs/atlas-03/oecd-national-accounts.json
+          python tools/atlas_03_import_bis_oecd.py --bis /tmp/atlas-bis --oecd /tmp/atlas-oecd
+          python - <<'PY'
+          import json, csv, xml.etree.ElementTree as ET
+          from pathlib import Path
+          b=json.loads(Path('docs/atlas-03/bis-credit.json').read_text())
+          o=json.loads(Path('docs/atlas-03/oecd-national-accounts.json').read_text())
+          for s in b['series']:
+              root=ET.parse(Path('/tmp/atlas-bis')/(s['indicator']+'.csv'))
+              source={x.attrib['TIME_PERIOD']:x.attrib for x in root.iter() if x.tag.split('}')[-1]=='Obs'}
+              assert len(source)==len(s['observations'])
+              for x in s['observations']:
+                  a=source[x['period']]
+                  assert x['attributes']==a and x['raw']==a['OBS_VALUE'] and x['value']==float(a['OBS_VALUE'])
+          with open('/tmp/atlas-oecd/national_accounts.csv',encoding='utf-8-sig') as f:
+              source={(x['TRANSACTION'],x['TIME_PERIOD']):x for x in csv.DictReader(f)}
+          assert len(source)==124
+          for s in o['series']:
+              for x in s['observations']:
+                  a=source[s['indicator'],x['period']]
+                  assert x['attributes']==a and x['value']==float(a['OBS_VALUE'])
+                  assert (x['state']=='provisional_value')==(a['OBS_STATUS']=='P')
+          print('Independent BIS/OECD cell QA PASS: 691 observations')
+          PY
+      - name: Commit only audited data then pin exact origin
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          cat > docs/atlas-03/SEEMHN-EXPANDED-RIGHTS.md <<'EOF'
+          # Expanded SEEMHN historical data
+          Source: South-Eastern European Monetary and Economic Statistics from the Nineteenth Century to World War II (2014), Greek chapter Sophia Lazaretou; Bank of Greece, Bulgarian National Bank, National Bank of Romania, Oesterreichische Nationalbank.
+          Original co-publisher workbooks are identical, SHA-256 448c742483a65bbd9a4be1fc666c345e2ca695b4ed25519b5daf1585db27b903.
+          Non-commercial educational and scientific reproduction with acknowledgement only. No blanket commercial or repository code licence applies to these datasets.
+          All 141 coded source columns are represented across eight collections, including 18 previously imported series. The 100 index entries include grouped codes. Source notes, period labels, units and qualified text remain separate from numeric values. The workbook monthly columns O and P carry annual codes; they are mapped to their monthly index counterparts with the original code retained. The WWII monthly sheet after November 1944 lacks some year labels; 315 records use a documented sequence-based year inference, not original explicit dates. Market-price units remain as stated by the index, not converted. Blank cells on dated grids remain blank; dates of change are retained verbatim.
+          EOF
+          cat > docs/atlas-03/MODERN-DATA-RIGHTS.md <<'EOF'
+          # BIS and OECD statistics
+          BIS: https://data.bis.org/help/legal — cite BIS, no implied endorsement, no additional charge for use of statistics; any translations are unofficial. Original English titles retained.
+          OECD: https://www.oecd.org/en/about/terms-conditions.html — data reuse with attribution subject to source-specific exceptions. Annual national accounts of EU members collected via Eurostat questionnaires; ELSTAT/Eurostat acknowledged. Source methodology: https://www.oecd.org/en/data/insights/data-explainers/2024/03/tips-for-a-better-use-of-the-oecd-annual-national-accounts-statistics.html
+          OECD records are current-price million EUR, not constant-price or percent GDP. Provisional observations retain their status. BIS borrower, lender, valuation, unit, break adjustment, frequency and observation flags remain in the data. Neither institution endorses Atlas of Power.
+          EOF
+          git add docs/atlas-03/seemhn_*.json docs/atlas-03/seemhn-expanded-manifest.json docs/atlas-03/SEEMHN-EXPANDED-RIGHTS.md docs/atlas-03/bis-credit.json docs/atlas-03/oecd-national-accounts.json docs/atlas-03/MODERN-DATA-RIGHTS.md
+          git commit -m 'MASTER TB-006: import expanded SEEMHN and exact BIS/OECD observations'
+          ref="$(git rev-parse HEAD)"
+          python tools/atlas_03_register_seemhn_expanded.py --register "$ref"
+          python tools/atlas_03_import_bis_oecd.py --register "$ref"
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json
+          git commit -m 'MASTER TB-006: pin economic collections and rights in unified registry'
+      - name: Existing and expanded independent search QA
+        run: |
+          node --check docs/atlas-02/search-core.js
+          node tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict');
+          const a=require('./docs/atlas-02/search-core.js'),reg=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          const rows=id=>{const c=reg.collections.find(x=>x.id===id);return a.adapt(c,JSON.parse(fs.readFileSync('docs/'+c.path)));};
+          const historical=reg.collections.filter(c=>c.id.startsWith('seemhn_')).flatMap(c=>rows(c.id));
+          assert.equal(historical.length,20362);
+          assert.equal(historical.filter(x=>x.detail.includes('ρητή εκτίμηση')).length,315);
+          const bis=rows('bis_credit'),oecd=rows('oecd_national_accounts');
+          assert.equal(bis.length,567);assert.equal(oecd.length,124);
+          assert.equal(oecd.filter(x=>x.status==='provisional_value').length,8);
+          assert.ok(a.searchPage(bis,'Q.GR.G.A.N.770.A:2026-Q1',{limit:100}).results.some(x=>x.detail.includes('143.6')));
+          assert.ok(a.searchPage(historical,'GR7A_M:1949-12',{limit:100}).results.some(x=>x.detail.includes('1858613000')));
+          console.log('Expanded search QA PASS');
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          python -m unittest -v tools/test_atlas_02_intake.py tools/test_atlas_03_geopolitics.py tools/test_atlas_03_wdi_collect.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite
+      - name: Real browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only verified fast-forward to authorized integration branch
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+          printf 'Published certified HEAD %s\n' "$(git rev-parse HEAD)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atlas-03-expanded-normalized
+          path: |
+            /tmp/expanded.json
+            docs/atlas-03/bis-credit.json
+            docs/atlas-03/oecd-national-accounts.json
+          retention-days: 7
+          if-no-files-found: warn
