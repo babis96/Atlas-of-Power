@@ -1,0 +1,2 @@
+UNESCO UIS November 2026 SDG and OPRI: adapted statistical data CC BY-SA 4.0, https://databrowser.uis.unesco.org/terms-and-conditions. UOE and Eurostat population sources acknowledged. No institutional endorsement; separate from software licence. Unreviewed sources and magnitude placeholders excluded.
+ELSTAT 1923 refugee census facsimile: selected factual numeric cells only, no reproduced page images. Original administrative categories, table definitions and period differences retained.
