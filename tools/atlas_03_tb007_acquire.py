@@ -27,7 +27,7 @@ def extract_wdi(p,out):
     with zipfile.ZipFile(p) as z:
         if sum(x.file_size for x in z.infolist())>2_500_000_000:raise ValueError("expanded ZIP too large")
         names=z.namelist()
-        data=[n for n in names if pathlib.PurePosixPath(n).name.lower()=="wdidata.csv"]
+        data=[n for n in names if pathlib.PurePosixPath(n).name.lower() in {"wdidata.csv","wdicsv.csv"}]
         meta=[n for n in names if pathlib.PurePosixPath(n).name.lower()=="wdiseries.csv"]
         if len(data)!=1 or len(meta)!=1:raise ValueError(("unexpected files",names[:20]))
         with z.open(data[0]) as f:
