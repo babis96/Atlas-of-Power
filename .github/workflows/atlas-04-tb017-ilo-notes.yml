@@ -1,0 +1,77 @@
+name: Atlas TB017 ILO archived classification and indicator notes
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-tb017-ilo-notes.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: atlas-04-tb017-ilo-notes
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb016-ilo-archive-review
+          run-id: 47789678897
+          github-token: ${{ github.token }}
+          path: /tmp/archive
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb017-ilo-staged-shards
+          run-id: 47791139999
+          github-token: ${{ github.token }}
+          path: /tmp/shards
+      - name: Review independent archive only, preserve raw unknown notes
+        run: |
+          mkdir -p staged
+          python - <<'PY'
+          import json,hashlib,csv,io,urllib.request,urllib.error,collections
+          from pathlib import Path
+          a=Path('/tmp/archive');s=Path('/tmp/shards');out=Path('staged')
+          manifest=json.loads((a/'MANIFEST.json').read_text());review=json.loads((a/'review.json').read_text())
+          assert hashlib.sha256((a/'MANIFEST.json').read_bytes()).hexdigest()==review['manifest_sha256']
+          assert review['revision']=='6f6d8ac78d395c1ac0043b288ceaf87745176732'
+          shards=json.loads((s/'manifest.json').read_text())['shards']
+          used={k:collections.Counter() for k in ('note_classif','note_indicator')}
+          for item in shards:
+              raw=(s/item['file']).read_bytes();assert hashlib.sha256(raw).hexdigest()==item['sha256']
+              d=json.loads(raw)
+              for row in d['rows']:
+                  for name,pos in [('note_classif',8),('note_indicator',9)]:
+                      for code in row[pos].split('_'):
+                          if code:used[name][code]+=1
+          result={'archive_revision':review['revision'],'used':used,'resolved':{},'files':{},'status':'secondary_archive_only'}
+          base='https://huggingface.co/datasets/yuiseki/ilostat/resolve/'+review['revision']+'/raw/2026-10-04/'
+          for field in used:
+              name='dic/'+field+'_en.csv'
+              if name not in manifest['files']:
+                  result['resolved'][field]={};continue
+              entry=manifest['files'][name];assert entry['bytes']<20000000
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(base+name,headers={'User-Agent':'Atlas-of-Power public archive research'}),timeout=30) as f:raw=f.read(entry['bytes']+1)
+              except urllib.error.HTTPError as e:
+                  result['http_error']={'file':name,'code':e.code};break
+              assert len(raw)==entry['bytes'] and hashlib.sha256(raw).hexdigest()==entry['sha256']
+              rows=list(csv.DictReader(io.StringIO(raw.decode('utf-8-sig'))));assert len(rows)==entry['rows']
+              (out/Path(name).name).write_bytes(raw)
+              result['files'][name]=entry
+              found={}
+              for code in used[field]:
+                  hits=[r for r in rows if r.get(field)==code]
+                  if len(hits)==1:found[code]=hits[0][field+'.label']
+              result['resolved'][field]=found
+          result['unresolved']={k:sorted(set(v)-set(result['resolved'].get(k,{}))) for k,v in used.items()}
+          (out/'review.json').write_text(json.dumps(result,ensure_ascii=False,indent=2))
+          print('TB017_NOTES',json.dumps(result,ensure_ascii=False)[:12000])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tb017-ilo-extra-notes
+          path: staged/
+          retention-days: 7
