@@ -1,0 +1,25 @@
+name: Atlas TB038 new 1860 and 1887 OCR holdout
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb038-ocr-holdout.yml']
+permissions:
+  contents: read
+jobs:
+  holdout:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-ell tesseract-ocr-grc
+          pip install Pillow==11.1.0 numpy==2.2.3 opencv-python-headless==4.11.0.86
+          python tools/atlas_05_tb038_ocr_holdout.py /tmp/tb038-ocr-holdout.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb038-new-holdout
+          path: /tmp/tb037-ocr-comparison.json
+          retention-days: 7
