@@ -1,0 +1,144 @@
+name: Atlas 0.3 SEEMHN certified import
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths:
+      - '.github/workflows/atlas-03-seemhn-certified-import.yml'
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: atlas-03-seemhn-certified-import
+  cancel-in-progress: false
+jobs:
+  verify-and-publish:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: atlas-03-seemhn-nbs
+          run-id: 47765084602
+          github-token: ${{ github.token }}
+          path: /tmp/atlas-seemhn-nbs
+      - uses: actions/download-artifact@v4
+        with:
+          name: atlas-03-seemhn-albania
+          run-id: 47765084602
+          github-token: ${{ github.token }}
+          path: /tmp/atlas-seemhn-albania
+      - name: Confirm independent publisher files are identical
+        run: |
+          cmp /tmp/atlas-seemhn-nbs/Data_3_GREECE.xlsx /tmp/atlas-seemhn-albania/Data_3_GREECE.xlsx
+          printf '%s  %s\n' 448c742483a65bbd9a4be1fc666c345e2ca695b4ed25519b5daf1585db27b903 /tmp/atlas-seemhn-nbs/Data_3_GREECE.xlsx | sha256sum --check
+      - name: Normalize exact source artifact
+        run: |
+          test ! -e docs/atlas-03/seemhn-fiscal-trade.json
+          python tools/atlas_03_normalize_seemhn.py --input /tmp/atlas-seemhn-nbs --out docs/atlas-03/seemhn-fiscal-trade.json
+      - name: Independently compare every original observation with XLSX
+        run: |
+          pip install openpyxl==3.1.5
+          python - <<'PY'
+          import calendar, json, math
+          from openpyxl import load_workbook
+          from openpyxl.utils.cell import coordinate_to_tuple
+          w=load_workbook('/tmp/atlas-seemhn-nbs/Data_3_GREECE.xlsx',data_only=False,keep_links=False)
+          d=json.load(open('docs/atlas-03/seemhn-fiscal-trade.json'))
+          index=w['GR index table']
+          checked=0
+          for s in d['series']:
+              ws=w[s['source_sheet']]
+              assert index.cell(s['index_row'],5).value.strip()==s['indicator']
+              for x in s['observations']:
+                  c=ws[x['source_cell']]
+                  assert c.value==x['raw'], (s['indicator'],x['period'],c.value,x['raw'])
+                  assert c.number_format==x['format']
+                  assert ws.cell(4,c.column).value.strip()==s['indicator']
+                  if s['frequency']=='annual':
+                      y=ws[('CM' if s['indicator'].startswith('GR4') else 'DK')+str(c.row)].value
+                      assert int(y)==x['year'] and x['period']==str(int(y))
+                  else:
+                      yc=ws['CB'+str(c.row)]
+                      y=yc.value
+                      if y is None:
+                          ranges=[z for z in ws.merged_cells.ranges if yc.coordinate in z]
+                          assert len(ranges)==1
+                          y=ws.cell(ranges[0].min_row,ranges[0].min_col).value
+                      m=list(calendar.month_name).index(ws['CC'+str(c.row)].value.strip())
+                      assert x['period']==f'{int(y)}-{m:02d}'
+                  if type(c.value) in (int,float):
+                      assert x['value']==c.value
+                  if isinstance(c.value,str) and c.value.strip()=='.':
+                      assert x['value'] is None and x['state']=='missing_value'
+                  checked+=1
+          assert checked==2073
+          print('Independent cell and period QA PASS:',checked)
+          PY
+      - name: Commit data and explicit source rights locally
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          cat > docs/atlas-03/SEEMHN-RIGHTS.md <<'EOF'
+          # SEEMHN historical data subset
+          Source: South-Eastern European Monetary and Economic Statistics from the Nineteenth Century to World War II (2014), Greek chapter by Sophia Lazaretou; Bank of Greece, Bulgarian National Bank, National Bank of Romania, Oesterreichische Nationalbank.
+          Original co-publisher files: National Bank of Serbia and Bank of Albania, identical SHA-256 448c742483a65bbd9a4be1fc666c345e2ca695b4ed25519b5daf1585db27b903.
+          Source terms permit non-commercial educational and scientific reproduction with acknowledgement. The original source retains its rights. This subset is not covered by any blanket open-source or commercial data licence for repository code.
+          Only 18 reviewed fiscal, accounts and trade series have been normalized. Source labels, units, periods, original values and cell provenance are retained; Greek labels are translations. No compound value has been converted into an inferred number.
+          EOF
+          git add docs/atlas-03/seemhn-fiscal-trade.json docs/atlas-03/SEEMHN-RIGHTS.md
+          git commit -m 'MASTER TB-005: import 2073 source-verified SEEMHN observations'
+          python tools/atlas_03_register_seemhn.py --data-commit "$(git rev-parse HEAD)"
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json
+          git commit -m 'MASTER TB-005: register pinned SEEMHN collection and source rights'
+      - name: Run existing integration QA and historical search regression
+        run: |
+          node --check docs/atlas-02/search-core.js
+          node tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict');
+          const a=require('./docs/atlas-02/search-core.js');
+          const reg=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          const c=reg.collections.find(x=>x.id==='seemhn_fiscal_trade');
+          const d=JSON.parse(fs.readFileSync('docs/'+c.path));
+          const rows=a.adapt(c,d);
+          assert.equal(rows.length,2073);
+          assert.equal(new Set(rows.map(x=>x.id)).size,2073);
+          assert.ok(a.searchPage(rows,'GR4A_A:1833',{limit:100}).results.some(x=>x.detail.includes('7118.6')&&x.detail.includes('CN5')));
+          assert.ok(a.searchPage(rows,'GR6E_M:1928-01',{limit:100}).results.some(x=>x.detail.includes('1124576')&&x.detail.includes('CD5')));
+          assert.equal(rows.filter(x=>x.status==='numeric_zero').length,28);
+          assert.equal(rows.filter(x=>x.status==='missing_value').length,12);
+          assert.equal(rows.filter(x=>x.status==='qualified_text').length,24);
+          console.log('SEEMHN search QA PASS');
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          python -m unittest -v tools/test_atlas_02_intake.py tools/test_atlas_03_geopolitics.py tools/test_atlas_03_wdi_collect.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite
+      - name: Real browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only a verified fast-forward to the authorized integration branch
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+          printf 'Published certified HEAD %s\n' "$(git rev-parse HEAD)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atlas-03-seemhn-normalized
+          path: docs/atlas-03/seemhn-fiscal-trade.json
+          retention-days: 7
+          if-no-files-found: warn
