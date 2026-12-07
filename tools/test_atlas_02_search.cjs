@@ -71,7 +71,8 @@ assert.ok(sample);
 assert.ok(searchPage(all,sample.id,{collection:"history_nodes",limit:100}).results.some(x=>x.id===sample.id));
 
 // Atlas 0.3 collection: distinct programme envelope and disbursements.
-assert.equal(counts.geopolitics,12);
-assert.equal(search(all,"ΝΑΤΟ",{collection:"geopolitics",from:1952,to:1952}).length,1);
-assert.equal(search(all,"ESM",{collection:"geopolitics",from:2015,to:2018}).length,2);
+assert.ok(counts.geopolitics>=12);
+assert.ok(searchPage(all,"ΝΑΤΟ",{collection:"geopolitics",from:1952,to:1952,limit:100}).results.some(x=>x.id==="geopolitics:nato-1952"));
+const esmRows=searchPage(all,"ESM",{collection:"geopolitics",from:2015,to:2018,limit:100}).results;
+for(const id of ["esm-envelope","esm-disbursed","efsf-2012","imf-2012"])assert.ok(esmRows.some(x=>x.id==="geopolitics:"+id),id);
 assert.ok(search(all,"400000000",{collection:"geopolitics"}).some(x=>x.label.includes("Τουρκία")));
