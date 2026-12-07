@@ -1,0 +1,117 @@
+name: Atlas TB011 official ILO metadata reconciliation
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-tb011-ilo-metadata.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: atlas-04-tb011-ilo-metadata
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb010-audit-reports
+          run-id: 47778419105
+          github-token: ${{ github.token }}
+          path: /tmp/audit
+      - name: Retrieve documented SDMX codelists and structures
+        run: |
+          mkdir -p staged
+          python - <<'PY'
+          import json, pathlib, urllib.request, urllib.error, hashlib, collections, xml.etree.ElementTree as ET
+          p=pathlib.Path('staged');inv=json.loads(pathlib.Path('/tmp/audit/ilo-inventory.json').read_text())
+          base='https://sdmx.ilo.org/rest/'
+          def local(x):return x.tag.rsplit('}',1)[-1]
+          def fetch(url):
+              req=urllib.request.Request(url,headers={'Accept':'application/vnd.sdmx.structure+xml;version=2.1','User-Agent':'Atlas-of-Power research'})
+              with urllib.request.urlopen(req,timeout=25) as f:raw=f.read(25000001)
+              assert 0<len(raw)<=25000000 and b'<!DOCTYPE' not in raw and b'<!ENTITY' not in raw
+              return raw,ET.fromstring(raw)
+          def parse(root):
+              result={}
+              for cl in root.iter():
+                  if local(cl)!='Codelist' or 'id' not in cl.attrib:continue
+                  codes={}
+                  for c in cl:
+                      if local(c)!='Code':continue
+                      names=[n.text for n in c if local(n)=='Name' and n.attrib.get('{http://www.w3.org/XML/1998/namespace}lang')=='en']
+                      if names and names[0]:codes[c.attrib['id']]=names[0]
+                  if codes:result[cl.attrib['id']]=codes
+              return result
+          report={};maps={};structures={}
+          # Exact documented SDMX routes. Do not retry denied endpoints.
+          queries=['codelist/ILO/CL_SOURCE','codelist/ILO/CL_INDICATOR','codelist/ILO/CL_SEX','codelist/ILO/CL_AGE','codelist/ILO/CL_OBS_STATUS']
+          indicators=list(inv['dimensions']['indicator'])
+          # Retrieve one actual structure per second-classification family.
+          groups={}
+          for i in indicators:
+              parts=i.split('_')
+              family=parts[-2] if len(parts)>5 else 'basic'
+              groups.setdefault(family,i)
+          queries += ['datastructure/ILO/'+i+'?references=descendants' for i in groups.values()]
+          for n,q in enumerate(queries):
+              url=base+q
+              try:
+                  raw,root=fetch(url);(p/('response-'+str(n)+'.xml')).write_bytes(raw)
+                  lists=parse(root)
+                  for k,v in lists.items():
+                      if k in maps:
+                          for code,label in v.items():
+                              if code in maps[k] and maps[k][code]!=label:raise ValueError('conflicting label '+k+':'+code)
+                          maps[k].update(v)
+                      else:maps[k]=v
+                  if q.startswith('datastructure/'):
+                      dims=[]
+                      for e in root.iter():
+                          if local(e) in ('Dimension','TimeDimension','Attribute'):
+                              refs=[x.attrib for x in e.iter() if local(x)=='Ref' and x.attrib.get('class')=='Codelist']
+                              if refs:dims.append({'id':e.attrib.get('id'),'refs':refs})
+                      structures[q]=dims
+                  report[q]={'url':url,'sha256':hashlib.sha256(raw).hexdigest(),'lists':{k:len(v) for k,v in lists.items()}}
+              except urllib.error.HTTPError as e:
+                  report[q]={'url':url,'http':e.code}
+                  if e.code in (401,403,429):break
+              except Exception as e:report[q]={'url':url,'error':str(e)[:250]}
+          coverage={}
+          for field,counts in inv['dimensions'].items():
+              matches={}
+              for code in counts:
+                  if not code:continue
+                  hits={k:v[code] for k,v in maps.items() if code in v}
+                  if hits:matches[code]=hits
+              coverage[field]={'matched':len(matches),'nonempty_codes':sum(bool(x) for x in counts),'matches':matches,'missing':[k for k in counts if k and k not in matches]}
+          for name,obj in [('manifest',report),('codelists',maps),('structures',structures),('coverage',coverage)]:
+              (p/(name+'.json')).write_text(json.dumps(obj,ensure_ascii=False,indent=2))
+          print('METADATA_REPORT',json.dumps(report,ensure_ascii=False))
+          print('COVERAGE',json.dumps({k:{a:b for a,b in v.items() if a!='matches'} for k,v in coverage.items()},ensure_ascii=False))
+          print('SOURCE_MATCHES',json.dumps(coverage['source'],ensure_ascii=False))
+          print('STATUS_MATCHES',json.dumps(coverage['obs_status'],ensure_ascii=False))
+          print('INDICATOR_LABELS',json.dumps(coverage['indicator']['matches'],ensure_ascii=False))
+          assert maps
+          PY
+      - name: Independent code coverage check
+        run: |
+          python - <<'PY'
+          import json,pathlib,hashlib
+          p=pathlib.Path('staged');m=json.loads((p/'manifest.json').read_text());c=json.loads((p/'coverage.json').read_text());d=json.loads((p/'codelists.json').read_text())
+          hashes={hashlib.sha256(x.read_bytes()).hexdigest() for x in p.glob('*.xml')}
+          assert hashes=={v['sha256'] for v in m.values() if 'sha256' in v}
+          for field,v in c.items():
+              assert v['matched']==len(v['matches']) and v['matched']+len(v['missing'])==v['nonempty_codes']
+              assert all(d[k][code]==label for code,hits in v['matches'].items() for k,label in hits.items())
+          print('Exact-code diagnostic QA PASS; semantic review remains required')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb011-ilo-metadata
+          path: staged/
+          retention-days: 7
