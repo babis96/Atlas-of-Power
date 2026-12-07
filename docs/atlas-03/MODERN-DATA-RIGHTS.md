@@ -1,0 +1,4 @@
+# BIS and OECD statistics
+BIS: https://data.bis.org/help/legal — cite BIS, no implied endorsement, no additional charge for use of statistics; any translations are unofficial. Original English titles retained.
+OECD: https://www.oecd.org/en/about/terms-conditions.html — data reuse with attribution subject to source-specific exceptions. Annual national accounts of EU members collected via Eurostat questionnaires; ELSTAT/Eurostat acknowledged. Source methodology: https://www.oecd.org/en/data/insights/data-explainers/2024/03/tips-for-a-better-use-of-the-oecd-annual-national-accounts-statistics.html
+OECD records are current-price million EUR, not constant-price or percent GDP. Provisional observations retain their status. BIS borrower, lender, valuation, unit, break adjustment, frequency and observation flags remain in the data. Neither institution endorses Atlas of Power.
