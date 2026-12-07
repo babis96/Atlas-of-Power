@@ -1,0 +1,96 @@
+name: Atlas TB012 certified refugee settlement import
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-tb012-refugees.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: atlas-04-tb012-refugees
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb009-refugees-education-history
+          run-id: 47776400018
+          github-token: ${{ github.token }}
+          path: /tmp/refugees
+      - run: python tools/atlas_04_tb012_refugees.py --normalize /tmp/refugees/refugees.pdf
+      - name: Independent arithmetic and hierarchy reconciliation
+        run: |
+          python - <<'PY'
+          import json,collections
+          from pathlib import Path
+          d=json.loads(Path('docs/atlas-04/elstat_refugees_1923_table_iv_p22_b.json').read_text())
+          previous=json.loads(Path('docs/atlas-04/elstat_refugees_1923_table_iv_p22.json').read_text())
+          rows=collections.defaultdict(dict)
+          for s in d['series']:
+              x=s['observations'][0];a=x['attributes'];k=(a['province'],a['settlement'])
+              assert a['measure'] not in rows[k] and a['level']=='settlement'
+              assert a['administrative_level'] in {'municipality','commune'} and x['state']=='reported_value' and isinstance(x['value'],int)
+              assert a['table']=='IV' and a['pdf_page']==22 and x['year']==1923
+              rows[k][a['measure']]=x['value']
+          assert len(rows)==32 and len(d['series'])==92 and len(d['excluded'])==4
+          assert not set(rows)&{(x['dimensions']['province'],x['dimensions']['settlement']) for x in previous['series']}
+          for e in d['excluded']:
+              k=(e['province'],e['settlement']);assert e['measure'] not in rows[k]
+              raw=e['transcription_cells'][e['column']-1]
+              assert raw is None or raw.endswith('?')
+              rows[k][e['measure']]=0 if raw is None else int(raw[:-1])
+          for k,v in rows.items():assert v['Άρρενες']+v['Θήλεις']==v['Σύνολο']
+          measures=['Άρρενες','Θήλεις','Σύνολο']
+          for province,totals in {'Βονίτσης':[1133,1548,2681],'Μεσολογγίου':[1088,1591,2679]}.items():
+              assert [sum(v[m] for k,v in rows.items() if k[0]==province) for m in measures]==totals
+          old=[sum(x['printed_total'][i] for x in previous['province_checks']) for i in range(3)]
+          assert [old[i]+[1133,1548,2681][i]+[1088,1591,2679][i] for i in range(3)]==[3911,5178,9089]
+          print('INDEPENDENT_TABLE_ARITHMETIC_PASS',len(rows),len(d['series']))
+          PY
+      - name: Commit and register verified collection
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-04/elstat_refugees_1923_table_iv_p22_b.json
+          git commit -m 'MASTER TB-012: import 92 visually reviewed refugee settlement numeric cells'
+          python tools/atlas_04_tb012_refugees.py --register "$(git rev-parse HEAD)"
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json
+          git commit -m 'MASTER TB-012: register refugee settlement source with exact pinned provenance'
+      - name: Search and integration QA
+        run: |
+          node tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),a=require('./docs/atlas-02/search-core.js');
+          const r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json')),c=r.collections.find(x=>x.id==='elstat_refugees_1923_table_iv_p22_b'),rows=a.adapt(c,JSON.parse(fs.readFileSync('docs/'+c.path)));
+          assert.equal(rows.length,92);assert.equal(a.searchPage(rows,'Κατοχή',{limit:100}).total,2);assert.equal(a.searchPage(rows,'Μεσολόγγιον',{limit:100}).total,3);
+          console.log('TB012_COUNTS',JSON.stringify({rows:r.collections.reduce((n,x)=>n+x.count,0),collections:r.collections.length,sources:JSON.parse(fs.readFileSync('docs/atlas-02/sources.json')).entries.length,research:JSON.parse(fs.readFileSync('docs/atlas-02/research-intake.json')).entries.length}));
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json
+      - name: Real browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only independently verified fast-forward
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb012-refugees-normalized
+          path: docs/atlas-04/elstat_refugees_1923_table_iv_p22_b.json
+          retention-days: 7
