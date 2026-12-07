@@ -1,0 +1,84 @@
+name: Atlas TB025 issue evidence and OCR benchmark QA
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb025-ocr-qa.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: atlas-05-tb025-ocr-qa
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb024-licensed-visual-samples
+          run-id: 47803200765
+          github-token: ${{ github.token }}
+          path: /tmp/content
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb025-licensed-visual-samples
+          run-id: 47805397970
+          github-token: ${{ github.token }}
+          path: /tmp/new
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb025-licensed-tail-samples
+          run-id: 47806146887
+          github-token: ${{ github.token }}
+          path: /tmp/tail
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb025-licensed-tail2-samples
+          run-id: 47806453991
+          github-token: ${{ github.token }}
+          path: /tmp/tail2
+      - name: Validate gate and pinned real image evidence
+        run: |
+          mkdir -p staged
+          python tools/atlas_05_tb025_issue_gate.py
+          PYTHONPATH=tools python - <<'PY'
+          import json
+          from pathlib import Path
+          from atlas_05_tb025_issue_gate import assess,verify_sample_manifest
+          src={}
+          for directory,n in [('content',16),('new',16),('tail',8),('tail2',8)]:
+              v=verify_sample_manifest('/tmp/'+directory);assert len(v)==n and not set(src)&set(v)
+              src.update(v)
+          d=json.loads(Path('docs/atlas-05/tb025-content-review.json').read_text())
+          previous=json.loads(Path('docs/atlas-05/tb024-content-review.json').read_text())['observations']
+          patch=d['previous_observation_patch']
+          for x in previous:
+              if (x['item'],x['ordinal'])==(patch['item'],patch['ordinal']):x['segments']=patch['segments']
+          v=assess(previous+d['observations'],src)
+          assert v['certified_complete_issues']==0 and len(v['issue_intervals'])==3
+          assert {(r['date'],r['first'],r['last'],r['next_front']) for r in v['issue_intervals']}=={('1986-11-01',7,13,14),('1986-11-02',14,19,20),('2007-01-03',5,24,25)}
+          assert all('independent_human_review_missing' in r['blockers'] and 'terminal_page_evidence_missing' in r['blockers'] for r in v['issue_intervals'])
+          Path('staged/tb025-issue-evidence.json').write_text(json.dumps(v,ensure_ascii=False,indent=2))
+          print('TB025_REAL_EVIDENCE_CHECKSUMS_AND_GATE_PASS',len(src))
+          PY
+      - name: Install OCR dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-ell
+          pip install Pillow==11.1.0 numpy==2.2.3
+      - name: Reproduce body and rotation measurements
+        run: python tools/atlas_05_tb025_ocr_benchmark.py /tmp/content /tmp/new docs/atlas-05/tb025-ocr-references.json staged/tb025-ocr-benchmark.json
+      - run: node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python atlas_02_browser_qa.py -v
+      - run: git diff --exit-code -- data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-04/release-0.4.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb025-ocr-evidence
+          path: staged
+          retention-days: 7
