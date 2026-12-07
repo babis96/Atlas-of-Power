@@ -1,0 +1,109 @@
+{
+  "schema": 1,
+  "batch": "ATLAS-MASTER-TB-018",
+  "ilo": {
+    "run": 47792992437,
+    "state": "published",
+    "published_head": "aabf7fb66dad58874cb3cf8ecc651199dd905157",
+    "new_rows": 328185,
+    "census_rows": 480,
+    "shards": 74,
+    "flags": {
+      "U": 13850,
+      "B": 2591,
+      "blank": 311744
+    },
+    "raw_artifact": 16038064705,
+    "shards_artifact": 16044959678,
+    "notes_artifact": 16047776777,
+    "qa": "Exact original CSV, checksums, cross-shard keys, note dictionaries, Chromium and bounded worker; no physical Android test"
+  },
+  "refugees": {
+    "run": 47793524610,
+    "state": "published",
+    "head": "9d438ec7c2d9335f3f66ba711b4949e9e56afbea",
+    "original_artifact": 16039074910,
+    "pdf_sha256": "caff7c2cb72542429d8c014f1e1daabe6b44c52668ddd64609d87c9c0cf93ab8",
+    "new_rows": 105,
+    "new_settlements": 36,
+    "total_reviewed_settlements": 258,
+    "province_totals": {
+      "Θηβών": [
+        687,
+        807,
+        1494
+      ],
+      "Λεβαδείας": [
+        267,
+        309,
+        576
+      ]
+    },
+    "next": "Megaris province, PDF page 27 bottom left and continuation in right column; visually inspect complete province"
+  },
+  "clio": {
+    "audit_artifact": 16046416305,
+    "bulk_artifact": 16045221844,
+    "country_artifact": 16041669909,
+    "verified_workbook_hashes": 63,
+    "remaining_indicators": 62,
+    "remaining_cells": 3796,
+    "mineral": {
+      "indicators": 10,
+      "cells": 1220
+    },
+    "nonmineral": {
+      "indicators": 52,
+      "cells": 2576,
+      "current_cc0_indicators": 41,
+      "current_cc0_cells": 2122,
+      "original_version_license_verified": 0
+    },
+    "ratio_crosschecks": {
+      "source": "Country workbook, ccode 300, 1821–1959 inclusive",
+      "territory": "2012 boundaries, not contemporaneous historical borders",
+      "total_checks": 52,
+      "method": "Total livestock divided by total population; max absolute difference from publisher per-capita series",
+      "pairs": [
+        {
+          "total": "W2CS9J",
+          "per_capita": "SO62N5",
+          "years": 13,
+          "max_abs_difference": 3.857200634171942e-7
+        },
+        {
+          "total": "NKAQPL",
+          "per_capita": "BSS0NQ",
+          "years": 13,
+          "max_abs_difference": 0.0000019222918022920865
+        },
+        {
+          "total": "FHU70A",
+          "per_capita": "KRWHME",
+          "years": 13,
+          "max_abs_difference": 2.483293691374344e-7
+        },
+        {
+          "total": "W7GOD6",
+          "per_capita": "EPD5LB",
+          "years": 13,
+          "max_abs_difference": 7.205523426812022e-7
+        }
+      ],
+      "interpretation": "Internal arithmetic agreement, not independent historical accuracy. Source combines historical statistics and model-based extrapolation."
+    },
+    "publisher_sources": [
+      "https://clio-infra.eu/Indicators/CattleperCapita.html",
+      "https://clio-infra.eu/Indicators/TotalNumberofGoats.html",
+      "https://clio-infra.eu/Indicators/TotalGrossCentralGovernmentDebtasaPercentageofGDP.html"
+    ],
+    "next": "Retrieve exact original license or current licensed payload and compare values; don't infer license from title match. Prioritize cattle, goats, pigs, sheep and central-government debt; preserve model and modern-boundary caveats. Mineral conflicts remain staged."
+  },
+  "baseline": {
+    "rows": 493673,
+    "collections": 178,
+    "sources": 5711,
+    "research": 116
+  },
+  "persistent_regression_commit": "f9a2b87efc00b4d4394f3c0bc79574e190e07f96"
+}
