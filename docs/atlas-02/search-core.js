@@ -40,6 +40,15 @@ function adapt(c,d){
  case "wdi":for(const s of d.series)for(const x of s.observations){const titles={"NE.GDI.TOTL.CD":"Επενδύσεις","NV.IND.MANF.ZS":"Μεταποίηση","FS.AST.PRVT.GD.ZS":"Ιδιωτική πίστωση"};add(s.indicator+":"+x.year,(titles[s.indicator]||s.indicator)+" · "+x.year,(x.value??"μη διαθέσιμο")+" "+s.unit,s.source,{year:x.year,attribution:s.attribution,keywords:[s.indicator,"World Bank οικονομία"]})}break;
  case "sealit":for(const [i,x] of d.relations.entries())add(i,x.predicate.split("#").at(-1),x.subject+" — "+x.object,d.source,{attribution:d.attribution,rights:d.license,keywords:[x.member,x.graph,"ναυτιλία πλοίο SeaLiT"]});break;
  case "eie":for(const x of d.entries)add(x.url,x.title,"Βιογραφικός κατάλογος ΕΙΕ",x.url,{status:x.review_status,attribution:d.attribution,terms:d.terms,keywords:["βουλευτής βιογραφία"]});break;
+ case "press_candidate_compact":{
+  if(d.schema!==1||d.kind!=="newspaper_catalogue_candidate"||d.whole_issue_count!==null||d.ocr!==null||!Array.isArray(d.items)||d.items.length!==c.count||d.items.length>6000)throw Error("Invalid press candidates");
+  const seen=new Set();
+  for(const x of d.items){
+   if(!/^000114-3_\d+manifest$/.test(x.id)||seen.has(x.id)||x.oai_id!=="oai:searchculture.gr:/medusa/"+x.id||x.source_url!=="https://www.searchculture.gr/aggregator/edm/medusa/"+x.id||x.metadata_license!=="CC0-1.0"||x.whole_issue_verified!==false||x.fulltext_stored!==false)throw Error("Invalid candidate identity");
+   seen.add(x.id);
+   add(x.id,list(x.title).join(" / "),"Υποψήφιο τεκμήριο καταλόγου · "+list(x.dates).join(", ")+" · Πλήθος σελίδων και φύλλων άγνωστο · OCR μη διαθέσιμο",x.source_url,{year:list(x.dates)[0],rights:c.rights+" · "+list(x.item_rights).join("; "),terms:d.terms,attribution:"Δημόσια Κεντρική Βιβλιοθήκη Βέροιας / Μέδουσα / SearchCulture.gr",status:"newspaper_catalogue_candidate",keywords:["εφημερίδα τύπος",x.oai_id,...list(x.types)]});
+  }
+ }break;
  case "press_page_compact":{
   const host=(u,h)=>{try{const p=new URL(u);return p.protocol==="https:"&&p.host===h&&!p.username&&!p.password}catch{return false}};
   if(d.schema!==1||d.kind!=="declared_page_resource"||d.metadata_rights!=="CC0-1.0"||d.whole_issue_count!==null||d.ocr!==null||JSON.stringify(d.fields)!==JSON.stringify(["resource_sha256","resource_url"])||!Array.isArray(d.rows)||d.rows.length!==c.count||d.rows.length>6000||!host(d.manifest_url,"medusa.libver.gr")||!host(d.catalogue_url,"www.searchculture.gr"))throw Error("Invalid press metadata");
