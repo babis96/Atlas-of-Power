@@ -1,0 +1,61 @@
+name: Atlas TB023 coverage rights and OCR diagnostic QA
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb023-coverage.yml']
+permissions:
+  contents: read
+concurrency:
+  group: atlas-05-tb023-coverage
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - run: git fetch --no-tags origin greek-press-archive
+      - name: Reproduce coverage and rights audit
+        run: |
+          python tools/atlas_05_tb023_coverage.py
+          git worktree add --detach /tmp/atlas-press 906b7733a9c76114e1c9f7ce08bf33e80acf2cde
+      - name: Install bounded licensed OCR dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-ell tesseract-ocr-eng
+          pip install Pillow==11.1.0
+      - name: Licensed native OCR diagnostics
+        run: python tools/atlas_05_tb023_ocr_pilot.py /tmp/atlas-press/research/greek_press
+      - name: Validate metadata coverage and release protections
+        run: |
+          python - <<'PY'
+          import json,subprocess
+          from pathlib import Path
+          c=json.loads(Path('staged/tb023-coverage.json').read_text())
+          o=json.loads(Path('staged/tb023-ocr-pilot.json').read_text())
+          assert c['registry_counts']['press_rows']==27449
+          assert c['catalogue_review']['records']==755
+          assert c['verified_whole_issues'] is None and c['indexed_ocr_rows']==0
+          assert o['verified_issue_boundaries']==0 and len(o['samples'])<=3
+          assert o['attribution']['license']=='https://creativecommons.org/licenses/by/4.0/'
+          assert all(not x.get('verified_issue_boundary',False) for x in o['samples'])
+          d=json.loads(Path('docs/atlas-04/release-0.4.json').read_text())
+          for path,blob in d['blobs'].items():
+              assert subprocess.check_output(['git','rev-parse',d['certified_candidate']+':'+path],text=True).strip()==blob
+          print('ATLAS_05_COVERAGE_DIAGNOSTICS_PASS')
+          PY
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          python tools/atlas_research_intake.py
+          python tools/atlas_02_snapshot_sync.py --inventory
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb023-coverage-ocr
+          path: |
+            staged/tb023-coverage.json
+            staged/tb023-ocr-pilot.json
+          retention-days: 7
