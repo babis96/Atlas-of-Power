@@ -49,7 +49,17 @@ function adapt(c,d){
  }
  return out;
 }
-function searchPage(rows,query,options={}){
+const rowText=x=>fold([x.id,x.label,x.detail,x.keywords,x.status,x.attribution,x.year].join(" "));
+// Exact substring semantics, without tokenization or dropping punctuation.
+// A failed budget check discards the whole index; callers retain the original rows.
+function prepareSearch(rows,maxChars=4000000){
+ if(!Number.isSafeInteger(maxChars)||maxChars<0)throw Error("Invalid index budget");
+ const text=[];let chars=0;
+ for(const x of rows){const s=rowText(x);chars+=s.length;if(chars>maxChars)return null;text.push(s)}
+ return {rows,text,chars};
+}
+function searchPage(rows,query,options={},index=null){
+ if(index!==null&&(index.rows!==rows||index.text.length!==rows.length))throw Error("Index mismatch");
  const q=fold(query),terms=q.split(/\s+/).filter(Boolean);
  if(q.length<2)return {total:0,results:[]};
  const from=options.from==null||options.from===""?null:Number(options.from),to=options.to==null||options.to===""?null:Number(options.to);
@@ -59,11 +69,12 @@ function searchPage(rows,query,options={}){
  if(!Number.isSafeInteger(offset)||offset<0)throw Error("Invalid offset");
  const results=[];let total=0;
  const end=Math.floor(offset+limit);
- for(const x of rows){
+ for(let i=0;i<rows.length;i++){
+  const x=rows[i];
   if(options.collection&&x.collection!==options.collection)continue;
   if(options.status&&x.status!==options.status)continue;
   if(from!==null||to!==null){if(x.year===null)continue;if(from!==null&&(x.end??x.year)<from)continue;if(to!==null&&x.year>to)continue}
-  const hay=fold([x.id,x.label,x.detail,x.keywords,x.status,x.attribution,x.year].join(" "));
+  const hay=index?index.text[i]:rowText(x);
   if(!terms.every(t=>hay.includes(t)))continue;
   if(total>=offset&&total<end)results.push(x);
   total++;
@@ -71,5 +82,5 @@ function searchPage(rows,query,options={}){
  return {total,results};
 }
 function search(rows,query,options={}){return searchPage(rows,query,options).results;}
-const api={fold,parse,adapt,search,searchPage};if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.Atlas02=api;
+const api={fold,parse,adapt,search,searchPage,prepareSearch};if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.Atlas02=api;
 })(globalThis);
