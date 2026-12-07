@@ -1,0 +1,112 @@
+name: Atlas TB021 certified press metadata publication
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb021-press.yml']
+permissions:
+  contents: write
+concurrency:
+  group: atlas-05-tb021-press
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: git fetch --no-tags origin greek-press-archive
+      - name: Stage metadata and pinned registry
+        run: |
+          python tools/atlas_05_tb021_press_pages.py prepare
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-05
+          git commit -m 'MASTER TB-021: stage 23400 catalogue page references'
+          python tools/atlas_05_tb021_press_pages.py register
+          python tools/atlas_05_tb021_stage_adapter.py
+          node tools/atlas_04_tb019_prefilter.cjs
+          git add docs/atlas-02
+          git commit -m 'MASTER TB-021: register page metadata and rebuild exact filter'
+      - name: Independent source equality, checksums and regression
+        run: |
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          python tools/atlas_research_intake.py
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python - <<'PY'
+          import json,hashlib,subprocess
+          from pathlib import Path
+          m=json.loads(Path('docs/atlas-05/press-pages-manifest.json').read_text())
+          seen=set()
+          for c in m['collections']:
+              raw=subprocess.check_output(['git','show',m['upstream_commit']+':'+c['source_path']])
+              assert hashlib.sha256(raw).hexdigest()==c['source_sha256']
+              b=Path(c['path']).read_bytes()
+              assert hashlib.sha256(b).hexdigest()==c['sha256']
+              d=json.loads(b)
+              assert d['ocr'] is None and d['whole_issue_count'] is None
+              assert d['metadata_rights']=='CC0-1.0'
+              assert {r[1] for r in d['rows']}=={json.loads(l)['resource_url'] for l in raw.splitlines() if l.strip()}
+              for key,url in d['rows']:
+                  assert key==hashlib.sha256(url.encode()).hexdigest() and url not in seen
+                  seen.add(url)
+          assert len(seen)==23400
+          print('INDEPENDENT_PAGE_EQUALITY_PASS',len(seen))
+          PY
+      - name: Chromium parity and bounded cache benchmark
+        run: |
+          git show "$GITHUB_SHA:docs/atlas-02/search-worker.js" > docs/atlas-02/search-worker-baseline.js
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('docs/atlas-02/search-worker-baseline.js')
+          s=p.read_text().replace('if(await skipCollection(collection,query,options)){','if(false){')
+          p.write_text(s)
+          PY
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python tools/atlas_04_tb019_benchmark.py
+          python atlas_02_browser_qa.py -v
+          python - <<'PY'
+          import functools,threading
+          from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
+          from playwright.sync_api import sync_playwright
+          server=ThreadingHTTPServer(('127.0.0.1',0),functools.partial(SimpleHTTPRequestHandler,directory='docs'))
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          try:
+              with sync_playwright() as p:
+                  b=p.chromium.launch()
+                  page=b.new_page(viewport={'width':320,'height':700},is_mobile=True)
+                  page.goto(f'http://127.0.0.1:{server.server_port}/atlas-02/')
+                  page.wait_for_function("!document.querySelector('#submit').disabled")
+                  page.locator('#collection').select_option('press_pages_713')
+                  page.locator('#evidence').select_option('page_reference_only')
+                  page.locator('#q').fill('Ημερήσια')
+                  page.locator('#submit').click()
+                  page.wait_for_function("!document.querySelector('#submit').disabled")
+                  assert '165 αποτελέσματα' in page.locator('#status').inner_text()
+                  assert page.locator('#results article').count()==30
+                  assert 'Φύλλο μη πιστοποιημένο' in page.locator('#results article').first.inner_text()
+                  page.locator('#from').fill('1986')
+                  page.locator('#submit').click()
+                  page.wait_for_function("!document.querySelector('#submit').disabled")
+                  assert '0 αποτελέσματα' in page.locator('#status').inner_text()
+                  b.close()
+          finally:server.shutdown();server.server_close()
+          print('PRESS_BROWSER_PASS')
+          PY
+          rm docs/atlas-02/search-worker-baseline.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb021-search-benchmark
+          path: staged/tb019-search-benchmark.json
+          retention-days: 7
+      - name: Publish only independently verified fast-forward
+        run: |
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-04/release-0.4.json
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
