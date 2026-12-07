@@ -14,6 +14,7 @@ from atlas_05_tb037_ocr_calibration import variants,recognize
 def main(out):
     selftest()
     r=json.loads(Path("docs/atlas-05/tb035-polytonic-holdout.json").read_text())
+    pinned_sha256={"geniki-1825-body":"8d91da30e31d6cf76f7630717c210cd218dd6d2e92d0cc9e77ed01a7259e69a6","chronika-1825-body":"d8db85a8221ebc8830e0425bf03dfb0455e08b55234d65e257da35789fbcef35"}
     rows=[];acquisition=[]
     for ref in r["samples"]:
         req=urllib.request.Request(ref["url"],headers={"User-Agent":"AtlasOfPower historical OCR research/0.5 (bounded public domain sample)"})
@@ -21,7 +22,8 @@ def main(out):
             with urllib.request.urlopen(req,timeout=30) as f:
                 assert f.status==200 and f.headers.get_content_type()=="image/jpeg"
                 b=f.read(4*1024*1024+1)
-            assert len(b)<=4*1024*1024 and hashlib.sha1(b).hexdigest()==ref["sha1"]
+            assert len(b)<=4*1024*1024 and hashlib.sha256(b).hexdigest()==pinned_sha256[ref["id"]]
+            if ref.get("sha1"):assert hashlib.sha1(b).hexdigest()==ref["sha1"]
             with Image.open(BytesIO(b)) as im:
                 assert list(im.size)==ref["size"]
                 w,h=im.size
