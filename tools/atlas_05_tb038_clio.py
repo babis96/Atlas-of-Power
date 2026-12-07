@@ -10,7 +10,7 @@ def main(directory):
     report={"state":"not_retrieved","url":URL,"pid":"hdl:10622/KICLW5","version":"V1","author":"Jonathan Fink-Jensen","rights":"CC0 1.0","terms":"https://datasets.iisg.amsterdam/file.xhtml?fileId=214&version=1.0"}
     try:
         req=urllib.request.Request(URL,headers={"User-Agent":"AtlasOfPower research/0.5 (public Dataverse file)"})
-        with urllib.request.urlopen(req,timeout=30) as f:
+        with urllib.request.urlopen(req,timeout=60) as f:
             report.update(http_status=f.status,content_type=f.headers.get_content_type(),final_url=f.geturl())
             b=f.read(2*1024*1024+1)
         if len(b)>2*1024*1024:raise ValueError("size limit")
