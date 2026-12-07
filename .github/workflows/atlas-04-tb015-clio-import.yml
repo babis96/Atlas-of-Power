@@ -1,0 +1,103 @@
+name: Atlas TB015 certified Clio pilot import
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-tb015-clio-import.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: atlas-04-tb015-clio-import
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb012-clio-cells
+          run-id: 47781643741
+          github-token: ${{ github.token }}
+          path: /tmp/clio/cells
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb014-clio-bulk-reconciled
+          run-id: 47786219327
+          github-token: ${{ github.token }}
+          path: /tmp/clio/bulk
+      - run: pip install openpyxl==3.1.5
+      - run: python tools/atlas_04_tb015_clio_import.py --normalize /tmp/clio
+      - name: Independent XML cell and metadata digest QA
+        run: |
+          python - <<'PY'
+          import json,math,hashlib,zipfile,xml.etree.ElementTree as ET
+          from pathlib import Path
+          p=Path('/tmp/clio');total=0
+          for domain in ('political','social'):
+              d=json.loads(Path('docs/atlas-04/clio_'+domain+'_tb015.json').read_text())
+              assert d['counts']['rows']==sum(len(s['observations']) for s in d['series'])
+              assert d['counts']['rows']==(251 if domain=='political' else 278)
+              for s in d['series']:
+                  key=s['indicator'].split(':')[1];prov=s['provenance'];raw=p/'bulk'/(key+'.xlsx')
+                  assert hashlib.sha256(raw.read_bytes()).hexdigest()==prov['compact_sha256']
+                  with zipfile.ZipFile(raw) as z:
+                      root=ET.fromstring(z.read('xl/worksheets/sheet1.xml'))
+                      cells={c.attrib['r']:c.find('{*}v').text for c in root.findall('.//{*}sheetData/{*}row/{*}c') if c.find('{*}v') is not None}
+                  for x in s['observations']:
+                      assert float(cells[x['source_cell']])==x['value']
+                      assert 1821<=x['year']<=1959 and x['state'] in {'historical_reconstruction','estimated_value'}
+                      assert all(math.isclose(x['value'],x['attributes'][k],rel_tol=1e-6,abs_tol=1e-9) for k in ['aggregate_wide_value','aggregate_long_value','compact_long_value'])
+                  for x in s['excluded_source_codes']:
+                      assert float(cells[x['cell']])==x['raw'] and x['raw'] in (-66,-77,-88)
+                  total+=len(s['observations'])
+          assert total==529
+          print('INDEPENDENT_CLIO_CELL_QA_PASS',total)
+          PY
+      - name: Commit and register reviewed series
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-04/clio_political_tb015.json docs/atlas-04/clio_social_tb015.json
+          git commit -m 'MASTER TB-015: import 529 verified Clio historical numeric cells'
+          python tools/atlas_04_tb015_clio_import.py --register "$(git rev-parse HEAD)"
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json
+          git commit -m 'MASTER TB-015: register Clio pilot with exact source and rights provenance'
+      - name: Integration and search QA
+        run: |
+          node tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),a=require('./docs/atlas-02/search-core.js');
+          const r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          for(const [id,n,q] of [['clio_political_tb015',251,'Polity'],['clio_social_tb015',278,'poverty']]){
+            const c=r.collections.find(x=>x.id===id),rows=a.adapt(c,JSON.parse(fs.readFileSync('docs/'+c.path)));assert.equal(rows.length,n);
+            const index=a.prepareSearch(rows,4000000);assert.deepEqual(a.searchPage(rows,q,{limit:100},index),a.searchPage(rows,q,{limit:100}));assert.ok(a.searchPage(rows,q,{limit:100}).total>0);
+          }
+          console.log('TB015_COUNTS',JSON.stringify({rows:r.collections.reduce((n,x)=>n+x.count,0),collections:r.collections.length,sources:JSON.parse(fs.readFileSync('docs/atlas-02/sources.json')).entries.length,research:JSON.parse(fs.readFileSync('docs/atlas-02/research-intake.json')).entries.length}));
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json
+      - name: Real browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only independently verified fast-forward
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb015-clio-normalized
+          path: docs/atlas-04/clio_*_tb015.json
+          retention-days: 7
