@@ -85,3 +85,15 @@ for(const [id,url] of Object.entries(geo.sources))assert.equal(geoSources.get(id
 assert.ok(searchPage(all,"δάνειο",{collection:"geopolitics",from:1824,to:1825,limit:100}).results.some(x=>x.id==="geopolitics:loan-1824"));
 assert.ok(searchPage(all,"Διεθνής Οικονομική Επιτροπή",{collection:"geopolitics",from:1898,to:1898,limit:100}).results.some(x=>x.id==="geopolitics:ifc-1898"));
 assert.ok(searchPage(all,"TIAS 1786",{collection:"geopolitics",from:1948,to:1948,limit:100}).results.some(x=>x.id==="geopolitics:erp-agreement-1948"));
+
+const fiscal=JSON.parse(fs.readFileSync(path.join(root,"atlas-03/eurostat-fiscal.json"),"utf8"));
+assert.equal(counts.eurostat_fiscal,62);
+for(const s of fiscal.series){
+ assert.equal(s.observations.length,31);
+ assert.equal(new Set(s.observations.map(x=>x.year)).size,31);
+ assert.ok(s.observations.every(x=>Number.isFinite(x.value)&&x.state==="reported_value"));
+ const ref=sources.entries.find(x=>x.id==="eurostat_fiscal:"+s.indicator);
+ assert.equal(ref.url,s.source);
+}
+assert.ok(searchPage(all,"χρέος",{collection:"eurostat_fiscal",from:2020,to:2020,limit:100}).results.some(x=>x.detail.includes("209.4")));
+assert.ok(searchPage(all,"gov_10dd_edpt1:B9:2025",{collection:"eurostat_fiscal",limit:100}).results.some(x=>x.detail.startsWith("2 ")));
