@@ -1,0 +1,117 @@
+name: Atlas TB010 historical population and trade acquisition
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-tb010-historical-dataverse.yml']
+permissions:
+  contents: read
+concurrency:
+  group: atlas-04-tb010-historical-dataverse
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Acquire public Dataverse files and inspect workbook structure
+        run: |
+          mkdir -p staged
+          python - <<'PY'
+          import hashlib, json, pathlib, urllib.parse, urllib.request, urllib.error, zipfile, io, re, xml.etree.ElementTree as ET
+          base='https://edatos.consorciomadrono.es'
+          out=pathlib.Path('staged')
+          specs={'population':('10.21950/2A6DQS','greece_1830-1938_FTWPHD_2023_v01.xlsx'),'trade':('10.21950/GLPN1F','greece_1849_1938_FTWTHD_201710_v01.xlsx')}
+          def get(url,limit):
+              req=urllib.request.Request(url,headers={'User-Agent':'Atlas-of-Power historical statistical research'})
+              with urllib.request.urlopen(req,timeout=35) as f:
+                  raw=f.read(limit+1)
+              assert 0<len(raw)<=limit
+              return raw
+          def safe_xml(raw):
+              assert b'<!DOCTYPE' not in raw and b'<!ENTITY' not in raw
+              return ET.fromstring(raw)
+          def inspect(raw):
+              with zipfile.ZipFile(io.BytesIO(raw)) as z:
+                  assert sum(x.file_size for x in z.infolist())<25000000
+                  ns={'s':'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
+                  strings=[]
+                  if 'xl/sharedStrings.xml' in z.namelist():
+                      for item in safe_xml(z.read('xl/sharedStrings.xml')).findall('s:si',ns):
+                          strings.append(''.join(x.text or '' for x in item.findall('.//s:t',ns)))
+                  wb=safe_xml(z.read('xl/workbook.xml'))
+                  rels=safe_xml(z.read('xl/_rels/workbook.xml.rels'))
+                  targets={x.attrib['Id']:x.attrib['Target'] for x in rels}
+                  sheets=[]
+                  for s in wb.findall('s:sheets/s:sheet',ns):
+                      rid=s.attrib['{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id']
+                      target=targets[rid];target=target.lstrip('/') if target.startswith('/') else 'xl/'+target
+                      assert target.startswith('xl/worksheets/') and '..' not in target
+                      ws=safe_xml(z.read(target));rows=[];numeric=0;formula=0
+                      for row in ws.findall('s:sheetData/s:row',ns):
+                          cells={}
+                          for c in row.findall('s:c',ns):
+                              v=c.find('s:v',ns);t=c.attrib.get('t','n')
+                              if c.find('s:f',ns) is not None:formula+=1
+                              if v is not None and v.text is not None:
+                                  val=strings[int(v.text)] if t=='s' else v.text
+                                  if t=='n':numeric+=1
+                              elif t=='inlineStr':val=''.join(x.text or '' for x in c.findall('.//s:t',ns))
+                              else:continue
+                              cells[c.attrib['r']]={'value':val,'type':t,'formula':c.find('s:f',ns) is not None}
+                          if cells:rows.append(cells)
+                      sheets.append({'sheet':s.attrib['name'],'nonempty_rows':len(rows),'numeric_cells_including_headers':numeric,'formula_cells':formula,'rows':rows})
+                  return sheets
+          report={}
+          for key,(doi,filename) in specs.items():
+              url=base+'/api/datasets/:persistentId/?'+urllib.parse.urlencode({'persistentId':'doi:'+doi})
+              try:
+                  meta=get(url,4000000);data=json.loads(meta)['data'];v=data['latestVersion']
+                  assert data['persistentUrl'].lower().endswith(doi.lower())
+                  license=v.get('license') or {}
+                  assert 'creativecommons.org/licenses/by/4.0' in license.get('uri','').lower() or license.get('name','').lower()=='cc by 4.0',license
+                  chosen=[f for f in v['files'] if not f.get('restricted') and f['dataFile']['filename']==filename]
+                  assert len(chosen)==1
+                  f=chosen[0]['dataFile'];fileurl=base+'/api/access/datafile/'+str(f['id'])+'?format=original'
+                  raw=get(fileurl,2000000);checksum=f.get('checksum') or {}
+                  if checksum.get('type','').upper()=='MD5':assert hashlib.md5(raw).hexdigest()==checksum['value'].lower()
+                  elif checksum.get('type','').upper()=='SHA-256':assert hashlib.sha256(raw).hexdigest()==checksum['value'].lower()
+                  else:raise ValueError('unrecognized source checksum')
+                  sheets=inspect(raw)
+                  (out/(key+'.xlsx')).write_bytes(raw)
+                  (out/(key+'-metadata.json')).write_bytes(meta)
+                  (out/(key+'-cells.json')).write_text(json.dumps(sheets,ensure_ascii=False,indent=2))
+                  report[key]={'doi':doi,'url':fileurl,'file_id':f['id'],'license':license,'sha256':hashlib.sha256(raw).hexdigest(),'source_checksum':checksum,'sheets':[{k:v for k,v in s.items() if k!='rows'} for s in sheets],'state':'retrieved_review_required'}
+                  print(key,json.dumps(report[key],ensure_ascii=False))
+                  for s in sheets:
+                      print('sample',key,s['sheet'],json.dumps(s['rows'][:6],ensure_ascii=False)[:4000])
+              except urllib.error.HTTPError as e:
+                  report[key]={'doi':doi,'state':'http_error','http':e.code}
+                  if e.code in (401,403,429):break
+              except Exception as e:
+                  report[key]={'doi':doi,'state':'failed','error':str(e)[:500]}
+          (out/'manifest.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
+          print(json.dumps(report,ensure_ascii=False))
+          assert any(x['state']=='retrieved_review_required' for x in report.values())
+          PY
+      - name: Independent checksum and structure QA
+        run: |
+          python - <<'PY'
+          import json,hashlib,zipfile
+          from pathlib import Path
+          p=Path('staged');m=json.loads((p/'manifest.json').read_text())
+          for k,v in m.items():
+              if v['state']!='retrieved_review_required':continue
+              assert hashlib.sha256((p/(k+'.xlsx')).read_bytes()).hexdigest()==v['sha256']
+              assert zipfile.is_zipfile(p/(k+'.xlsx'))
+              sheets=json.loads((p/(k+'-cells.json')).read_text())
+              assert len(sheets)==len(v['sheets']) and any(s['numeric_cells_including_headers']>0 for s in sheets)
+              assert all(len(s['rows'])==s['nonempty_rows'] for s in sheets)
+          print('Historical workbook acquisition QA PASS; numeric interpretation pending')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb010-historical-dataverse
+          path: staged/
+          retention-days: 7
