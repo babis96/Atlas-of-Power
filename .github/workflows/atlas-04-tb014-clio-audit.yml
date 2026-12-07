@@ -1,0 +1,44 @@
+name: Atlas TB014 bulk Clio audit
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-tb014-clio-audit.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: atlas-04-tb014-clio-audit
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb012-clio-cells
+          run-id: 47781643741
+          github-token: ${{ github.token }}
+          path: /tmp/cells
+      - run: pip install openpyxl==3.1.5
+      - run: python tools/atlas_04_tb014_clio_audit.py /tmp/cells/cells.json staged --limit 67
+      - name: Independent digest verification
+        run: |
+          python - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          p=Path('staged');inv=json.loads((p/'inventory.json').read_text());r=json.loads((p/'report.json').read_text())
+          assert len(inv)==67 and sum(x['rows'] for x in inv)==4339
+          for key,x in r.items():
+              for suffix,field in [('-page.html','page_sha256'),('.xlsx','compact_sha256'),('-datacite.json','metadata_sha256')]:
+                  if field in x:assert hashlib.sha256((p/(key+suffix)).read_bytes()).hexdigest()==x[field]
+          print('STAGING_DIGEST_QA_PASS',len(r))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb014-clio-bulk-audit
+          path: staged/
+          retention-days: 7
