@@ -22,8 +22,14 @@ jobs:
           run-id: 47781643741
           github-token: ${{ github.token }}
           path: /tmp/cells
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb014-clio-bulk-audit
+          run-id: 47785563773
+          github-token: ${{ github.token }}
+          path: /tmp/pages
       - run: pip install openpyxl==3.1.5
-      - run: python tools/atlas_04_tb014_clio_audit.py /tmp/cells/cells.json staged --limit 67
+      - run: python tools/atlas_04_tb014_clio_audit.py /tmp/cells/cells.json staged --limit 67 --archived-pages /tmp/pages
       - name: Independent digest verification
         run: |
           python - <<'PY'
@@ -39,6 +45,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: tb014-clio-bulk-audit
+          name: tb014-clio-bulk-reconciled
           path: staged/
           retention-days: 7
