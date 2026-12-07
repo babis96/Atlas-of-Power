@@ -1,0 +1,101 @@
+name: Atlas TB015 bounded persistent cache experiment
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-04-tb015-local-cache.yml']
+permissions:
+  contents: read
+concurrency:
+  group: atlas-04-tb015-local-cache
+  cancel-in-progress: false
+jobs:
+  benchmark:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Test persistent raw snapshot storage on real Chromium
+        run: |
+          mkdir -p staged
+          python - <<'PY'
+          import functools,json,threading,hashlib
+          from pathlib import Path
+          from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
+          from playwright.sync_api import sync_playwright
+          registry=json.loads(Path('docs/atlas-02/collections.json').read_text())
+          cap=16*1024*1024
+          selected=[];size=0
+          for c in sorted(registry['collections'],key=lambda x:x['count'],reverse=True):
+              raw=(Path('docs')/c['path']).read_bytes()
+              if c['count']>24000 or len(raw)>4*1024*1024 or size+len(raw)>cap:continue
+              assert hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()==c['blob']
+              selected.append(c);size+=len(raw)
+              if len(selected)==8:break
+          assert len(selected)==8
+          server=ThreadingHTTPServer(('127.0.0.1',0),functools.partial(SimpleHTTPRequestHandler,directory=str(Path('docs').resolve())))
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          with sync_playwright() as pw:
+              browser=pw.chromium.launch()
+              context=browser.new_context(viewport={'width':320,'height':700},is_mobile=True,has_touch=True)
+              page=context.new_page();url=f'http://127.0.0.1:{server.server_port}/atlas-02/'
+              page.goto(url)
+              code="""async ({selected,phase})=>{
+                const cache=await caches.open('atlas-tb015-experiment-v1');
+                const enc=new TextEncoder(),dec=new TextDecoder();
+                async function hash(bytes){
+                  const header=enc.encode('blob '+bytes.byteLength+'\\0');
+                  const all=new Uint8Array(header.length+bytes.byteLength);all.set(header);all.set(new Uint8Array(bytes),header.length);
+                  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-1',all)),x=>x.toString(16).padStart(2,'0')).join('');
+                }
+                let results=[],size=0,peakRows=0;
+                for(const c of selected){
+                  const key=new URL('../'+c.path,location.href);key.searchParams.set('atlas_blob',c.blob);
+                  const t=performance.now();
+                  let response;
+                  if(phase==='network'){
+                    response=await fetch('../'+c.path,{cache:'no-store'});
+                    if(!response.ok)throw Error('network');
+                  }else{
+                    response=await cache.match(key.href);if(!response)throw Error('cache miss');
+                  }
+                  const bytes=await response.arrayBuffer();
+                  if(await hash(bytes)!==c.blob)throw Error('blob mismatch');
+                  size+=bytes.byteLength;if(size>16777216)throw Error('cap');
+                  if(phase==='network')await cache.put(key.href,new Response(bytes));
+                  const rows=Atlas02.adapt(c,Atlas02.parse(dec.decode(bytes),c.adapter));
+                  if(rows.length!==c.count||rows.length>24000)throw Error('row cap');
+                  peakRows=Math.max(peakRows,rows.length);
+                  const query=rows[0].id;
+                  const found=Atlas02.searchPage(rows,query,{limit:30});
+                  results.push({id:c.id,bytes:bytes.byteLength,rows:rows.length,total:found.total,ids:found.results.map(x=>x.id),ms:Math.round(performance.now()-t)});
+                }
+                if((await cache.keys()).length!==selected.length)throw Error('unexpected cache keys');
+                // A stale blob must not be used, even if the collection path matches.
+                const bad=new URL('../'+selected[0].path,location.href);bad.searchParams.set('atlas_blob','0000000000000000000000000000000000000000');
+                if(await cache.match(bad.href))throw Error('stale version hit');
+                return {size,peakRows,results};
+              }"""
+              cold=page.evaluate(code,{'selected':selected,'phase':'network'})
+              page.reload();page.wait_for_function('typeof Atlas02 !== "undefined"')
+              context.set_offline(True)
+              warm=page.evaluate(code,{'selected':selected,'phase':'cache'})
+              context.set_offline(False)
+              assert cold['size']==warm['size']==size
+              assert cold['peakRows']==warm['peakRows']<=24000
+              for a,b in zip(cold['results'],warm['results']):
+                  assert {k:v for k,v in a.items() if k!='ms'}=={k:v for k,v in b.items() if k!='ms'}
+              assert page.evaluate("caches.delete('atlas-tb015-experiment-v1')")
+              context.close();browser.close()
+          server.shutdown();server.server_close()
+          result={'collections':len(selected),'rows':sum(c['count'] for c in selected),'bytes':size,'peak_rows_per_collection':cold['peakRows'],'network_ms':sum(x['ms'] for x in cold['results']),'offline_cache_ms':sum(x['ms'] for x in warm['results']),'cold':cold,'warm':warm,'scope':'experimental only; browser disk Cache API, sequential processing; heap/RSS not measured; no production changes'}
+          Path('staged/cache-benchmark.json').write_text(json.dumps(result,ensure_ascii=False,indent=2))
+          print('CACHE_BENCHMARK',json.dumps({k:v for k,v in result.items() if k not in ('cold','warm')}))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tb015-local-cache-benchmark
+          path: staged/cache-benchmark.json
+          retention-days: 7
