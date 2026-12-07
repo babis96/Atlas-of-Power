@@ -40,7 +40,7 @@ jobs:
           from pathlib import Path
           p=Path('/tmp/clio');total=0
           for domain in ('social',):
-              d=json.loads(Path('docs/atlas-04/clio_'+domain+'_tb015.json').read_text())
+              d=json.loads(Path('docs/atlas-04/clio_'+domain+'_tb016.json').read_text())
               assert d['counts']['rows']==sum(len(s['observations']) for s in d['series'])
               assert d['counts']['rows']==3
               for s in d['series']:
@@ -52,7 +52,7 @@ jobs:
                   for x in s['observations']:
                       assert float(cells[x['source_cell']])==x['value']
                       assert 1821<=x['year']<=1959 and x['state'] in {'historical_reconstruction','estimated_value'}
-                      assert all(math.isclose(x['value'],x['attributes'][k],rel_tol=1e-6,abs_tol=1e-9) for k in ['aggregate_wide_value','aggregate_long_value','compact_long_value'])
+                      assert all(math.isclose(x['value'],x['attributes'][k],rel_tol=1e-6,abs_tol=1e-9) for k in ['aggregate_wide_value','aggregate_long_value','compact_long_value','urbanization_ratio_crosscheck'])
                   for x in s['excluded_source_codes']:
                       assert float(cells[x['cell']])==x['raw'] and x['raw'] in (-66,-77,-88)
                   total+=len(s['observations'])
