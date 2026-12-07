@@ -1,0 +1,50 @@
+name: Atlas 0.3 economic acquisition
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths:
+      - 'tools/atlas_03_collect_wdi.py'
+      - 'tools/atlas_03_collect_seemhn.py'
+      - '.github/workflows/atlas-03-economic-acquisition.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: atlas-03-economic-acquisition
+  cancel-in-progress: false
+jobs:
+  wdi:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python tools/atlas_03_collect_wdi.py --out staged-wdi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atlas-03-wdi-staged
+          path: staged-wdi/
+          retention-days: 7
+          if-no-files-found: warn
+  seemhn:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install openpyxl==3.1.5
+      - run: python tools/atlas_03_collect_seemhn.py --out staged-seemhn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atlas-03-seemhn-staged
+          path: staged-seemhn/
+          retention-days: 7
+          if-no-files-found: warn
