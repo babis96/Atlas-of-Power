@@ -78,6 +78,18 @@ class Atlas02Browser(unittest.TestCase):
         text=self.page.locator("#results").inner_text()
         self.assertIn("86000000000 EUR",text)
         self.assertIn("61900000000 EUR",text)
+    def test_expanded_economic_states(self):
+        self.query("GR7A_M:1949-12","seemhn_monthly_7","1949","1949")
+        result=self.page.locator("#results").inner_text()
+        self.assertIn("1858613000",result)
+        self.assertIn("ρητή εκτίμηση",result)
+        self.query("B1GQ:2025","oecd_national_accounts","2025","2025","provisional_value")
+        self.assertEqual(self.page.locator("#results article").count(),1)
+        self.assertIn("provisional_value",self.page.locator("#results").inner_text())
+        self.query("GR1A_M","seemhn_monthly_1","1842","1842","not_applicable_or_not_calculated")
+        self.assertGreater(self.page.locator("#results article").count(),0)
+        self.assertIn("not_applicable_or_not_calculated",self.page.locator("#results").inner_text())
+        self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
     def test_empty(self):
         self.query("zzzz-no-match","eie")
         self.assertEqual(self.page.locator("#results article").count(),0)
