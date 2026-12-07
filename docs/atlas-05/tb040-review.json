@@ -1,0 +1,123 @@
+{
+  "schema": 1,
+  "batch": "ATLAS-MASTER-TB-040",
+  "state": "review_not_release",
+  "baseline": {
+    "rows": 525533,
+    "collections": 272,
+    "sources": 14185,
+    "research": 183,
+    "settlements": 1170,
+    "certification_run": 47919755257
+  },
+  "ocr": {
+    "acquisition_runs": [
+      47921448565,
+      47922009465
+    ],
+    "image_artifacts": [
+      16103968343,
+      16106120899
+    ],
+    "images_retrieved": 11,
+    "excluded_prior_sha1": 3,
+    "excluded_non_greek": 1,
+    "unscored": 1,
+    "reference": "docs/atlas-05/tb040-ocr-frozen-split.json",
+    "run": 47923001300,
+    "artifact": 16105153240,
+    "calibration_samples": 3,
+    "holdout_samples": 3,
+    "line_count_correct": 6,
+    "comparisons": 12,
+    "body_calibration": {
+      "chars": 167,
+      "baseline_edits": 70,
+      "candidate_edits": 40
+    },
+    "body_holdout": {
+      "chars": 241,
+      "baseline_edits": 46,
+      "candidate_edits": 64
+    },
+    "masthead_holdout": {
+      "chars": 9,
+      "baseline_edits": 12,
+      "candidate_edits": 1
+    },
+    "policy": "Conservative gate kept baseline for all; no performance gain certified; new masthead calibration needed, independent publications required, holdout frozen; provisional visual labels."
+  },
+  "dfih": {
+    "run": 47922361910,
+    "artifact": 16106605294,
+    "json_sha256": "65f99017ba3ae4d11132e30e1968150cba8aebf4f4d462bbcc76451ef23a7404",
+    "pages": 32,
+    "rows": 250,
+    "issuers": 109,
+    "unique": 250,
+    "failures": 0,
+    "remaining_persons": 199,
+    "prior_failed_runs": [
+      47921448565,
+      47922115188
+    ],
+    "status": "staged_not_indexed",
+    "diagnostic": "Observed ../issuers relative URLs and mojibake; resolved relative links, decoded original UTF-8 bytes.",
+    "discrepancy": {
+      "person": 55776,
+      "source": "https://dfih.fr/persons/55776",
+      "web_visible_intervals": 15,
+      "artifact_intervals": 9,
+      "example": "Web port role 1917-1933 and 1940, artifact 1908-1940. Do not silently merge or publish conflicting intervals; inspect exact HTML snapshots and reconcile provenance. Entire batch held pending independent source consistency QA."
+    }
+  },
+  "ioannina": {
+    "path": "docs/atlas-05/tb040-refugees-ioannina-staged.json",
+    "pages": [
+      42,
+      43
+    ],
+    "groups": 33,
+    "settlements": 34,
+    "totals": [
+      1145,
+      1609,
+      2754
+    ],
+    "observations": 94,
+    "excluded_dashes": 8
+  },
+  "research": {
+    "clio": {
+      "pid": "hdl:10622/KICLW5",
+      "expected_md5": "73ffd29d6b8f2d6c6c43ea20824b0c52",
+      "new_metadata_queries": [
+        "https://dataverse.nl/api/search?q=KICLW5&type=dataset",
+        "https://dataverse.nl/api/search?q=Urban_population-historical.xlsx&type=file"
+      ],
+      "state": "No verified new file id; no bytes ingested; old endpoint not retried."
+    },
+    "mining": {
+      "id": 10097340,
+      "year": 1925,
+      "published": 1927,
+      "url": "https://www.openarchives.gr/aggregator-openarchives/edm/elstat/000056-book_p_id%3D10097340",
+      "state": "Catalogue verified; primary dlib endpoint inaccessible via web."
+    },
+    "malanima": {
+      "url": "https://histecon.fas.harvard.edu/energyhistory/data_papers.html",
+      "state": "Public data page, site copyright notice; no dataset-specific redistribution licence verified."
+    }
+  },
+  "publication": {
+    "state": "prepared_not_published",
+    "expected": {
+      "rows": 525627,
+      "collections": 273,
+      "sources": 14279,
+      "research": 184,
+      "settlements": 1204
+    },
+    "normalizer": "tools/atlas_04_tb040_ioannina_publication.py"
+  }
+}
