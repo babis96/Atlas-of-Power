@@ -113,3 +113,16 @@ assert.equal(oecdRows.filter(x=>x.status==="provisional_value").length,8);
 assert.ok(searchPage(bisRows,"Q.GR.G.A.N.770.A:2026-Q1",{limit:100}).results.some(x=>x.detail.includes("143.6")));
 assert.ok(searchPage(all,"ICSID",{collection:"geopolitics",from:1969,to:1969,limit:100}).results.some(x=>x.id==="geopolitics:icsid-force-1969"));
 console.log("Expanded economic and institutional regression QA PASS");
+
+const wdiBulk=JSON.parse(fs.readFileSync(path.join(root,"atlas-03/wdi-bulk-manifest.json"),"utf8"));
+const wdiBulkCollections=reg.collections.filter(c=>c.id.startsWith("wdi_bulk_"));
+assert.equal(wdiBulkCollections.length,wdiBulk.collections.length);
+assert.equal(wdiBulkCollections.reduce((n,c)=>n+c.count,0),wdiBulk.counts.rows);
+const wdiBulkRows=all.filter(x=>x.collection.startsWith("wdi_bulk_"));
+assert.equal(wdiBulkRows.filter(x=>x.status==="blank_cell").length,wdiBulk.counts.blank_cell);
+assert.equal(wdiBulkRows.filter(x=>x.status==="numeric_zero").length,wdiBulk.counts.numeric_zero);
+assert.equal(wdiBulkRows.filter(x=>x.status==="reported_value").length,wdiBulk.counts.non_null-wdiBulk.counts.numeric_zero);
+for(const [id,n] of Object.entries({bis_credit_expanded:3474,oecd_accounts_expanded:124,eurostat_external:516,worldbank_projects:17}))assert.equal(counts[id],n);
+assert.ok(searchPage(all,"P008434",{collection:"worldbank_projects",limit:100}).results.some(x=>x.detail.includes("όχι εκταμιεύσεις")));
+assert.ok(searchPage(all,"gatt-1950",{collection:"geopolitics",limit:100}).results.some(x=>x.id==="geopolitics:gatt-1950"));
+console.log("TB007 persistent economic and institutional QA PASS");
