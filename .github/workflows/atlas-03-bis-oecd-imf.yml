@@ -1,0 +1,65 @@
+name: Atlas 0.3 BIS OECD IMF acquisition
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-03-bis-oecd-imf.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: atlas-03-bis-oecd-imf
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        source: [bis, oecd, imf]
+    steps:
+      - name: Fetch official data with bounded requests and archive exact responses
+        env:
+          SOURCE: ${{ matrix.source }}
+        run: |
+          mkdir -p staged
+          python - <<'PY'
+          import csv, hashlib, io, json, os, pathlib, urllib.request, subprocess, sys
+          source=os.environ['SOURCE']
+          items={
+            'bis':[(k,'https://stats.bis.org/api/v1/data/WS_TC/'+k,'text/csv') for k in ['Q.GR.G.A.M.770.A','Q.GR.G.A.N.770.A','Q.GR.P.B.M.770.A','Q.GR.H.A.M.770.A']],
+            'oecd':[('national_accounts','https://sdmx.oecd.org/public/rest/data/OECD.SDD.NAD,DSD_NAMAIN10@DF_TABLE1_EXPENDITURE,2.0/A.GRC.S1..B1GQ+P51G+P6+P7....XDC.V..?startPeriod=1995&dimensionAtObservation=AllDimensions','text/csv')],
+            'imf':[(k,'https://www.imf.org/external/datamapper/api/v2/'+k+'/GRC','application/json') for k in ['NGDP_RPCH','GGXWDG_NGDP','BCA_NGDPD']]
+          }[source]
+          results=[]
+          for key,url,accept in items:
+              try:
+                  dest=pathlib.Path('staged')/(key+('.json' if source=='imf' else '.csv'))
+                  # curl enforces a wall-clock bound, not only a socket idle timeout.
+                  p=subprocess.run(['curl','--fail','--silent','--show-error','--location','--max-time','35','--max-filesize','10000000','-H','Accept: '+accept,'-A','Atlas-of-Power academic research','-o',str(dest),url],timeout=40,capture_output=True,text=True)
+                  if p.returncode:raise ValueError(p.stderr.strip()[:500])
+                  raw=dest.read_bytes()
+                  if not raw or len(raw)>10000000:raise ValueError('invalid length')
+                  if source=='imf':
+                      d=json.loads(raw);v=d['values'][key]['GRC']
+                      if not isinstance(v,dict) or not v:raise ValueError('missing Greece observations')
+                      count=len(v)
+                  else:
+                      reader=csv.DictReader(io.StringIO(raw.decode('utf-8-sig')))
+                      rows=list(reader)
+                      if not rows or 'OBS_VALUE' not in (reader.fieldnames or []):raise ValueError('invalid SDMX CSV shape')
+                      count=len(rows)
+                  results.append({'id':key,'url':url,'bytes':len(raw),'sha256':hashlib.sha256(raw).hexdigest(),'rows':count,'state':'retrieved_metadata_and_rights_review_required'})
+              except Exception as e:results.append({'id':key,'url':url,'state':'failed','error':str(e)})
+          pathlib.Path('staged/manifest.json').write_text(json.dumps({'source':source,'results':results,'policy':'Staging only; review units, dimensions, estimates, forecasts, and source-specific redistribution terms before integration'},indent=2))
+          print(json.dumps(results))
+          if not any(x.get('rows',0)>0 for x in results):sys.exit(1)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atlas-03-${{ matrix.source }}-staged
+          path: staged/
+          retention-days: 7
