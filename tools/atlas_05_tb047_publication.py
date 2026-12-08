@@ -77,7 +77,7 @@ def normalize(pdf,diag,clio,meta,registry):
                 v=c.find("s:v",ns)
                 if v is not None and v.text is not None:
                     assert c.find("s:f",ns) is None
-                    cells[re.sub(r"\\d+$","",c.attrib["r"])]=strings[int(v.text)] if c.attrib.get("t")=="s" else v.text
+                    cells[re.fullmatch(r"([A-Z]+)[0-9]+",c.attrib["r"]).group(1)]=strings[int(v.text)] if c.attrib.get("t")=="s" else v.text
             rr[int(row.attrib["r"])]=cells
     assert rr[1]["A"]=="Total Population" and rr[2]["A"]=="in thousands"
     gr=[(i,r) for i,r in rr.items() if r.get("D")=="Greece"]
