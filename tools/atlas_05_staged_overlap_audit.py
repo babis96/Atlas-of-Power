@@ -6,6 +6,7 @@ Reports overlaps rather than failing merely because a stage has subsequently bee
 import argparse
 import collections
 import json
+import re
 import unicodedata
 from pathlib import Path
 
@@ -14,6 +15,12 @@ def read(path):
 
 def fold(x):
     return "".join(c for c in unicodedata.normalize("NFD", str(x if x is not None else "").casefold()) if unicodedata.category(c) != "Mn").strip()
+
+def aliases(name):
+    """Candidate forms only; no automatic identity merge."""
+    name = fold(name)
+    parts = re.split(r"[()]|\s+η\s+|[/]", name)
+    return {re.sub(r"[^\w]", "", p) for p in parts if p.strip()}
 
 def ckey(prefecture, province, settlement, column):
     return tuple(map(fold, (prefecture, province, settlement, column)))
@@ -31,6 +38,8 @@ def main():
     observation_counts = collections.Counter()
     missing = collections.Counter()
     pref_prov_pages = set()
+    census_names = set()
+    missing_rows = []
     for c in registry:
         origin = Path(c["origin_path"] if c.get("origin_path") else "docs/" + c["path"])
         name = origin.name
@@ -43,7 +52,7 @@ def main():
         data = read(origin)
         for s in data["series"]:
             d = s.get("dimensions", {})
-            for o in s["observations"]:
+            for ordinal, o in enumerate(s["observations"], 1):
                 observation_counts[kind] += 1
                 if kind == "census":
                     fields = [d.get(k) for k in ("prefecture", "province", "settlement", "column")]
@@ -52,19 +61,26 @@ def main():
                         continue
                     key = ckey(*fields)
                     pref_prov_pages.add((fold(fields[0]), fold(fields[1]), str(d.get("pdf_page", ""))))
+                    census_names.add((str(fields[0]), str(fields[1]), str(fields[2]), str(d.get("pdf_page", "")), str(origin)))
                 else:
                     if not d.get("entity") or not d.get("measure"):
                         missing[kind] += 1
+                        missing_rows.append({"file": str(origin), "series_id": s.get("id"), "observation_id": o.get("id"), "observation_ordinal": ordinal, "year": o.get("year"), "value": o.get("value"), "missing_fields": [k for k in ("entity", "measure") if not d.get(k)], "dimensions": d})
                         continue
                     key = mkey(d, o.get("year"))
                 published[kind].setdefault(key, []).append(str(origin))
     if not file_counts["census"] or not file_counts["mining"]:
         raise ValueError("No matching registered historical collections")
     print(json.dumps({"registered_files": dict(file_counts), "published_observations": dict(observation_counts), "missing_key_dimensions": dict(missing)}, ensure_ascii=False))
+    assert len(missing_rows) == missing["mining"]
+    for row in missing_rows:
+        print(json.dumps({"missing_mining_key_detail": row}, ensure_ascii=False))
     for stage in args.stages:
         data = read(stage)
         keys = []
         related_pages = set()
+        alias_hits = []
+        same_prefecture_provinces = set()
         if "groups" in data:
             kind = "census"
             totals = collections.defaultdict(lambda: [0, 0, 0])
@@ -87,6 +103,14 @@ def main():
                 related_pages.add((fold(data["prefecture"]), fold(province), str(g["pdf_page"])))
             assert dict(totals) == data["province_totals"]
             assert settlements == data["settlements"] and len(keys) == data["observations"] and dashes == data["excluded_cells"]
+            staged_names = {(g["province"], r[0]) for g in data["groups"] for r in g["rows"]}
+            for prefecture, province, name, page, origin in sorted(census_names):
+                if fold(prefecture) != fold(data["prefecture"]):
+                    continue
+                same_prefecture_provinces.add(province)
+                for staged_province, staged_name in sorted(staged_names):
+                    if aliases(staged_name) & aliases(name):
+                        alias_hits.append({"staged_province": staged_province, "staged_name": staged_name, "published_province": province, "published_name": name, "published_page": page, "file": origin})
             held = 0
         else:
             kind = "mining"
@@ -98,7 +122,7 @@ def main():
         duplicates = [list(k) for k, n in counts.items() if n > 1]
         hits = [{"key": list(k), "files": published[kind][k]} for k in counts if k in published[kind]]
         page_hits = sorted(related_pages.intersection(pref_prov_pages))
-        print(json.dumps({"stage": str(stage), "kind": kind, "observations": len(keys), "internal_duplicate_keys": duplicates, "published_exact_key_hits": hits, "same_province_source_page_hits": page_hits, "reconciliation_withheld": held, "exact_overlap_gate_clear": not (duplicates or hits or page_hits or missing[kind]), "visual_and_alias_review_still_required": True, "publication": False}, ensure_ascii=False))
+        print(json.dumps({"stage": str(stage), "kind": kind, "observations": len(keys), "internal_duplicate_keys": duplicates, "published_exact_key_hits": hits, "same_province_source_page_hits": page_hits, "reconciliation_withheld": held, "exact_overlap_gate_clear": not (duplicates or hits or page_hits or missing[kind]), "same_prefecture_alias_candidates": alias_hits, "published_provinces_in_same_prefecture": sorted(same_prefecture_provinces), "visual_and_alias_review_still_required": True, "publication": False}, ensure_ascii=False))
 
 if __name__ == "__main__":
     main()
