@@ -1,0 +1,72 @@
+name: Atlas TB062 serial historical exclusion registry QA
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb062-registry.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: atlas-04-tb024-refugees
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb062-djvu-repair
+          run-id: 47990495786
+          github-token: ${{ github.token }}
+          path: /tmp/tb062
+      - run: pip install Pillow==11.3.0
+      - run: python tools/atlas_05_tb062_registry.py /tmp/tb062
+      - name: Independent arithmetic and frozen evidence QA
+        run: |
+          python - <<'PY'
+          import json,collections
+          from pathlib import Path
+          a=Path('docs/atlas-05')
+          c=json.loads((a/'tb062-lemnos-staged.json').read_text())
+          seen=set();s=[0,0,0];sub=0
+          for g in c['groups']:
+              v=[0,0,0]
+              for name,m,f,t in g['rows']:
+                  k=(g['community_number'],name);assert k not in seen;seen.add(k)
+                  assert m+f==t
+                  for i,x in enumerate((m,f,t)):v[i]+=x;s[i]+=x
+              if g['printed_subtotal'] is not None:assert v==g['printed_subtotal'];sub+=1
+          assert len(seen)==37 and len(c['groups'])==34 and sub==3 and s==[4568,5404,9972]
+          m=json.loads((a/'tb062-naxos-mining-staged.json').read_text())
+          assert len(m['rows'])==3 and len({x['id'] for x in m['rows']})==3 and all(x['item']==1081 for x in m['rows'])
+          f=json.loads((a/'tb062-ocr-frozen-split.json').read_text())
+          assert len(f['issue_starts'])==3 and len(f['boundary_pairs'])==7
+          assert sum(x['boundary'] for x in f['boundary_pairs'])==1
+          assert {x['family'] for x in f['issue_starts'] if x['split']=='calibration'}.isdisjoint({x['family'] for x in f['issue_starts'] if x['split']=='holdout'})
+          print('TB062_STAGED_QA_PASS',111,37,3)
+          PY
+      - name: Publish exclusion registry only after QA
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-05/ocr_reference_exclusion_registry_009.json
+          git commit -m 'MASTER TB-062: register 18 verified historical DjVu images and three source hashes'
+          git diff --exit-code "$GITHUB_SHA" HEAD -- docs/atlas-02/ data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-04/release-0.4.json
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb062-registry
+          path: docs/atlas-05/ocr_reference_exclusion_registry_009.json
+          retention-days: 7
