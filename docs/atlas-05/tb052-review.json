@@ -1,0 +1,179 @@
+{
+  "schema": 1,
+  "batch": "ATLAS-MASTER-TB-052",
+  "baseline": {
+    "rows": 528413,
+    "collections": 297,
+    "sources": 17065,
+    "research": 208,
+    "settlements": 1623,
+    "head": "7899aa965afb4d57df9bd6b9c6bd22a73a655987",
+    "publication": 47962690675,
+    "integration": 47962690447
+  },
+  "staged": {
+    "census": {
+      "file": "tb052-refugees-lakonia-staged.json",
+      "commit": "43c8297377bc62ae1eb58f8e862d49a0104daed1",
+      "settlements": 35,
+      "rows": 103,
+      "dashes": 2,
+      "totals": [
+        [
+          385,
+          600,
+          985
+        ],
+        [
+          439,
+          577,
+          1016
+        ]
+      ],
+      "source_rehashed": true,
+      "qa": [
+        47963559645,
+        47963559615
+      ]
+    },
+    "mining": {
+      "file": "tb052-gounaris-1910-staged.json",
+      "commit": "c34bd0f186ad9afb194a11084ec237a79a5f5781",
+      "rows": 39,
+      "area_m2": 14122854,
+      "sales_tonnes": 3065740,
+      "source_visual_review": true,
+      "source_rehashed": false,
+      "qa": [
+        47963746574,
+        47963746410
+      ]
+    }
+  },
+  "ocr": {
+    "registry": {
+      "images": 52,
+      "hashes": 139,
+      "manifests": 15
+    },
+    "artifact": 16123512131,
+    "engine": "tesseract 5.5.0",
+    "lang": "ell",
+    "tessdata_sha256": "4fba8a0b461038d51f1c20d043d4f2ac38c4e778f1b90830847f7bd8fa3ba726",
+    "sample_ids": [
+      "tb051-295-0",
+      "tb051-548-0"
+    ],
+    "sample_hashes_verified": true,
+    "holdout_used": false,
+    "production_switch": false,
+    "comparisons": 10,
+    "method": "Fixed grayscale PSM6 and PSM7; Otsu threshold; border median chooses polarity; 12px white margin; optional whole-crop nearest-neighbor resize to 64px height; forced invert off for normalized variants; OEM1; NFC whitespace normalization; Levenshtein char/word edit distance.",
+    "results": [
+      {
+        "method": "gray_psm6",
+        "char_errors": 19,
+        "chars": 28,
+        "word_errors": 4,
+        "words": 3
+      },
+      {
+        "method": "gray_psm7",
+        "char_errors": 28,
+        "chars": 28,
+        "word_errors": 3,
+        "words": 3
+      },
+      {
+        "method": "polarity_psm7",
+        "char_errors": 31,
+        "chars": 28,
+        "word_errors": 3,
+        "words": 3
+      },
+      {
+        "method": "polarity_psm13",
+        "char_errors": 25,
+        "chars": 28,
+        "word_errors": 3,
+        "words": 3
+      },
+      {
+        "method": "scale64_psm13",
+        "char_errors": 24,
+        "chars": 28,
+        "word_errors": 3,
+        "words": 3
+      }
+    ],
+    "status": "Exploratory calibration only; no generalization or direct comparison with earlier different evaluator; no change to literal TSV parser or production.",
+    "reference": "docs/atlas-05/tb051-ocr-frozen-split.json",
+    "documentation": "https://github.com/tesseract-ocr/tessdoc/blob/main/ImproveQuality.md"
+  },
+  "research": {
+    "elstat_1930": {
+      "catalogue": "https://www.openarchives.gr/aggregator-openarchives/edm/elstat/000056-book_p_id%3D10100941",
+      "original": "https://dlib.statistics.gr/portal/page/portal/lang-en/ESYE/showdetails?p_derive=book&p_id=10100941",
+      "issued": 1940,
+      "observation_year": 1930,
+      "state": "Catalogue verified; original item route inaccessible in browser; no numeric extraction",
+      "rights": "https://www.statistics.gr/en/pneumatika-diakaiomata-kai-epanachresimopoiese-stoicheion",
+      "rights_policy": "Free data reuse with attribution and modification notice; third-party items and logo excluded."
+    },
+    "gpi": {
+      "url": "https://gpih.ucdavis.edu/Datafilelist.htm",
+      "ilo_period": "1927–1953",
+      "state": "European series linked, old IISH target https://iisg.nl/hpw/data.php unavailable; Greece rows not verified",
+      "alternate": "https://www.nber.org/research/data/occupational-wages-around-world-oww-database",
+      "alternate_scope": "1953–2008 ILO publications and October Inquiry; normalized occupation rates, not identical to 1927–1953 series."
+    },
+    "wiid": {
+      "url": "https://www.wider.unu.edu/database/world-income-inequality-database-wiid",
+      "version": "2026-09-08",
+      "global_rows": 29138,
+      "global_entities": 201,
+      "state": "Official catalogue; corrected September release supersedes July. Download and Greece-specific dedupe/rights pending."
+    },
+    "clio": {
+      "url": "https://clio-infra.eu/Countries/Greece.html",
+      "boundary": "2012 modern boundaries",
+      "catalogue_only": [
+        {
+          "name": "Income Inequality",
+          "from": 1870,
+          "to": 1990,
+          "rows": 8
+        },
+        {
+          "name": "Labourers Real Wage",
+          "from": 1951,
+          "to": 1985,
+          "rows": 29
+        },
+        {
+          "name": "Educational Inequality Gini Coefficient",
+          "from": 1925,
+          "to": 2010,
+          "rows": 86
+        }
+      ],
+      "state": "123 catalogued Greek observations, not downloaded or certified. Site warns of external sources and accompanying paper; broad licence not inferred. Authentic Dataverse checksums still required."
+    },
+    "serifos": {
+      "url": "https://www.entreprises-coloniales.fr/proche-orient/Mines_de_Seriphos.pdf",
+      "state": "Secondary compilation visually reviewed; cites Le Capitaliste 1880-10-13 capital 7m francs, Annuaire Blengini 1884–85 7m, La Cote de la Bourse et de la banque 1895-06-29 reduction to 3m, 6000×500. Primary originals pending; Gounaris contradiction remains."
+    },
+    "overlap": "Registry includes WDI poverty/education/labour, ILOSTAT and SEEMHN; series-level overlap not yet checked."
+  },
+  "publication": {
+    "state": "staged_not_published",
+    "expected": {
+      "rows": 528555,
+      "collections": 299,
+      "sources": 17207,
+      "research": 210,
+      "settlements": 1658
+    }
+  },
+  "next": "Lacedaemon from PDF p52 right; F.I.B. Serpieri printed p56–57; independent new OCR families; primary wage census file."
+}
