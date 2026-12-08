@@ -1,0 +1,50 @@
+name: Atlas TB054 frozen modern masthead holdout QA
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb054-holdout.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb054-chib-crops
+          run-id: 47966451676
+          github-token: ${{ github.token }}
+          path: /tmp/crops
+      - run: pip install opencv-python-headless==4.13.0.92 numpy==2.2.6
+      - run: sudo apt-get update -qq && sudo apt-get install -y tesseract-ocr tesseract-ocr-ell
+      - run: |
+          mkdir -p /tmp/holdout
+          python tools/atlas_05_tb054_geometry.py --manifest docs/atlas-05/tb054-ocr-frozen-split.json --root /tmp/crops --tessdata /usr/share/tesseract-ocr/5/tessdata --split holdout --out /tmp/holdout/report.json
+          python - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          a=Path('docs/atlas-05')
+          r=json.loads((a/'ocr_reference_exclusion_registry_005.json').read_text())
+          f=a/'tb054-ocr-frozen-split.json'
+          m=json.loads(f.read_text());old=json.loads((a/'tb051-ocr-frozen-split.json').read_text())
+          assert not {x['publication'] for x in m['samples']}&{x['publication'] for x in old['samples']}
+          assert len(m['samples'])==2 and all(x['split']=='holdout' for x in m['samples'])
+          q=json.loads(Path('/tmp/holdout/report.json').read_text())
+          assert q['manifest_sha256']==hashlib.sha256(f.read_bytes()).hexdigest()
+          assert len(q['rows'])==4 and {x['id'] for x in q['rows']}=={'tb054-451-0','tb054-331-0'}
+          for x in m['samples']:
+              assert x['sha256'] not in r['hashes'] and x['sha1'] not in r['hashes']
+          print('TB054_FROZEN_HOLDOUT_PASS',q)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tb054-frozen-holdout
+          path: /tmp/holdout/report.json
+          retention-days: 7
