@@ -1,0 +1,90 @@
+name: Atlas TB066 new historical source intake
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb066-intake.yml']
+permissions:
+  contents: read
+jobs:
+  acquire:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y djvulibre-bin poppler-utils
+      - run: pip install Pillow==11.3.0
+      - name: Fetch exact reviewed public domain and CC BY originals
+        run: |
+          python - <<'PY'
+          import hashlib,json,subprocess,urllib.request,urllib.parse,urllib.error,re
+          from pathlib import Path
+          from PIL import Image
+          out=Path('/tmp/tb066');out.mkdir()
+          reg=json.loads(Path('docs/atlas-05/ocr_reference_exclusion_registry_010.json').read_text())
+          seen=set(reg['hashes']);report=[]
+          class Safe(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,req,fp,code,msg,headers,newurl):
+                  u=urllib.parse.urlsplit(newurl)
+                  if u.scheme!='https' or u.hostname!=urllib.parse.urlsplit(req.full_url).hostname:raise ValueError('unexpected redirect')
+                  return super().redirect_request(req,fp,code,msg,headers,newurl)
+          def fetch(url,cap):
+              req=urllib.request.Request(url,headers={'User-Agent':'AtlasOfPower public historical research/0.5'})
+              with urllib.request.build_opener(Safe()).open(req,timeout=40) as f:b=f.read(cap+1)
+              if len(b)>cap:raise ValueError('size cap')
+              return b
+          def fp(b):return dict(bytes=len(b),sha1=hashlib.sha1(b).hexdigest(),sha256=hashlib.sha256(b).hexdigest())
+          for n in [658,659,520,96]:
+              commons=n!=96; family='Εστία' if commons else 'Οικονομική Επιθεώρησις'
+              name='Εστία Αριθμός '+str(n)+'.djvu' if commons else 'doc.pdf'
+              catalogue='https://commons.wikimedia.org/wiki/File:'+urllib.parse.quote(name.replace(' ','_')) if commons else 'https://olympias.lib.uoi.gr/jspui/handle/123456789/4980'
+              key=('hestia-' if commons else 'economy-')+str(n)
+              d=dict(id=key,family=family,catalogue=catalogue,license='PDM-1.0' if commons else 'CC-BY-4.0',license_url='https://creativecommons.org/publicdomain/mark/1.0/' if commons else 'https://creativecommons.org/licenses/by/4.0/',attribution='G. Kasdonis / Internet Archive / Wikimedia Commons' if commons else 'Οικονομική Επιθεώρησις / Πανεπιστήμιο Ιωαννίνων, Ολυμπιάς; rendered pages',state='pending',images=[])
+              report.append(d)
+              try:
+                  assert family not in reg['labels'] and catalogue not in reg['urls']
+                  if commons:
+                      api='https://commons.wikimedia.org/w/api.php?'+urllib.parse.urlencode(dict(action='query',titles='File:'+name,prop='imageinfo',iiprop='sha1|size|url|extmetadata',format='json',formatversion=2))
+                      info=json.loads(fetch(api,300000))['query']['pages'][0]['imageinfo'][0]
+                      u=urllib.parse.urlsplit(info['url'])
+                      assert u.scheme=='https' and u.hostname=='upload.wikimedia.org' and urllib.parse.unquote(u.path.rsplit('/',1)[1])==name.replace(' ','_')
+                      d['url']=urllib.parse.urlunsplit((u.scheme,u.netloc,u.path,'',''))
+                      d['metadata_url']=api
+                      d['declared_sha1']=info['sha1'];d['declared_bytes']=info['size']
+                      d['license_metadata']=info.get('extmetadata',{}).get('LicenseShortName',{}).get('value')
+                      assert 'public domain' in str(d['license_metadata']).lower() or 'pdm' in str(d['license_metadata']).lower()
+                  else:
+                      html=fetch(catalogue,1000000).decode('utf-8','replace')
+                      assert 'creativecommons.org/licenses/by/4.0' in html
+                      d['url']='https://olympias.lib.uoi.gr/jspui/bitstream/123456789/4980/1/doc.pdf'
+                  assert d['url'] not in reg['urls']
+                  b=fetch(d['url'],12000000);h=fp(b)
+                  assert not {h['sha1'],h['sha256']}&seen
+                  if commons:assert b.startswith(b'AT&TFORM') and h['sha1']==d['declared_sha1'] and h['bytes']==d['declared_bytes']
+                  else:assert b.startswith(b'%PDF-')
+                  p=out/(key+('.djvu' if commons else '.pdf'));p.write_bytes(b);d['source_fingerprint']=h;seen.update((h['sha1'],h['sha256']))
+                  if commons:pages=int(subprocess.check_output(['djvused','-e','n',str(p)],text=True).strip());assert pages==16
+                  else:pages=int(re.search(r'^Pages:\s+(\d+)',subprocess.check_output(['pdfinfo',str(p)],text=True),re.M).group(1));assert 2<=pages<=100
+                  d['actual_pages']=pages
+                  for i in sorted({1,2,3,pages-1,pages}):
+                      f=out/(key+'-p%03d'%i)
+                      if commons:
+                          ppm=f.with_suffix('.ppm')
+                          subprocess.run(['ddjvu','-format=ppm','-size=2200x2200','-page='+str(i),str(p),str(ppm)],check=True,timeout=45)
+                          with Image.open(ppm) as im:im.save(f.with_suffix('.png'))
+                          ppm.unlink()
+                      else:subprocess.run(['pdftoppm','-f',str(i),'-l',str(i),'-scale-to','2200','-singlefile','-png',str(p),str(f)],check=True,timeout=45)
+                      f=f.with_suffix('.png');k=fp(f.read_bytes());assert not {k['sha1'],k['sha256']}&seen
+                      seen.update((k['sha1'],k['sha256']));d['images'].append(dict(path=f.name,page=i,**k))
+                  d['state']='retrieved_pending_visual_review'
+              except urllib.error.HTTPError as ex:d['state']='http_failure_no_retry';d['http']=ex.code
+              except Exception as ex:d['state']='validation_or_timeout';d['error']=repr(ex)[:300]
+              (out/'report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
+          print('TB066_INTAKE',sum(x['state']=='retrieved_pending_visual_review' for x in report),'of',len(report))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb066-historical-intake
+          path: /tmp/tb066/
+          retention-days: 7
