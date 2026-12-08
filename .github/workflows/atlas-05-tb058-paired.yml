@@ -1,0 +1,42 @@
+name: Atlas TB058 frozen historical pilot
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb058-paired.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb058-historical-intake
+          run-id: 47982852258
+          github-token: ${{ github.token }}
+          path: /tmp/historical
+      - run: pip install opencv-python-headless==4.13.0.92 numpy==2.2.6 Pillow==11.3.0
+      - run: sudo apt-get update -qq && sudo apt-get install -y tesseract-ocr tesseract-ocr-ell tesseract-ocr-grc
+      - run: |
+          python tools/atlas_05_tb058_historical_paired.py /tmp/historical /usr/share/tesseract-ocr/5/tessdata /tmp/paired
+          python - <<'PY'
+          import json
+          r=json.load(open('/tmp/paired/report.json'))
+          assert len(r['rows'])==12 and not r['production_switch']
+          assert r['boundary']['positive']==1 and r['boundary']['negative']==3 and r['boundary']['automatic_metrics'] is None
+          assert set(r['summary'])=={'body','date','running_title'}
+          print('TB058_FROZEN_PILOT_QA')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb058-historical-paired
+          path: /tmp/paired/report.json
+          retention-days: 7
