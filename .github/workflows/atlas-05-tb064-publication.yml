@@ -1,0 +1,122 @@
+name: Atlas TB064 serial Lemnos Naxos and licensed Agri registry publication
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb064-publication.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: atlas-04-tb024-refugees
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb009-refugees-education-history
+          run-id: 47776400018
+          github-token: ${{ github.token }}
+          path: /tmp/refugees
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb056-source-diagnostics
+          run-id: 47970006973
+          github-token: ${{ github.token }}
+          path: /tmp/source
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb063-uoi-intake
+          run-id: 47991409428
+          github-token: ${{ github.token }}
+          path: /tmp/historical
+      - run: python tools/atlas_05_tb064_publication.py normalize /tmp/refugees/refugees.pdf /tmp/source/report.json
+      - run: pip install Pillow==11.3.0
+      - run: python tools/atlas_05_tb064_registry.py /tmp/historical
+      - name: Independent reconciliation of census and mining
+        run: |
+          python - <<'PY'
+          import json,collections
+          from pathlib import Path
+          from decimal import Decimal as D
+          def read(p):return json.loads(Path(p).read_text())
+          c=read('docs/atlas-04/elstat_refugees_1923_table_iv_p56_57_lemnos.json')
+          sums=collections.defaultdict(lambda:[0,0,0]);seen=set()
+          for s in c['series']:
+              x=s['dimensions'];o=s['observations'][0]
+              k=(x['province'],x['community_number'],x['settlement'],x['column'])
+              assert k not in seen;seen.add(k);sums[x['province']][x['column']-1]+=o['value']
+          assert len(seen)==111 and len({k[:3] for k in seen})==37
+          assert dict(sums)=={'Λήμνου':[4568,5404,9972]} and c['excluded']==[]
+          m=read('docs/atlas-05/gounaris_mining_report_1910_013.json');raw=read('docs/atlas-05/tb062-naxos-mining-staged.json')['rows']
+          assert len(m['series'])==len(raw)==3
+          assert {(s['indicator'],s['observations'][0]['value']) for s in m['series']}=={(x['id'],x['value']) for x in raw}
+          assert all(s['dimensions']['item']==1081 and s['dimensions']['printed_page']==67 for s in m['series'])
+          assert sum(s['observations'][0]['year'] is None for s in m['series'])==2
+          assert len(m['institutional_staged'])==4 and m['institutional_staged'][-1]['status']=='author_proposal'
+          old=read('docs/atlas-04/elstat_refugees_1923_table_iv_p55_56_tyrnavos_farsala.json')
+          assert old['prefecture_reconciliation']['delta']==[-1,1,0] and old['prefecture_reconciliation']['computed'][2]==27399
+          assert any(s['observations'][0]['value']==536 and s['observations'][0]['state']=='inferred_from_printed_total' for s in old['series'])
+          r=read('docs/atlas-05/ocr_reference_exclusion_registry_010.json')
+          assert (len(r['artifact_images']),len(r['hashes']),len(r['manifest_sha256']))==(282,621,20)
+          print('TB064_INDEPENDENT_NUMERIC_PASS')
+          PY
+      - name: Commit and register verified collections
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-04/elstat_refugees_1923_table_iv_p56_57_lemnos.json docs/atlas-05/gounaris_mining_report_1910_013.json docs/atlas-05/ocr_reference_exclusion_registry_010.json
+          git commit -m 'MASTER TB-064: normalize 114 verified observations and exclusion registry'
+          python tools/atlas_05_tb064_publication.py register
+          node tools/atlas_04_tb019_prefilter.cjs
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json docs/atlas-02/search-prefilter.json
+          git commit -m 'MASTER TB-064: synchronize verified collection registries'
+      - name: Search and integration QA
+        run: |
+          node --check docs/atlas-02/search-core.js
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),a=require('./docs/atlas-02/search-core.js');
+          const r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          for(const [id,n] of [["elstat_refugees_1923_table_iv_p56_57_lemnos",111],["gounaris_mining_report_1910_013",3]]){
+            const c=r.collections.find(x=>x.id===id),d=JSON.parse(fs.readFileSync('docs/'+c.path)),rows=a.adapt(c,d);
+            assert.equal(rows.length,n);assert.equal(new Set(rows.map(x=>x.id)).size,n);
+          }
+          const counts={rows:r.collections.reduce((n,x)=>n+x.count,0),collections:r.collections.length,sources:JSON.parse(fs.readFileSync('docs/atlas-02/sources.json')).entries.length,research:JSON.parse(fs.readFileSync('docs/atlas-02/research-intake.json')).entries.length};
+          assert.deepEqual(counts,{rows:529423,collections:313,sources:18075,research:224});
+          console.log('TB064_COUNTS',JSON.stringify(counts));
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-04/release-0.4.json
+      - name: Real browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only independently verified fast-forward
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb064-publication-normalized
+          path: |
+            docs/atlas-04/elstat_refugees_1923_table_iv_p56_57_lemnos.json
+            docs/atlas-05/gounaris_mining_report_1910_013.json
+            docs/atlas-05/ocr_reference_exclusion_registry_010.json
+          retention-days: 7
