@@ -46,6 +46,7 @@ jobs:
           run-id: 47957142205
           github-token: ${{ github.token }}
           path: /tmp/meta
+      # Retry after DOCX whitespace normalization, with identical data and checksums.
       - run: python tools/atlas_05_tb050_publication.py normalize /tmp/refugees/refugees.pdf /tmp/source/report.json /tmp/life /tmp/meta
       - name: Independent reconciliation of census mining and Clio
         run: |
