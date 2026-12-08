@@ -1,0 +1,41 @@
+name: Atlas TB056 historical Pleias rights gated OCR intake
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb056-pleias.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y poppler-utils
+      - run: python tools/atlas_05_tb056_pleias.py /tmp/pleias
+      - name: Independent fingerprint and licensing checks
+        run: |
+          python - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          p=Path('/tmp/pleias')
+          r=json.loads((p/'images.json').read_text())
+          assert 1<=len(r)<=2
+          images=set()
+          for x in r:
+              if x['state']!='retrieved_pending_visual_and_alias_review':continue
+              assert x['license']=='CC BY-SA 4.0' and 'derivatives remain CC BY-SA 4.0' in x['attribution']
+              f=p/x['image'];b=f.read_bytes();assert b.startswith(b'\x89PNG\r\n\x1a\n')
+              assert hashlib.sha256(b).hexdigest()==x['image_fingerprint']['sha256']
+              assert hashlib.sha1(b).hexdigest()==x['image_fingerprint']['sha1']
+              images.add(f.name)
+          assert images=={f.name for f in p.glob('*.png')}
+          print('TB056_PLEIAS_QA',len(images))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb056-pleias-historical-candidates
+          path: /tmp/pleias/
+          retention-days: 7
