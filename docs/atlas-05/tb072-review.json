@@ -1,0 +1,144 @@
+{
+  "schema": 1,
+  "batch": "TB072",
+  "state": "staged_not_released",
+  "base": "a65562fc68cd020d59e30120a34ddb974ad4425c",
+  "baseline": {
+    "searchable": 529707,
+    "collections": 317,
+    "source_records": 18359,
+    "research_sources": 228,
+    "refugee_settlements": 1975,
+    "press_records": 27454,
+    "press_collections": 64,
+    "ocr_images": 297,
+    "ocr_hashes": 657,
+    "ocr_manifests": 21
+  },
+  "qa_pass": [
+    48056423578,
+    48055998424,
+    48055998427,
+    48000314292,
+    48000314313,
+    48057481430,
+    48057481492,
+    48057733890
+  ],
+  "stage": {
+    "kalamon": {
+      "observations": 36,
+      "settlements": 12,
+      "second_visual_review_same_assistant": true,
+      "artifact": 16039074910,
+      "pdf_page": 59,
+      "source_sha256": "caff7c2cb72542429d8c014f1e1daabe6b44c52668ddd64609d87c9c0cf93ab8",
+      "dedup": "pending new checkout audit"
+    },
+    "messinis": {
+      "path": "docs/atlas-05/tb072-messinis-staged.json",
+      "observations": 80,
+      "settlements": 27,
+      "subtotals": 5,
+      "totals": [
+        813,
+        943,
+        1756
+      ],
+      "dashes": 1,
+      "second_visual_review": false
+    },
+    "mining": {
+      "observations": 46,
+      "withheld": 13,
+      "lead_difference": -90,
+      "second_visual_review": false
+    }
+  },
+  "ocr": {
+    "artifact": 16140094386,
+    "artifact_read": true,
+    "conditional_calibration_only": true,
+    "greek_exact": 0,
+    "greek_abstained": 6,
+    "latin_exact": 3,
+    "latin_abstained": 3,
+    "fields": 6,
+    "component_counts_match_expected_in_all_six_fields": true,
+    "production_switch": false,
+    "new_holdout": false
+  },
+  "rights": {
+    "anexartitos": {
+      "catalogue": "https://commons.wikimedia.org/wiki/File:Aνεξάρτητος_Εφημερίς_της_Ελλάδος.png",
+      "declared": "CC0-1.0",
+      "declared_sha1": "c46031a34add62ff380c6aa67471766b2f6f8dd8",
+      "registry_artifact": 16103968343,
+      "registry_sha256": "4a29dcadd50d238e11da00d15175d8971fbec3617d0cc48c0129160145b25cf4",
+      "visual": "No. 1, 29 July 1827",
+      "status": "prior reference; no new holdout; local download unsuccessful; Commons declaration not independent proof of uploader authority"
+    },
+    "athena": {
+      "catalogue": "https://commons.wikimedia.org/wiki/File:Athena_newspaper_24_Feb_1832_Issue_3_first_page.jpg",
+      "declared": "public domain",
+      "declared_sha1": "941541f40eeb0198b5d77e32a12109f746c82af0",
+      "registry_artifact": 16106120899,
+      "status": "prior reference; no new holdout"
+    },
+    "geniki": {
+      "catalogue": "https://commons.wikimedia.org/wiki/File:Geniki_Efimeris_tis_Ellados_1825-10-07_issue_no1.jpg",
+      "declared": "PDM-1.0",
+      "declared_sha1": "21991909c0940cfb3ef4c0e98d36d8219ab8a466",
+      "status": "prior registry hash; no new holdout"
+    },
+    "ephimeris_1": {
+      "catalogue": "https://commons.wikimedia.org/wiki/File:Εφημερίς_τεύχος_1.djvu",
+      "declared": "PDM-1.0",
+      "catalogue_date": "1790-12-31",
+      "pages": 4,
+      "scope": "pre-1821 calibration candidate"
+    },
+    "ephimeris_2": {
+      "catalogue": "https://commons.wikimedia.org/wiki/File:Εφημερίς_τεύχος_2.pdf",
+      "declared": "PDM-1.0",
+      "date": "1791-01-03",
+      "pages": 6,
+      "visual": "Preview of first page Nro. 2 and printed date; PDF page 2 interior, first-page PDF screenshot failed, no local binary hash",
+      "scope": "pre-1821 calibration candidate"
+    },
+    "hermes": {
+      "catalogue": "https://commons.wikimedia.org/wiki/File:Ερμής_ο_Λόγιος_-_1811.jpg",
+      "declared": "PDM-1.0",
+      "declared_sha1": "f2606e05a7ec07667db771b0cf8e8640dfa1d5d0",
+      "provider": "ANNO aid=lgh",
+      "visual": "title page, year 1811, not issue start",
+      "scope": "pre-1821 calibration candidate; check registry and rights scope before acquisition"
+    },
+    "alias": {
+      "source": "https://katalog.bibliothek.kit.edu/bib/345220",
+      "record": "ZDB-ID 2552137-8",
+      "relation": "Ειδήσεις δια τα Ανατολικά Μέρη is former main title of Ελληνικός Τηλέγραφος, treat as same OCR family",
+      "candidate_only": true
+    },
+    "onb_sparql": {
+      "endpoint": "https://lod.onb.ac.at/sparql/anno",
+      "documentation": "https://labs.onb.ac.at/en/tool/sparql/",
+      "state": "query not accessible via web; no retrieved rows"
+    },
+    "new_verified_transitions": 0
+  },
+  "overlap_audit": {
+    "direct_connector": "maximum tool calls exceeded; no certified direct scan",
+    "checkout_script": "tools/atlas_05_staged_overlap_audit.py",
+    "state": "new workflow run required",
+    "read_only": true
+  },
+  "gates": {
+    "A": "PASS existing metadata scope",
+    "B": "partial",
+    "C": "partial",
+    "D": "partial",
+    "E": "partial; adapter tests integrated; production off",
+    "F": "not released"
+  }
+}

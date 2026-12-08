@@ -19,6 +19,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Audit staged historical overlaps (read-only)
+        run: python tools/atlas_05_staged_overlap_audit.py docs/atlas-05/tb069-kalamon-staged.json docs/atlas-05/tb072-messinis-staged.json docs/atlas-05/tb069-despozitos-dardeza-spiliazeza-staged.json
       - run: git fetch --no-tags origin greek-press-archive
       - run: python tools/atlas_02_snapshot_sync.py --inventory
       - run: python tools/atlas_research_intake.py
