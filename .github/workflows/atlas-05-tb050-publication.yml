@@ -1,0 +1,131 @@
+name: Atlas TB050 serial Kozani mining Clio publication
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb050-publication.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: atlas-04-tb024-refugees
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb009-refugees-education-history
+          run-id: 47776400018
+          github-token: ${{ github.token }}
+          path: /tmp/refugees
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb048-source-evidence
+          run-id: 47955343037
+          github-token: ${{ github.token }}
+          path: /tmp/source
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb050-clio-life-files
+          run-id: 47958762302
+          github-token: ${{ github.token }}
+          path: /tmp/life
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb049-public-metadata
+          run-id: 47957142205
+          github-token: ${{ github.token }}
+          path: /tmp/meta
+      - run: python tools/atlas_05_tb050_publication.py normalize /tmp/refugees/refugees.pdf /tmp/source/report.json /tmp/life /tmp/meta
+      - name: Independent reconciliation of census mining and Clio
+        run: |
+          python - <<'PY'
+          import json,collections
+          from pathlib import Path
+          from decimal import Decimal as D
+          def read(p):return json.loads(Path(p).read_text())
+          seen=set()
+          for p,n,settlements,expected,dashes,inferred in [
+              ('docs/atlas-04/elstat_refugees_1923_table_iv_p48_49_kailaria.json',87,29,[1698,2020,3718],0,1),
+              ('docs/atlas-04/elstat_refugees_1923_table_iv_p49_50_kozanis.json',149,50,[1699,1834,3533],1,0)]:
+              d=read(p);sums=[0,0,0];leaf=set()
+              for s in d['series']:
+                  x=s['dimensions'];o=s['observations'][0]
+                  assert s['indicator'] not in seen;seen.add(s['indicator'])
+                  leaf.add((x['community_number'],x['settlement']))
+                  sums[x['column']-1]+=o['value']
+              assert len(d['series'])==n and len(leaf)==settlements and sums==expected
+              assert len(d['excluded'])==dashes and all(x['raw']=='—' for x in d['excluded'])
+              assert len(d['inferred'])==inferred
+              assert sum(s['observations'][0]['state']=='inferred_from_printed_total' for s in d['series'])==inferred
+          m=read('docs/atlas-05/gounaris_mining_report_1910_004.json');raw=read('docs/atlas-05/tb050-gounaris-1910-staged.json')['rows']
+          assert len(m['series'])==len(raw)==25
+          assert {(s['indicator'],s['observations'][0]['value']) for s in m['series']}=={(x['id'],x['value']) for x in raw}
+          assert sum(D(str(x['value'])) for x in raw if x.get('printed_total_tonnes'))==D('307207.566')
+          l=read('docs/atlas-05/clio_life_expectancy_greece.json')
+          assert len(l['series'])==15 and len(l['overlapping_observations'])==72 and len(l['acquisition']['files'])==6
+          assert all(s['observations'][0]['year']<1950 and s['dimensions']['sex']=='total' for s in l['series'])
+          assert all(x['year']>=1950 and x['wpp2024_value'] is not None for x in l['overlapping_observations'])
+          assert len(seen|{s['indicator'] for s in m['series']+l['series']})==276
+          print('TB050_INDEPENDENT_DATA_PASS')
+          PY
+      - name: Commit and register verified collections
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-04/elstat_refugees_1923_table_iv_p48_49_kailaria.json docs/atlas-04/elstat_refugees_1923_table_iv_p49_50_kozanis.json docs/atlas-05/gounaris_mining_report_1910_004.json docs/atlas-05/clio_life_expectancy_greece.json
+          git commit -m 'MASTER TB-050: normalize 276 verified observations'
+          python tools/atlas_05_tb050_publication.py register
+          node tools/atlas_04_tb019_prefilter.cjs
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json docs/atlas-02/search-prefilter.json
+          git commit -m 'MASTER TB-050: synchronize verified collection registries'
+      - name: Search and integration QA
+        run: |
+          node --check docs/atlas-02/search-core.js
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),a=require('./docs/atlas-02/search-core.js');
+          const r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          for(const [id,n] of [["elstat_refugees_1923_table_iv_p48_49_kailaria",87],["elstat_refugees_1923_table_iv_p49_50_kozanis",149],["gounaris_mining_report_1910_004",25],["clio_life_expectancy_greece",15]]){
+            const c=r.collections.find(x=>x.id===id),d=JSON.parse(fs.readFileSync('docs/'+c.path)),rows=a.adapt(c,d);
+            assert.equal(rows.length,n);assert.equal(new Set(rows.map(x=>x.id)).size,n);
+          }
+          const counts={rows:r.collections.reduce((n,x)=>n+x.count,0),collections:r.collections.length,sources:JSON.parse(fs.readFileSync('docs/atlas-02/sources.json')).entries.length,research:JSON.parse(fs.readFileSync('docs/atlas-02/research-intake.json')).entries.length};
+          assert.deepEqual(counts,{rows:528143,collections:295,sources:16795,research:206});
+          console.log('TB050_COUNTS',JSON.stringify(counts));
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-04/release-0.4.json
+      - name: Real browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only independently verified fast-forward
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb050-publication-normalized
+          path: |
+            docs/atlas-04/elstat_refugees_1923_table_iv_p48_49_kailaria.json
+            docs/atlas-04/elstat_refugees_1923_table_iv_p49_50_kozanis.json
+            docs/atlas-05/gounaris_mining_report_1910_004.json
+            docs/atlas-05/clio_life_expectancy_greece.json
+          retention-days: 7
