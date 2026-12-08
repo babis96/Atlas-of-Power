@@ -1,0 +1,51 @@
+name: Atlas TB046 source and OCR metadata QA
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb046-source.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p /tmp/tb046
+          python tools/atlas_05_tb046_ocr_registry.py /tmp/tb046/registry.json
+      - name: Public repository metadata, no automatic media retrieval
+        run: |
+          python - <<'PY'
+          import json,urllib.parse,urllib.request,urllib.error,hashlib,pathlib
+          p=pathlib.Path('/tmp/tb046');r=json.loads((p/'registry.json').read_text())
+          targets=[(x['title'],x['url']) for x in r['candidates'] if not x['matches']]
+          endpoint='https://api.druid.datalegend.net/datasets/IISG/iisg-kg/sparql'
+          query='SELECT DISTINCT ?s ?p ?o WHERE { GRAPH <https://iisg.amsterdam/graph/dataverse> { ?s <https://schema.org/name> ?name . FILTER(LCASE(STR(?name)) IN ("total population","population density","life expectancy at birth","real wages","gdp per capita","literacy")) ?s ?p ?o . FILTER(?p IN (<https://schema.org/name>,<https://schema.org/distribution>,<https://schema.org/license>)) } } LIMIT 100'
+          targets.append(('clio-metadata',endpoint+'?'+urllib.parse.urlencode({'query':query})))
+          report=[]
+          for i,(name,url) in enumerate(targets):
+              item=dict(name=name,url=url,state='not_verified')
+              try:
+                  req=urllib.request.Request(url,headers={'Accept':'application/sparql-results+json' if name=='clio-metadata' else 'application/json','User-Agent':'AtlasOfPower public research metadata/0.5'})
+                  with urllib.request.urlopen(req,timeout=35) as f:
+                      item.update(http=f.status,content_type=f.headers.get_content_type())
+                      assert urllib.parse.urlsplit(f.url).hostname==urllib.parse.urlsplit(url).hostname
+                      b=f.read(2000001)
+                  assert len(b)<=2000000
+                  d=json.loads(b);item.update(sha256=hashlib.sha256(b).hexdigest(),size=len(b),state='metadata_only')
+                  (p/f'metadata-{i}.json').write_bytes(b)
+                  if name=='clio-metadata':item['bindings']=len(d['results']['bindings'])
+              except urllib.error.HTTPError as e:item.update(http=e.code,state='http_failure_no_retry')
+              except Exception as e:item.update(error=repr(e),state='diagnostic_failure_no_retry')
+              report.append(item)
+          (p/'diagnostics.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
+          print('TB046_METADATA',json.dumps(report,ensure_ascii=False))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb046-source-metadata
+          path: /tmp/tb046/
+          retention-days: 7
