@@ -1,0 +1,55 @@
+name: Atlas TB047 OCR registry and source QA
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb047-source.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  registry:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Retrieve existing own-repository artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/archives /tmp/tb047
+          for id in 16103968343 16106120899 16107107356 16106134784 16109306396 16116897074 16118816369; do
+            if ! gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "/tmp/archives/$id.zip"; then
+              rm -f "/tmp/archives/$id.zip"
+            fi
+          done
+          python tools/atlas_05_tb047_ocr_registry.py /tmp/archives /tmp/tb047/registry.json
+      - name: Independent registry QA
+        run: |
+          python - <<'PY'
+          import json,hashlib,pathlib
+          d=json.loads(pathlib.Path('/tmp/tb047/registry.json').read_text())
+          assert len(d['manifest_sha256'])==12
+          for r in d['artifact_images']:
+              assert r['sha1'] in d['hashes'] and r['sha256'] in d['hashes'] and r['catalogue'] in d['urls']
+          assert len(d['hashes'])==len(set(d['hashes']))
+          assert any('Μη Χάνεσαι' in a and 'Ακρόπολις' in a for a in d['known_alias_groups'])
+          print('TB047_REGISTRY_QA_PASS',len(d['artifact_images']),len(d['artifact_failures']))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tb047-ocr-registry
+          path: /tmp/tb047/registry.json
+          retention-days: 7
+  source:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python tools/atlas_05_tb047_source.py /tmp/source
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tb047-source-evidence
+          path: /tmp/source/
+          retention-days: 7
