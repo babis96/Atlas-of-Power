@@ -1,0 +1,131 @@
+name: Atlas TB066 serial Methymna and Naxos continuation publication
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb066-publication.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: atlas-04-tb024-refugees
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb009-refugees-education-history
+          run-id: 47776400018
+          github-token: ${{ github.token }}
+          path: /tmp/refugees
+      - name: Fresh fingerprint of official NTUA 1085 PDF (no scan redistribution)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y poppler-utils
+          python - <<'PY'
+          import hashlib,json,urllib.request,urllib.parse,subprocess,re
+          from pathlib import Path
+          url='https://dspace.lib.ntua.gr/xmlui/bitstream/handle/123456789/1085/archimedes_1911_y12_0077_0084.pdf?isAllowed=y&sequence=2'
+          req=urllib.request.Request(url,headers={'User-Agent':'AtlasOfPower public historical research/0.5'})
+          class Safe(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,req,fp,code,msg,headers,newurl):
+                  u=urllib.parse.urlsplit(newurl)
+                  if u.scheme!='https' or u.hostname!='dspace.lib.ntua.gr':raise ValueError('unexpected redirect')
+                  return super().redirect_request(req,fp,code,msg,headers,newurl)
+          with urllib.request.build_opener(Safe()).open(req,timeout=60) as f:b=f.read(20000001)
+          assert b.startswith(b'%PDF-') and len(b)<=20000000
+          p=Path('/tmp/ntua1085.pdf');p.write_bytes(b)
+          pages=int(re.search(r'^Pages:\s+(\d+)',subprocess.check_output(['pdfinfo',str(p)],text=True),re.M).group(1));assert pages==8
+          d=dict(state='public_pdf_fingerprinted_no_scan_redistribution',url=url,pages=pages,fingerprint=dict(bytes=len(b),sha256=hashlib.sha256(b).hexdigest(),sha1=hashlib.sha1(b).hexdigest()))
+          Path('/tmp/ntua1085-fingerprint.json').write_text(json.dumps(d,indent=2))
+          p.unlink()
+          print('TB066_SOURCE_FINGERPRINT',json.dumps(d))
+          PY
+      - run: python tools/atlas_05_tb066_publication.py normalize /tmp/refugees/refugees.pdf /tmp/ntua1085-fingerprint.json
+      - name: Independent reconciliation of census and mining
+        run: |
+          python - <<'PY'
+          import json,collections
+          from pathlib import Path
+          from decimal import Decimal as D
+          def read(p):return json.loads(Path(p).read_text())
+          c=read('docs/atlas-04/elstat_refugees_1923_table_iv_p57_58_methymna.json')
+          sums=collections.defaultdict(lambda:[0,0,0]);seen=set()
+          for s in c['series']:
+              x=s['dimensions'];o=s['observations'][0]
+              k=(x['province'],x['community_number'],x['settlement'],x['column'])
+              assert k not in seen;seen.add(k);sums[x['province']][x['column']-1]+=o['value']
+          assert len(seen)==90 and len({k[:3] for k in seen})==30
+          assert dict(sums)=={'Μηθύμνης':[4848,5334,10182]} and c['excluded']==[]
+          m=read('docs/atlas-05/gounaris_mining_report_1910_014.json');raw=read('docs/atlas-05/tb065-naxos-continuation-staged.json')['rows']
+          assert len(m['series'])==len(raw)==22
+          assert {(s['indicator'],s['observations'][0]['value']) for s in m['series']}=={(x['id'],x['value']) for x in raw}
+          assert all(s['dimensions']['item']==1085 and s['dimensions']['printed_page']==77 for s in m['series'])
+          assert sum(s['observations'][0]['year'] is None for s in m['series'])==1
+          assert sum(D(str(s['observations'][0]['value'])) for s in m['series'] if s['dimensions'].get('destination'))==D('12939.150')
+          assert sum(s['observations'][0]['value'] for s in m['series'] if s['dimensions'].get('location'))==8000
+          old=read('docs/atlas-04/elstat_refugees_1923_table_iv_p55_56_tyrnavos_farsala.json')
+          assert old['prefecture_reconciliation']['delta']==[-1,1,0] and old['prefecture_reconciliation']['computed'][2]==27399
+          assert any(s['observations'][0]['value']==536 and s['observations'][0]['state']=='inferred_from_printed_total' for s in old['series'])
+          r=read('docs/atlas-05/ocr_reference_exclusion_registry_010.json')
+          assert (len(r['artifact_images']),len(r['hashes']),len(r['manifest_sha256']))==(282,621,20)
+          print('TB066_INDEPENDENT_NUMERIC_PASS')
+          PY
+      - name: Commit and register verified collections
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-04/elstat_refugees_1923_table_iv_p57_58_methymna.json docs/atlas-05/gounaris_mining_report_1910_014.json
+          git commit -m 'MASTER TB-066: normalize 112 verified observations '
+          python tools/atlas_05_tb066_publication.py register
+          node tools/atlas_04_tb019_prefilter.cjs
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json docs/atlas-02/search-prefilter.json
+          git commit -m 'MASTER TB-066: synchronize verified collection registries'
+      - name: Search and integration QA
+        run: |
+          node --check docs/atlas-02/search-core.js
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),a=require('./docs/atlas-02/search-core.js');
+          const r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          for(const [id,n] of [["elstat_refugees_1923_table_iv_p57_58_methymna",90],["gounaris_mining_report_1910_014",22]]){
+            const c=r.collections.find(x=>x.id===id),d=JSON.parse(fs.readFileSync('docs/'+c.path)),rows=a.adapt(c,d);
+            assert.equal(rows.length,n);assert.equal(new Set(rows.map(x=>x.id)).size,n);
+          }
+          const counts={rows:r.collections.reduce((n,x)=>n+x.count,0),collections:r.collections.length,sources:JSON.parse(fs.readFileSync('docs/atlas-02/sources.json')).entries.length,research:JSON.parse(fs.readFileSync('docs/atlas-02/research-intake.json')).entries.length};
+          assert.deepEqual(counts,{rows:529535,collections:315,sources:18187,research:226});
+          console.log('TB066_COUNTS',JSON.stringify(counts));
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-04/release-0.4.json
+      - name: Real browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only independently verified fast-forward
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb066-publication-normalized
+          path: |
+            docs/atlas-04/elstat_refugees_1923_table_iv_p57_58_methymna.json
+            docs/atlas-05/gounaris_mining_report_1910_014.json
+            /tmp/ntua1085-fingerprint.json
+          retention-days: 7
