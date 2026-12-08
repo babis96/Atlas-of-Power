@@ -1,0 +1,108 @@
+{
+  "schema": 1,
+  "batch": "TB070",
+  "state": "read_only_evidence_audit_not_publication",
+  "base": "f8272372efe1a45bdf1a47479bdd9f90d1dad37a",
+  "baseline": {
+    "searchable": 529707,
+    "collections": 317,
+    "source_records": 18359,
+    "research_sources": 228,
+    "refugee_settlements": 1975
+  },
+  "verified_existing_qa": [
+    48000314292,
+    48000314313,
+    48000168091,
+    48000168034,
+    48000076885,
+    47999129848
+  ],
+  "staged": {
+    "census": {
+      "path": "docs/atlas-05/tb069-kalamon-staged.json",
+      "settlements": 12,
+      "observations": 36,
+      "computed": [
+        2053,
+        2477,
+        4530
+      ],
+      "row_arithmetic_errors": 0,
+      "internal_duplicate_keys": 0
+    },
+    "mining": {
+      "path": "docs/atlas-05/tb069-despozitos-dardeza-spiliazeza-staged.json",
+      "observations": 46,
+      "internal_duplicate_ids": 0,
+      "internal_duplicate_semantic_keys": 0,
+      "iron": 497603,
+      "lead_computed": 115858,
+      "lead_printed": 115948,
+      "lead_difference": -90,
+      "lead_withheld": 13,
+      "monin": 21940,
+      "serifos_spiliazeza": 126200,
+      "excluded_dashes": 2
+    },
+    "total": 82,
+    "publication": false,
+    "second_visual_review": false,
+    "cross_publication_dedup": false
+  },
+  "source_access": {
+    "census_pdf": "web open unsuccessful; no visual verification",
+    "ntua_pdf": "web open unsuccessful; no visual verification",
+    "artifact_16140094386": {
+      "name": "tb068-digits-report",
+      "size": 1421,
+      "expired": false,
+      "content_not_downloaded": true
+    }
+  },
+  "rights": {
+    "labs_dataset": {
+      "url": "https://labs.onb.ac.at/en/datasets/anno/",
+      "scope": "PDM subset 1568–1877; 218000 issues, approximately 2.1M pages, not Greek counts",
+      "title_metadata": "https://labs.onb.ac.at/gitlab/labs-team/raw-metadata/raw/master/anno_labs_titles.csv.bz2?inline=false",
+      "title_metadata_access": "web open unsuccessful"
+    },
+    "metadata_terms": {
+      "url": "https://labs.onb.ac.at/en/terms/",
+      "code": "CC0",
+      "attribution_requested": "ÖNB Labs / Österreichische Nationalbibliothek"
+    },
+    "general_iiif": {
+      "url": "https://iiif.onb.ac.at/api",
+      "declared": "No Copyright - Non-Commercial Use Only",
+      "restriction": "No blanket PDM inference for IIIF; verify object-level rights and scope; no concurrent mass requests"
+    },
+    "univie": {
+      "url": "https://bibliothek.univie.ac.at/fb-byzantinistik/bildtafel-ephemeris.html",
+      "candidate_families": [
+        "Εφημερίς",
+        "Ειδήσεις δια τα ανατολικά μέρη",
+        "Ερμής ο Λόγιος",
+        "Ελληνικός Τηλέγραφος",
+        "Καλλιόπη"
+      ],
+      "pre1821_scope": "OCR calibration only where applicable",
+      "anno_locator": "https://anno.onb.ac.at/cgi-content/anno?aid=eph",
+      "anno_access": "web open unsuccessful",
+      "new_objects_acquired": 0
+    }
+  },
+  "adapter_audit": {
+    "path": "tools/atlas_05_tb059_press_verified_adapter.cjs",
+    "state": "not_enabled",
+    "diagnostic": "Synthetic test invalid in V8 isolate: URL global undefined; positive control failed at provenance, so negative results do not certify downstream guards. Run actual Node test, no production switch."
+  },
+  "gates": {
+    "A": "PASS existing metadata scope",
+    "B": "partial",
+    "C": "partial",
+    "D": "partial",
+    "E": "partial",
+    "F": "not released"
+  }
+}
