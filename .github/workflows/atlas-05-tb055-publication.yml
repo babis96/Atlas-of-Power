@@ -1,0 +1,116 @@
+name: Atlas TB055 serial Volos mining publication
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb055-publication.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: atlas-04-tb024-refugees
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb009-refugees-education-history
+          run-id: 47776400018
+          github-token: ${{ github.token }}
+          path: /tmp/refugees
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb048-source-evidence
+          run-id: 47955343037
+          github-token: ${{ github.token }}
+          path: /tmp/source
+      - run: python tools/atlas_05_tb055_publication.py normalize /tmp/refugees/refugees.pdf /tmp/source/report.json
+      - name: Independent reconciliation of census and mining
+        run: |
+          python - <<'PY'
+          import json,collections
+          from pathlib import Path
+          from decimal import Decimal as D
+          def read(p):return json.loads(Path(p).read_text())
+          c=read('docs/atlas-04/elstat_refugees_1923_table_iv_p53_54_volos.json')
+          sums=collections.defaultdict(lambda:[0,0,0]);seen=set()
+          for s in c['series']:
+              x=s['dimensions'];o=s['observations'][0]
+              k=(x['province'],x['community_number'],x['settlement'],x['column'])
+              assert k not in seen;seen.add(k);sums[x['province']][x['column']-1]+=o['value']
+          assert len(seen)==131 and len({k[:3] for k in seen})==44
+          assert dict(sums)=={'Βόλου':[6647,8794,15441]}
+          assert len(c['excluded'])==1 and all(x['raw']=='—' for x in c['excluded'])
+          m=read('docs/atlas-05/gounaris_mining_report_1910_009.json');raw=read('docs/atlas-05/tb055-gounaris-1910-staged.json')['rows']
+          assert len(m['series'])==len(raw)==24
+          assert {(s['indicator'],s['observations'][0]['value']) for s in m['series']}=={(x['id'],x['value']) for x in raw}
+          inferred=[s for s in c['series'] if s['observations'][0]['state']=='inferred_from_printed_total']
+          assert len(inferred)==1 and inferred[0]['observations'][0]['value']==82
+          assert inferred[0]['dimensions']['community_number']==28 and inferred[0]['dimensions']['column']==2
+          a=[s for s in m['series'] if s['dimensions'].get('destination')=='foreign']
+          b=[s for s in m['series'] if s['dimensions'].get('destination')=='Laurium']
+          sy=[s for s in m['series'] if s['dimensions']['entity']=='SYRA_MINING_CO' and 'έντυπος ετήσιος πίνακας' in s['dimensions']['measure']]
+          assert len(a)==11 and sum(D(str(s['observations'][0]['value'])) for s in a)==D('200312.190')
+          assert len(b)==6 and sum(D(str(s['observations'][0]['value'])) for s in b)==D('67760.615')
+          assert all(s['frequency']=='period' for s in b)
+          assert len(sy)==2 and sum(s['observations'][0]['value'] for s in sy)==15400
+          print('TB055_INDEPENDENT_NUMERIC_PASS')
+          PY
+      - name: Commit and register verified collections
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-04/elstat_refugees_1923_table_iv_p53_54_volos.json docs/atlas-05/gounaris_mining_report_1910_009.json
+          git commit -m 'MASTER TB-055: normalize 155 verified observations'
+          python tools/atlas_05_tb055_publication.py register
+          node tools/atlas_04_tb019_prefilter.cjs
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json docs/atlas-02/search-prefilter.json
+          git commit -m 'MASTER TB-055: synchronize verified collection registries'
+      - name: Search and integration QA
+        run: |
+          node --check docs/atlas-02/search-core.js
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),a=require('./docs/atlas-02/search-core.js');
+          const r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          for(const [id,n] of [["elstat_refugees_1923_table_iv_p53_54_volos",131],["gounaris_mining_report_1910_009",24]]){
+            const c=r.collections.find(x=>x.id===id),d=JSON.parse(fs.readFileSync('docs/'+c.path)),rows=a.adapt(c,d);
+            assert.equal(rows.length,n);assert.equal(new Set(rows.map(x=>x.id)).size,n);
+          }
+          const counts={rows:r.collections.reduce((n,x)=>n+x.count,0),collections:r.collections.length,sources:JSON.parse(fs.readFileSync('docs/atlas-02/sources.json')).entries.length,research:JSON.parse(fs.readFileSync('docs/atlas-02/research-intake.json')).entries.length};
+          assert.deepEqual(counts,{rows:528959,collections:305,sources:17611,research:216});
+          console.log('TB055_COUNTS',JSON.stringify(counts));
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-04/release-0.4.json
+      - name: Real browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only independently verified fast-forward
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb055-publication-normalized
+          path: |
+            docs/atlas-04/elstat_refugees_1923_table_iv_p53_54_volos.json
+            docs/atlas-05/gounaris_mining_report_1910_009.json
+          retention-days: 7
