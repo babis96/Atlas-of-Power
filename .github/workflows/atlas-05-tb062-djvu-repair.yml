@@ -1,0 +1,91 @@
+name: Atlas TB062 DjVu offline decode repair
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb062-djvu-repair.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  acquire:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb062-djvu-intake
+          run-id: 47990132279
+          github-token: ${{ github.token }}
+          path: /tmp/intake
+      - run: sudo apt-get update -qq && sudo apt-get install -y djvulibre-bin
+      - run: pip install Pillow==11.3.0
+      - name: Reuse originals and repair first item metadata identity; no HTTP access retries
+        run: |
+          python - <<'PY'
+          import hashlib,json,subprocess,urllib.request,urllib.parse,urllib.error,shutil
+          from pathlib import Path
+          from PIL import Image
+          o=Path('/tmp/tb062-repair');o.mkdir()
+          src=Path('/tmp/intake')
+          rows=json.loads((src/'report.json').read_text())
+          reg=json.loads(Path('docs/atlas-05/ocr_reference_exclusion_registry_008.json').read_text())
+          seen=set(reg['hashes'])
+          class Safe(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,req,fp,code,msg,headers,newurl):
+                  u=urllib.parse.urlsplit(newurl)
+                  if u.scheme!='https' or u.hostname!=urllib.parse.urlsplit(req.full_url).hostname:raise ValueError('unexpected redirect')
+                  return super().redirect_request(req,fp,code,msg,headers,newurl)
+          def fetch(url,cap):
+              req=urllib.request.Request(url,headers={'User-Agent':'AtlasOfPower public historical research/0.5'})
+              with urllib.request.build_opener(Safe()).open(req,timeout=45) as f:b=f.read(cap+1)
+              if len(b)>cap:raise ValueError('size cap')
+              return b
+          def fp(b):return dict(bytes=len(b),sha1=hashlib.sha1(b).hexdigest(),sha256=hashlib.sha256(b).hexdigest())
+          for d in rows:
+              prior_state=d['state'];d['prior_state']=prior_state;d['images']=[]
+              try:
+                  p=o/(d['id']+'.djvu')
+                  if (src/p.name).exists():
+                      b=(src/p.name).read_bytes()
+                      assert fp(b)==d['source_fingerprint'],'previous artifact fingerprint mismatch'
+                      d['retrieval']='existing artifact 16137110219; no second network download'
+                  else:
+                      assert d['id']=='ellinomnimon-1' and prior_state=='validation_or_decode_failure'
+                      api='https://commons.wikimedia.org/w/api.php?'+urllib.parse.urlencode(dict(action='query',titles='File:'+d['file'].replace('_',' '),prop='imageinfo',iiprop='sha1|size|url',format='json',formatversion=2))
+                      q=json.loads(fetch(api,200000));page=q['query']['pages'][0];info=page['imageinfo'][0]
+                      u,v=map(urllib.parse.urlsplit,(info['url'],d['url']))
+                      d['metadata_declared_url']=info['url'];d['metadata_url']=api
+                      assert u.scheme==v.scheme=='https' and u.hostname==v.hostname=='upload.wikimedia.org' and urllib.parse.unquote(u.path)==urllib.parse.unquote(v.path),'metadata URL path mismatch'
+                      assert not u.query or urllib.parse.parse_qs(u.query)=={'utm_source':['commons.wikimedia.org'],'utm_campaign':['imageinfo'],'utm_content':['original']},'unexpected query'
+                      d['declared_sha1']=info['sha1'];d['declared_bytes']=info['size']
+                      b=fetch(d['url'],12000000);d['retrieval']='first original download after metadata identity repair'
+                  h=fp(b)
+                  assert b.startswith(b'AT&TFORM') and h['sha1']==d['declared_sha1'] and h['bytes']==d['declared_bytes'],'original mismatch'
+                  assert not {h['sha1'],h['sha256']}&seen,'duplicate source'
+                  p.write_bytes(b);pages=int(subprocess.check_output(['djvused','-e','n',str(p)],text=True).strip())
+                  assert pages==d['pages'],'page count mismatch'
+                  d['source_fingerprint']=h;d['actual_pages']=pages;seen.update((h['sha1'],h['sha256']))
+                  for n in sorted({1,2,3,pages//2,pages-1,pages}):
+                      f=o/(d['id']+'-p%03d.ppm'%n)
+                      subprocess.run(['ddjvu','-format=ppm','-size=1600x1600','-page='+str(n),str(p),str(f)],check=True,timeout=45)
+                      png=f.with_suffix('.png')
+                      with Image.open(f) as im:
+                          assert min(im.size)>=500,'resolution too low'
+                          dimensions=list(im.size);im.save(png)
+                      f.unlink();k=fp(png.read_bytes());assert not {k['sha1'],k['sha256']}&seen,'duplicate rendered image'
+                      seen.update((k['sha1'],k['sha256']))
+                      d['images'].append(dict(path=png.name,page=n,dimensions=dimensions,**k))
+                  d['state']='retrieved_original_and_selected_pages_pending_visual_review';d.pop('error',None)
+              except urllib.error.HTTPError as ex:d['state']='http_failure_no_retry';d['http']=ex.code
+              except Exception as ex:d['state']='validation_or_decode_failure';d['error']=repr(ex)[:500]
+              (o/'report.json').write_text(json.dumps(rows,ensure_ascii=False,indent=2))
+          print('TB062_REPAIR_ACQUIRED',sum(x['state'].startswith('retrieved_') for x in rows),'selected images',sum(len(x['images']) for x in rows))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb062-djvu-repair
+          path: /tmp/tb062-repair/
+          retention-days: 7
