@@ -1,0 +1,68 @@
+name: Atlas TB047 population file verification
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb047-clio.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb047-source-evidence
+          run-id: 47952772693
+          github-token: ${{ github.token }}
+          path: /tmp/meta
+      - name: Verify public files via official API only
+        run: |
+          python - <<'PY'
+          import json,urllib.request,urllib.error,urllib.parse,hashlib,pathlib,zipfile,io
+          p=pathlib.Path('/tmp/tb047-clio');p.mkdir()
+          a=json.loads(pathlib.Path('/tmp/meta/datacite.json').read_text())['data']['attributes']
+          v=json.loads(pathlib.Path('/tmp/meta/dataset.json').read_text())['data']['latestVersion']
+          assert a['doi'].lower()=='10.34894/hw27bu' and any(r.get('rightsIdentifier','').lower()=='cc0-1.0' for r in a['rightsList'])
+          assert v['license']['rightsIdentifier'].lower()=='cc0-1.0'
+          expected={576061:('Total_Population.docx',20532,'d2cf045e1324c2e71aecb6016abce1e8d238f4f9','word/document.xml'),576062:('Total_Population-historical.xlsx',92369,'efe00fb02a11f8458878ae28d3829805cc37e55f','xl/workbook.xml')}
+          class Safe(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,req,fp,code,msg,headers,newurl):
+                  u=urllib.parse.urlsplit(newurl)
+                  if u.scheme!='https' or u.hostname not in ('dataverse.nl','objectstore.surf.nl') or u.username or u.password:raise ValueError('unapproved redirect')
+                  if u.hostname=='objectstore.surf.nl' and not u.path.startswith('/store/10.34894/HW27BU/'):raise ValueError('unexpected object path')
+                  return super().redirect_request(req,fp,code,msg,headers,newurl)
+          opener=urllib.request.build_opener(Safe());report=[]
+          for f in v['files']:
+              x=f['dataFile'];i=x['id']
+              if i not in expected:continue
+              name,size,sha,member=expected[i]
+              assert not f['restricted'] and x['filename']==name and x['filesize']==size and x['checksum']=={'type':'SHA-1','value':sha}
+              url='https://dataverse.nl/api/access/datafile/'+str(i)
+              d=dict(id=i,name=name,url=url,state='not_verified')
+              try:
+                  with opener.open(urllib.request.Request(url,headers={'User-Agent':'AtlasOfPower public research/0.5'}),timeout=30) as f:
+                      d.update(http=f.status,final_host=urllib.parse.urlsplit(f.url).hostname,content_type=f.headers.get_content_type());b=f.read(size+1)
+                  d.update(size=len(b),sha1=hashlib.sha1(b).hexdigest(),sha256=hashlib.sha256(b).hexdigest())
+                  if len(b)==size and d['sha1']==sha and zipfile.is_zipfile(io.BytesIO(b)):
+                      with zipfile.ZipFile(io.BytesIO(b)) as z:assert member in z.namelist()
+                      (p/name).write_bytes(b);d['state']='checksum_verified'
+                  else:d['state']='unexpected_content_or_checksum_stop'
+              except urllib.error.HTTPError as e:d.update(http=e.code,state='http_failure_no_retry')
+              except Exception as e:d.update(error_type=type(e).__name__,state='failure_no_retry')
+              report.append(d)
+          assert len(report)==2
+          c=json.loads(pathlib.Path('docs/atlas-02/collections.json').read_text())
+          matches=[dict(id=x['id'],path=x['path'],label=x['label']) for x in c['collections'] if any(s in (x['id']+' '+x['label']).lower() for s in ('population','πληθυσ','demograph','clio'))]
+          (p/'report.json').write_text(json.dumps(dict(files=report,existing_candidates=matches,policy='No import; compare conceptual series and source geography before publication.'),ensure_ascii=False,indent=2))
+          print('TB047_CLIO_FILES',json.dumps(report))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb047-clio-files
+          path: /tmp/tb047-clio/
+          retention-days: 7
