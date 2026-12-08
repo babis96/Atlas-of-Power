@@ -1,0 +1,196 @@
+{
+  "schema": 1,
+  "batch": "ATLAS-MASTER-TB-053",
+  "baseline": {
+    "head": "8b34138c174579d37a19aa44d76050194c90a14e",
+    "rows": 528555,
+    "collections": 299,
+    "sources": 17207,
+    "research": 210,
+    "settlements": 1658,
+    "qa": [
+      47964353844,
+      47964353971,
+      47964273979
+    ]
+  },
+  "census": {
+    "file": "tb053-refugees-lakonia-staged.json",
+    "commit": "a06be18289c9a5302eddbf0fa256907ecf92f214",
+    "rows": 120,
+    "settlements": 41,
+    "dashes": 3,
+    "totals": {
+      "Λακεδαίμονος": [
+        927,
+        1067,
+        1994
+      ],
+      "Οιτύλου": [
+        5,
+        4,
+        9
+      ]
+    },
+    "prefecture_total": [
+      1756,
+      2248,
+      4004
+    ],
+    "pdf_rehashed": true,
+    "next": "Larissa Agia p53 lower left"
+  },
+  "mining": {
+    "file": "tb053-gounaris-1910-staged.json",
+    "commit": "30dfad09f7edb4dceb08c4673b764fafdc9cb4c5",
+    "rows": 27,
+    "serpieri_sales_table_tonnes": 207117.737,
+    "depian_sales_total_tonnes": 12717,
+    "source_rehashed": false,
+    "source_screenshots": [
+      56,
+      57
+    ],
+    "next": "Printed p58, Depian continuation"
+  },
+  "ocr": {
+    "state": "exploratory_calibration_only",
+    "engine": "tesseract 5.5.0",
+    "opencv": "4.13.0",
+    "tessdata_sha256": "4fba8a0b461038d51f1c20d043d4f2ac38c4e778f1b90830847f7bd8fa3ba726",
+    "artifact": 16123512131,
+    "sample_hashes_verified": true,
+    "samples": [
+      "tb051-295-0",
+      "tb051-548-0"
+    ],
+    "method": "Otsu mask border polarity; connected components; exclude tiny and spanning components; cluster vertical overlap > .5; resize line or individual component to height 64, nearest neighbor and 12px white margin; PSM7 or PSM10; no TSV parser changes. NFC whitespace normalization; Levenshtein.",
+    "results": [
+      {
+        "sample": 295,
+        "mode": "component_lines_psm7",
+        "components": 15,
+        "lines": 2,
+        "chars": 17,
+        "char_errors": 3,
+        "words": 2,
+        "word_errors": 3
+      },
+      {
+        "sample": 295,
+        "mode": "component_glyphs_psm10",
+        "components": 15,
+        "lines": 2,
+        "chars": 17,
+        "char_errors": 9,
+        "words": 2,
+        "word_errors": 2
+      },
+      {
+        "sample": 548,
+        "mode": "component_lines_psm7",
+        "components": 12,
+        "lines": 1,
+        "chars": 11,
+        "char_errors": 12,
+        "words": 1,
+        "word_errors": 1
+      },
+      {
+        "sample": 548,
+        "mode": "component_glyphs_psm10",
+        "components": 12,
+        "lines": 1,
+        "chars": 11,
+        "char_errors": 12,
+        "words": 1,
+        "word_errors": 1
+      }
+    ],
+    "comparisons": 4,
+    "holdout_used": false,
+    "production_switch": false,
+    "registry": {
+      "images": 52,
+      "hashes": 139,
+      "manifests": 15
+    },
+    "candidate_families": [
+      {
+        "id": 335,
+        "title": "Νίκανδρος",
+        "holder": "Ελληνική Κοινότητα Λιέγης",
+        "license": "CC BY 4.0",
+        "url": "https://chib-histoire.be/items/show/335",
+        "pdf": "https://chib-histoire.be/files/original/4/335/BE_CHIB_COLL01_S02_SS10_D01.pdf",
+        "state": "First page visually reviewed via browser; whole PDF includes address label, avoid redistribution; crop masthead only after verified acquisition."
+      },
+      {
+        "id": 451,
+        "title": "Ο Προμηθέας",
+        "holder": "Hellenic Cultural Center Inc",
+        "license": "CC BY 4.0",
+        "url": "https://chib-histoire.be/items/show/451",
+        "state": "Item rights verified; bytes pending"
+      },
+      {
+        "id": 331,
+        "title": "Τα Νέα της Ελληνικής Κοινότητας Βρυξελλών",
+        "holder": "Ελληνική Κοινότητα Βρυξελλών",
+        "license": "CC BY 4.0",
+        "url": "https://chib-histoire.be/items/show/331",
+        "state": "Item rights verified; bytes pending"
+      }
+    ],
+    "excluded": [
+      {
+        "id": 476,
+        "reason": "No active rights holder identified despite CC BY label; exclude under project policy"
+      }
+    ],
+    "acquisition_limitation": "Container DNS unavailable; no new file fingerprints or registry additions."
+  },
+  "research": {
+    "wiid": {
+      "doi": "10.35188/UNU-WIDER/WIID-080926",
+      "url": "https://www.wider.unu.edu/sites/default/files/WIID/WIID-08SEP2026.xlsx",
+      "release": "2026-09-08",
+      "state": "Official link identified, browser binary access failed and container DNS failed. Rights and Greek row values not certified."
+    },
+    "wages": {
+      "catalogues": [
+        "https://www.openarchives.gr/aggregator-openarchives/edm/elstat/000056-magazine_p_id%3D10093796",
+        "https://www.openarchives.gr/aggregator-openarchives/edm/elstat/000056-magazine_p_id%3D10093802"
+      ],
+      "state": "1931 issue metadata only, month not confirmed; independent dissertation identifies temporary March/April data and August wages, no numeric table extracted.",
+      "secondary": "https://olympias.lib.uoi.gr/jspui/handle/123456789/31182"
+    },
+    "dfih": {
+      "url": "https://www.economie.gouv.fr/saef/rechercher-en-archives/decouvrir-les-fonds/nouveaux-instruments-de-recherche",
+      "inventory": "https://www.economie.gouv.fr/files/files/directions_services/saef/docs_joints/rech_en_arch/Autres_services/CAC_parquet_coulisse_B-0068591_B-0068632.pdf",
+      "coverage": "Parquet et coulisse 1819–1978; B-0068591, B-0068593 to B-0068632",
+      "state": "Inventory route, not evidence of bank ownership."
+    },
+    "clio": {
+      "state": "No authenticated files or new rights; not imported.",
+      "ids": [
+        575948,
+        575963,
+        575901
+      ]
+    },
+    "serifos": "Capital conflict unresolved; no new primary corporate record.",
+    "malanima": "No new rights confirmation",
+    "atlantis": "No new rights confirmation"
+  },
+  "publication": {
+    "state": "staged_not_published",
+    "expected": {
+      "rows": 528702,
+      "collections": 301,
+      "sources": 17354,
+      "research": 212,
+      "settlements": 1699
+    }
+  }
+}
