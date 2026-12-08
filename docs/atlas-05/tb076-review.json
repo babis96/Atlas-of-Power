@@ -1,0 +1,115 @@
+{
+  "schema": 1,
+  "batch": "TB076",
+  "state": "published_messinia_other_work_pending",
+  "base": "7aac02748a7324da7c67d4f9ccc593e422103515",
+  "head_before_review": "d1debf8022624a1f01e2b00146b085c9728d720b",
+  "published": {
+    "run": 48092435546,
+    "job": 147569378738,
+    "head": "b7f0b67f09320f7f9285136ae4f7b04be0694308",
+    "observations": 86,
+    "settlements": 30,
+    "baseline": {
+      "searchable": 529909,
+      "collections": 320,
+      "source_records": 18561,
+      "research_sources": 231,
+      "refugee_settlements": 2044,
+      "press_records": 27454,
+      "press_collections": 64,
+      "ocr_images": 297,
+      "ocr_hashes": 657,
+      "ocr_manifests": 21
+    }
+  },
+  "cancelled": {
+    "run": 48089548925,
+    "job": 147559115705,
+    "artifact": 16181147452,
+    "reason": "12-minute timeout during chromium dependency install; publish skipped",
+    "fix_commit": "30998144fed2e9e0ea5ca160ba7b1e69be7d9666",
+    "new_timeout_minutes": 25
+  },
+  "qa": {
+    "passed": [
+      48089548718,
+      48092435546,
+      48092435432,
+      48092907745,
+      48092907719,
+      48093223436,
+      48093223432
+    ],
+    "latest": [
+      {
+        "id": 48093223436,
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 48093223432,
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ]
+  },
+  "ocr": {
+    "commit": "de18e8bcc5da98f13f391eb67204776624672586",
+    "experiment_sha256": "9bcc37ae0fcc8198d790f9a2faa8de096c505903059cbd12d471efa9185d098e",
+    "report_sha256": "32173fd54e790d40ef5cb33f706ddec2c475f5d44f728c1ce676e519643473df",
+    "holdout": false,
+    "production_switch": false
+  },
+  "pella": {
+    "numeric_review_blob": "376798d2d514f3495d7d19d979e40d6adfc9461d",
+    "draft": "docs/atlas-05/tb076-pella-name-candidates.json",
+    "counts": {
+      "groups": 7,
+      "settlements": 19,
+      "numeric_cells": 57,
+      "uncertain_leaf_readings": 6
+    },
+    "totals": [
+      2134,
+      2207,
+      4341
+    ],
+    "published": false
+  },
+  "matrix": {
+    "blob": "edd1b68a81f400172fa387ada191ca974d73d938",
+    "counts": {
+      "fields": 63,
+      "fields_with_declared_source_overlap": 44,
+      "fields_with_integrated_source_overlap": 37,
+      "source_projection": 211,
+      "distinct_dated_source_ids": 131,
+      "unclassified_registry_sources": 20
+    }
+  },
+  "mining": {
+    "blob": "f5d264c3b21968ccce3a31cce674cdc06a3352e4",
+    "counts": {
+      "observations": 24,
+      "unique_ids": 24,
+      "groups": 6,
+      "excluded_dashes": 2
+    },
+    "staged_46_unchanged": true,
+    "withheld_13": true
+  },
+  "press": {
+    "new_binary_objects": 0,
+    "new_verified_transitions": 0,
+    "candidates_path": "docs/atlas-05/tb076-press-candidates.json"
+  },
+  "gates": {
+    "A": "PASS existing metadata scope only; unchanged",
+    "B": "partial",
+    "C": "partial; no independent holdout",
+    "D": "partial; no new verified transitions",
+    "E": "partial; production adapter off",
+    "F": "not released"
+  }
+}
