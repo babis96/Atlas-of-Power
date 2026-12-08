@@ -1,0 +1,51 @@
+name: Atlas TB065 frozen date geometry pilot
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb065-date-geometry.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb062-djvu-repair
+          run-id: 47990495786
+          github-token: ${{ github.token }}
+          path: /tmp/djvu
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb063-uoi-intake
+          run-id: 47991409428
+          github-token: ${{ github.token }}
+          path: /tmp/uoi
+      - run: pip install opencv-python-headless==4.13.0.92 numpy==2.2.6
+      - run: sudo apt-get update -qq && sudo apt-get install -y tesseract-ocr tesseract-ocr-ell tesseract-ocr-grc
+      - name: Run pinned calibration and independent family holdout
+        run: |
+          python tools/atlas_05_tb065_date_geometry.py /tmp/djvu /tmp/uoi docs/atlas-05/tb065-date-manifest.json /tmp/tb065-date-report.json
+          python - <<'PY'
+          import json
+          r=json.load(open('/tmp/tb065-date-report.json'))
+          assert r['engine']=='tesseract 5.3.4' and r['opencv']=='4.13.0'
+          assert len(r['rows'])==12 and not r['production_switch'] and r['transition_metrics'] is None
+          for split in ['calibration','holdout']:
+              x=r['summary'][split];assert (x['samples'],x['positive'],x['negative'])==(6,2,4)
+          assert {x['family'] for x in r['rows'] if x['split']=='calibration'}.isdisjoint({x['family'] for x in r['rows'] if x['split']=='holdout'})
+          print('TB065_EXPERIMENT_EXECUTED_NOT_RELEASE_PASS')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb065-date-geometry-report
+          path: /tmp/tb065-date-report.json
+          retention-days: 7
