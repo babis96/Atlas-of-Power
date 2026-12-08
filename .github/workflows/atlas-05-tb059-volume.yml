@@ -1,0 +1,57 @@
+name: Atlas TB059 historical volume continuation
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb059-volume.yml']
+permissions:
+  contents: read
+jobs:
+  continuation:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y poppler-utils
+      - name: Fetch and verify exact public-domain volume; render remaining pages only
+        run: |
+          python - <<'PY'
+          import hashlib,json,urllib.request,urllib.parse,subprocess,tempfile
+          from pathlib import Path
+          o=Path('/tmp/tb059');o.mkdir()
+          url='https://upload.wikimedia.org/wikipedia/commons/2/2b/EPTALOFOS_NEA-1867_JAN_MAY.pdf'
+          expected={'bytes':79922638,'sha256':'e000215acfa2f2aaa912f33a43ef7d1c3766d5393bfe4062e9f9ec6834401b83','sha1':'0127c22af10cffb1f7aac340106461e33ef87d12'}
+          def fp(b):return dict(bytes=len(b),sha256=hashlib.sha256(b).hexdigest(),sha1=hashlib.sha1(b).hexdigest())
+          class Safe(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,req,fp,code,msg,headers,newurl):
+                  u=urllib.parse.urlsplit(newurl)
+                  if u.scheme!='https' or u.hostname!='upload.wikimedia.org':raise ValueError('unexpected redirect')
+                  return super().redirect_request(req,fp,code,msg,headers,newurl)
+          req=urllib.request.Request(url,headers={'User-Agent':'AtlasOfPower public research/0.5'})
+          with urllib.request.build_opener(Safe()).open(req,timeout=60) as f:
+              b=f.read(expected['bytes']+1)
+          assert fp(b)==expected and b.startswith(b'%PDF-')
+          reg=json.loads(Path('docs/atlas-05/ocr_reference_exclusion_registry_007.json').read_text())
+          seen=set(reg['hashes'])
+          with tempfile.TemporaryDirectory() as td:
+              p=Path(td)/'volume.pdf';p.write_bytes(b)
+              info=subprocess.check_output(['pdfinfo',str(p)],text=True)
+              assert any(line.split()==['Pages:','202'] for line in info.splitlines())
+              subprocess.run(['pdftoppm','-f','25','-l','202','-scale-to','1400','-jpeg','-jpegopt','quality=90',str(p),str(o/'eptalofos')],check=True,timeout=200)
+          images=[]
+          for p in sorted(o.glob('eptalofos-*.jpg')):
+              page=int(p.stem.split('-')[-1]); h=fp(p.read_bytes())
+              assert 25<=page<=202 and not {h['sha1'],h['sha256']}&seen
+              seen.update((h['sha1'],h['sha256']))
+              images.append(dict(path=p.name,pdf_page=page,**h))
+          assert [x['pdf_page'] for x in images]==list(range(25,203))
+          report=dict(state='retrieved_pending_visual_review_not_indexed',family='Νέα Επτάλοφος',catalogue='https://commons.wikimedia.org/wiki/File:EPTALOFOS_NEA-1867_JAN_MAY.pdf',url=url,license='Public domain as documented in TB058 item review',attribution='Demetrius Nicolaides / Μέδουσα / Wikimedia Commons',source_fingerprint=expected,pdf_pages=202,renderer='pdftoppm JPEG quality 90 scale-to 1400',images=images,verified_issue_count=None,ocr=None)
+          (o/'images.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
+          print('TB059_REMAINING_RENDERED_PAGES',len(images),'not issues')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb059-eptalofos-continuation
+          path: /tmp/tb059/
+          retention-days: 7
