@@ -1,0 +1,95 @@
+name: Atlas TB050 modern diaspora OCR QA
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb050-modern-ocr.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-ell tesseract-ocr-grc
+          pip install numpy pillow opencv-python-headless
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb050-chib-images
+          run-id: 47959698050
+          github-token: ${{ github.token }}
+          path: /tmp/images
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb047-ocr-repaired-registry
+          run-id: 47953190373
+          github-token: ${{ github.token }}
+          path: /tmp/prior
+      - name: Evaluate frozen title split with unchanged preprocessing
+        run: |
+          python - <<'PY'
+          import sys,json,hashlib,pathlib
+          sys.path.insert(0,'tools')
+          import atlas_05_tb045_ocr_evaluate as e
+          from PIL import Image
+          from atlas_05_tb044_tsv_literal import selftest
+          selftest();e.selftest()
+          p=pathlib.Path('docs/atlas-05/tb050-ocr-frozen-split.json');h=hashlib.sha256(p.read_bytes()).hexdigest()
+          refs=json.loads(p.read_bytes())['samples'];out=pathlib.Path('/tmp/eval');out.mkdir()
+          prior=json.loads(pathlib.Path('/tmp/prior/registry.json').read_text())
+          assert len(prior['hashes'])==107  # archived pre-TB048 registry; current registry independently checked by intake
+          current=json.loads(pathlib.Path('docs/atlas-05/ocr_reference_exclusion_registry_003.json').read_text())
+          assert len(current['hashes'])==111
+          images=json.loads(pathlib.Path('/tmp/images/images.json').read_text())['pages']
+          for x in images:
+              b=(pathlib.Path('/tmp/images')/x['path']).read_bytes()
+              assert hashlib.sha256(b).hexdigest()==x['sha256'] and hashlib.sha1(b).hexdigest()==x['sha1']
+              assert x['sha256'] not in current['hashes'] and x['sha1'] not in current['hashes'] and x['license']=='CC BY 4.0' and x['attribution']
+          cal=[x for x in refs if x['split']=='calibration'];hold=[x for x in refs if x['split']=='holdout']
+          assert len(cal)==len(hold)==4 and not ({r['publication'] for r in cal}&{r['publication'] for r in hold})
+          for x in refs:
+              with Image.open(pathlib.Path('/tmp/images')/x['path']) as im:
+                  a,b,c,d=x['box'];assert 0<=a<c<=im.width and 0<=b<d<=im.height
+          policy=dict(manifest_sha256=h,production_switch=False,fitted=False,state='exploratory_modern_diaspora_not_polytonic',parser_sha256=hashlib.sha256(pathlib.Path('tools/atlas_05_tb044_tsv_literal.py').read_bytes()).hexdigest())
+          e.write(out/'policy.json',policy);ph=e.digest(out/'policy.json')
+          for name,rr in [('calibration',cal),('holdout',hold)]:
+              rows=[e.examine(x,'/tmp/images') for x in rr]
+              assert e.digest(p)==h and e.digest(out/'policy.json')==ph
+              e.write(out/(name+'.json'),dict(rows=rows,aggregate=e.summary(rows),policy_sha256=ph,state='exploratory_no_generalization_claim'))
+          PY
+      - name: Independent metrics QA
+        run: |
+          python - <<'PY'
+          import json,pathlib,hashlib,unicodedata
+          p=pathlib.Path('/tmp/eval')
+          refs={x['id']:x for x in json.loads(pathlib.Path('docs/atlas-05/tb050-ocr-frozen-split.json').read_text())['samples']}
+          def ed(a,b):
+              prev=list(range(len(b)+1))
+              for i,x in enumerate(a,1):
+                  nxt=[i]
+                  for j,y in enumerate(b,1):nxt.append(min(nxt[-1]+1,prev[j]+1,prev[j-1]+(x!=y)))
+                  prev=nxt
+              return prev[-1]
+          def n(s):return ' '.join(unicodedata.normalize('NFC',s).split())
+          for name in ('calibration','holdout'):
+              d=json.loads((p/(name+'.json')).read_text());assert len(d['rows'])==4 and d['policy_sha256']==hashlib.sha256((p/'policy.json').read_bytes()).hexdigest()
+              for r in d['rows']:
+                  assert len(r['scores'])==4
+                  for v in r['scores'].values():
+                      a,b=n(refs[r['id']]['reference']),n(v['prediction'])
+                      assert v['metrics']['chars']==len(a) and v['metrics']['edits']==ed(a,b)
+                      assert v['metrics']['words']==len(a.split()) and v['metrics']['word_edits']==ed(a.split(),b.split())
+                      assert all(not any(ord(c)<32 for c in w['text']) for w in v.get('words',[]))
+                      if v.get('guard') and not v['guard']['accepted']:assert v['guarded_metrics']['edits']==len(a)
+          print('TB050_OCR_INDEPENDENT_PASS 32 comparisons')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb050-modern-ocr-evaluation
+          path: /tmp/eval/
+          retention-days: 7
