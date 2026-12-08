@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "batch": "ATLAS-MASTER-TB-058",
+  "snapshot": "a1132be6bab33d416736a645760900e117650748",
+  "upstream": "906b7733a9c76114e1c9f7ce08bf33e80acf2cde",
+  "release_state": "not_certified",
+  "counts": {
+    "manifest_summaries": 53,
+    "page_references": 23400,
+    "other_catalogue_rows": 4001,
+    "press_rows": 27454,
+    "press_collections": 64,
+    "unique_resource_urls_declared": 23400,
+    "unique_titles": null,
+    "whole_issues": null,
+    "verified_issue_boundaries": 0,
+    "indexed_ocr_rows": 0,
+    "ocr_images_and_crops": 55,
+    "hashes": 157,
+    "reference_manifests": 16
+  },
+  "gates": {
+    "A": {
+      "state": "partial",
+      "evidence": "Current registry counts and pinned press HEAD reconciled; independently verify every page-resource blob and upstream mapping in CI."
+    },
+    "B": {
+      "state": "partial",
+      "evidence": "Existing per-collection metadata terms retained; item-level image rights and alias gates remain open."
+    },
+    "C": {
+      "state": "open",
+      "target_families": 6,
+      "target_providers": 2,
+      "target_crops_per_family": 2,
+      "new_families_verified": 0
+    },
+    "D": {
+      "state": "open",
+      "target_positive_transitions": 12,
+      "target_families": 3,
+      "verified_transitions": 0,
+      "negative_pairs": 0
+    },
+    "E": {
+      "state": "partial",
+      "evidence": "Metadata search QA passed; verified issue/date/text adapter not yet delivered."
+    },
+    "F": {
+      "state": "blocked",
+      "reason": "C/D/E not complete; no release manifest."
+    }
+  },
+  "notes": "Manifest references are not issue boundaries. Counts of verified boundaries refer to indexed scope; historical experimental labels are not counted. No new automatic OCR certified.",
+  "previous_qa": [
+    47973249497,
+    47973249722,
+    47971429586,
+    47971429506
+  ]
+}
