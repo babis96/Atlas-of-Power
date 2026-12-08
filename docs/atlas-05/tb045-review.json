@@ -1,0 +1,147 @@
+{
+  "schema": 1,
+  "batch": "ATLAS-MASTER-TB-045",
+  "state": "review_not_release",
+  "baseline": {
+    "rows": 527368,
+    "collections": 281,
+    "sources": 16020,
+    "research": 192,
+    "settlements": 1354,
+    "certification_run": 47947732859
+  },
+  "ocr": {
+    "historical_parser_audit": {
+      "scripts_inspected": 15,
+      "prior_artifacts_with_word_boxes": [
+        16110115474,
+        16115283855,
+        16117966009
+      ],
+      "contaminated_method_sample_pairs": 4,
+      "affected_artifacts": [
+        16110115474,
+        16115283855
+      ],
+      "old_tb043_regression_run": 47948504420,
+      "regression_artifact": 16118436715,
+      "sha256": "f3978de0f04a2621447dd191d19a1d3aca14996720e99518fc55a06acbef1568",
+      "differences": [
+        {
+          "id": "tb043-0-masthead-0",
+          "method": "gray_sparse_grc",
+          "old_edits": 1207,
+          "new_edits": 140
+        },
+        {
+          "id": "tb043-1-masthead-6",
+          "method": "adaptive_block_ell_grc",
+          "old_edits": 3106,
+          "new_edits": 356
+        }
+      ],
+      "policy": "TB043 old CSV-parser results superseded; TB044 original body scores superseded by 16117966009. Legacy evaluator uses literal parser now."
+    },
+    "acquisition": {
+      "run": 47949344880,
+      "artifact": 16118816369,
+      "files": 2,
+      "rejected": 1
+    },
+    "new_roi": {
+      "run": 47949689120,
+      "samples": 6,
+      "methods": 4,
+      "state": "Diagnostic only. Post-freeze expanded alias review found Pelasgos in TB038; its three crops are regression, not novel calibration. Fimi absent from 11 checked prior reference manifests. No fitting and no production switch. No generalization claim."
+    }
+  },
+  "dfih": {
+    "run": 47948504420,
+    "artifact": 16118485100,
+    "sha256": "f71620c3fedbab855f4032e11aad3785c5eacbbf74cfb5fc46af300e1af4a9fd",
+    "persons": 231,
+    "issuers": 426,
+    "intervals": 1298,
+    "person_issuer_pairs": 875,
+    "multiple_person_issuers": 124,
+    "overlapping_person_pairs": 1903,
+    "person_pair_issuer_overlaps": 2025,
+    "state": "Derived catalogue overlap only; not verified concurrent tenure; report to be committed, not added as source facts."
+  },
+  "census": {
+    "page": 46,
+    "settlements": 26,
+    "numeric": 77,
+    "dashes": 1,
+    "totals": {
+      "Ιθάκης": [
+        369,
+        606,
+        975
+      ],
+      "Κραναίας": [
+        1808,
+        2196,
+        4004
+      ]
+    },
+    "next": "Πάλης, lower right page 46 and page 47"
+  },
+  "mining": {
+    "stage": "docs/atlas-05/tb044-gounaris-mining-staged.json",
+    "numeric": 24,
+    "dashes": 2,
+    "visual_recheck": "Source printed pages 7 and 23 inspected again; 52=44+8; values match",
+    "new_sources": [
+      {
+        "item": 1073,
+        "sha256": "a9ed04f8648b76710ba2406da8548cfbf55a8910c6288ec5b2f5e9bc04f1bd43",
+        "pages": 10
+      },
+      {
+        "item": 1081,
+        "sha256": "7691e598a11344f6f703227b5e1d92eb0aa230d663180652a09644cde99f15a3",
+        "pages": 8
+      }
+    ],
+    "catalogue_candidates": [
+      1075,
+      1085,
+      1088,
+      1093
+    ],
+    "run": 47948663884,
+    "artifact": 16116647886,
+    "state": "24 values ready; new 1910 articles fingerprinted, not transcribed; no scans reproduced"
+  },
+  "clio": {
+    "doi": "10.34894/VFBJND",
+    "handle": "10622/KICLW5",
+    "file": 576077,
+    "run": 47948894793,
+    "artifact": 16117427447,
+    "md5": "73ffd29d6b8f2d6c6c43ea20824b0c52",
+    "sha256": "8035c03034d844292d1c4864cb4db4437c64524438992b13cc0f9de46d3610c2",
+    "size": 73691,
+    "rights": "CC0 1.0",
+    "row": 1267,
+    "observations": 11,
+    "empty_greece_rows": 14,
+    "geography": "current country reference (DataCite description); geometry validity 1946–2012 not observation coverage",
+    "state": "Verified public service redirect, no bypass; ready for normalized publication."
+  },
+  "malanima": {
+    "state": "Original 2022 dataset reuse license not confirmed; no import."
+  },
+  "publication": {
+    "expected": {
+      "rows": 527480,
+      "collections": 284,
+      "sources": 16132,
+      "research": 195,
+      "settlements": 1380
+    },
+    "normalizer": "tools/atlas_05_tb045_publication.py",
+    "state": "prepared_not_published"
+  }
+}
