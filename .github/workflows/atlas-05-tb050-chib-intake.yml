@@ -1,0 +1,90 @@
+name: Atlas TB050 CHIB licensed diaspora OCR intake
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb050-chib-intake.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y poppler-utils
+      - name: Acquire two explicitly licensed item PDFs and render only page one
+        run: |
+          python - <<'PY'
+          import json,hashlib,urllib.request,urllib.error,urllib.parse,sys,pathlib,re,subprocess,struct,tempfile,time
+          from html.parser import HTMLParser
+          sys.path.insert(0,'tools')
+          from atlas_05_tb046_ocr_registry import norm
+          p=pathlib.Path('/tmp/chib');p.mkdir()
+          prior=json.loads(pathlib.Path('docs/atlas-05/ocr_reference_exclusion_registry_003.json').read_text())
+          assert len(prior['hashes'])==111
+          candidates=[('Πρωτοπόρος','Protoporos','672','https://chib-histoire.be/items/show/672','https://chib-histoire.be/files/original/1/672/BE_CHIB_PROT_S01_SS1985_D5-6-7_%5B1%5D.pdf','Centre Hellénique et Interculturel de Bruxelles','1985-05/07'),('Πατρίδες','Patrides','257','https://www.chib-histoire.be/items/show/257','https://www.chib-histoire.be/files/original/3/257/BE_CHIB_COLL01_S01_SS02_D08.pdf','Publishers of Patrides newspaper','2001-01/02')]
+          class Page(HTMLParser):
+              def __init__(self):super().__init__();self.links=[];self.words=[]
+              def handle_starttag(self,t,a):
+                  if t=='a':self.links.append(dict(a).get('href',''))
+              def handle_data(self,t):
+                  if t.strip():self.words.append(' '.join(t.split()))
+          class Safe(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,req,fp,code,msg,headers,newurl):
+                  u=urllib.parse.urlsplit(newurl)
+                  if u.scheme!='https' or u.hostname not in ('chib-histoire.be','www.chib-histoire.be'):raise ValueError('unexpected redirect')
+                  return super().redirect_request(req,fp,code,msg,headers,newurl)
+          opener=urllib.request.build_opener(Safe());report=[];pages=[]
+          def get(url,cap):
+              with opener.open(urllib.request.Request(url,headers={'User-Agent':'AtlasOfPower public research/0.5'}),timeout=25) as f:
+                  b=f.read(cap+1);assert len(b)<=cap
+                  return b,f.headers.get_content_type()
+          for title,english,i,item,pdf,holder,date in candidates:
+              d=dict(publication=title,catalogue=item,url=pdf,item=i,date=date,license='CC BY 4.0',license_url='https://creativecommons.org/licenses/by/4.0/',rights_holder=holder,attribution=title+' — '+holder+'; CHIBhistoire; page 1 rendered from public PDF; CC BY 4.0',state='not_verified')
+              matches=[x for x in prior['labels']+prior['urls'] if any(re.search(r'(?<!\w)'+re.escape(norm(t))+r'(?!\w)',norm(x)) for t in (title,english))]
+              if matches or item in prior['urls'] or pdf in prior['urls']:
+                  d.update(state='prior_match_stop',prior_matches=matches);report.append(d);continue
+              try:
+                  html,typ=get(item,2000000);assert typ=='text/html'
+                  q=Page();q.feed(html.decode('utf-8',errors='replace'));visible=' '.join(q.words)
+                  assert 'Rights Holder' in visible and holder in visible and 'CC BY 4.0' in visible and 'No active rights holder identified' not in visible
+                  # Use only a media link explicitly advertised by the source item.
+                  canonical=lambda u:(urllib.parse.urlsplit(u).hostname.removeprefix('www.'),urllib.parse.unquote(urllib.parse.urlsplit(u).path))
+                  assert canonical(pdf) in [canonical(urllib.parse.urljoin(item,x)) for x in q.links if x and urllib.parse.urlsplit(urllib.parse.urljoin(item,x)).hostname]
+                  b,typ=get(pdf,10000000);assert typ=='application/pdf' and b.startswith(b'%PDF-')
+                  h1,h2=hashlib.sha1(b).hexdigest(),hashlib.sha256(b).hexdigest()
+                  if h1 in prior['hashes'] or h2 in prior['hashes']:d['state']='duplicate_pdf_stop';report.append(d);continue
+                  with tempfile.TemporaryDirectory() as td:
+                      source=pathlib.Path(td)/'source.pdf';source.write_bytes(b);dest=p/('image-'+i)
+                      subprocess.run(['pdftoppm','-f','1','-l','1','-scale-to-x','1024','-scale-to-y','-1','-singlefile','-png',str(source),str(dest)],check=True,timeout=45)
+                  img=dest.with_suffix('.png');im=img.read_bytes();sha1=hashlib.sha1(im).hexdigest();sha256=hashlib.sha256(im).hexdigest()
+                  assert im.startswith(b'\x89PNG\r\n\x1a\n')
+                  if sha1 in prior['hashes'] or sha256 in prior['hashes']:img.unlink();d['state']='duplicate_image_stop';report.append(d);continue
+                  d.update(state='retrieved_pending_visual_and_alias_review',file=img.name,path=img.name,source_sha1=h1,source_sha256=h2,sha1=sha1,sha256=sha256,dimensions=list(struct.unpack('>II',im[16:24])),metadata_sha256=hashlib.sha256(html).hexdigest(),pdf_page=1,domain='late twentieth / early twenty-first century diaspora; separate from historical polytonic benchmark')
+                  pages.append(dict(d))
+              except urllib.error.HTTPError as e:
+                  d.update(state='http_failure_no_retry',http=e.code)
+                  if e.code in (401,403,429):report.append(d);break
+              except Exception as e:d.update(state='failure_no_retry',error_type=type(e).__name__)
+              report.append(d);time.sleep(2)
+          (p/'images.json').write_text(json.dumps(dict(pages=pages,diagnostics=report,policy='No full PDF redistribution. Derived page images with source attribution; do not mix modern typography with historical polytonic evaluation.'),ensure_ascii=False,indent=2))
+          print('TB050_CHIB',json.dumps(report,ensure_ascii=False))
+          PY
+      - name: Independent render fingerprint QA
+        run: |
+          python - <<'PY'
+          import pathlib,json,hashlib
+          p=pathlib.Path('/tmp/chib');d=json.loads((p/'images.json').read_text())
+          for x in d['pages']:
+              b=(p/x['path']).read_bytes()
+              assert hashlib.sha256(b).hexdigest()==x['sha256'] and hashlib.sha1(b).hexdigest()==x['sha1']
+              assert x['license']=='CC BY 4.0' and x['rights_holder'] and x['pdf_page']==1
+          print('TB050_CHIB_QA_PASS',len(d['pages']))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb050-chib-images
+          path: /tmp/chib/
+          retention-days: 7
