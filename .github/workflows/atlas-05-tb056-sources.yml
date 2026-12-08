@@ -1,0 +1,30 @@
+name: Atlas TB056 bounded source verification
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb056-sources.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python tools/atlas_05_tb056_sources.py /tmp/source
+      - run: |
+          python - <<'PY'
+          import json
+          r=json.load(open('/tmp/source/report.json'))
+          assert len(r)==5 and len({x['key'] for x in r})==5
+          for x in r:
+              if 'fingerprint' in x:
+                  f=x['fingerprint'];assert f['bytes']>0 and len(f['sha256'])==64 and len(f['sha1'])==40
+          print('TB056_SOURCE_DIAGNOSTICS_PASS')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tb056-source-diagnostics
+          path: /tmp/source/report.json
+          retention-days: 7
