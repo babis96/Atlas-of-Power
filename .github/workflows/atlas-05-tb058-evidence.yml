@@ -1,0 +1,67 @@
+name: Atlas TB058 release gate evidence
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb058-evidence.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          git fetch --no-tags origin greek-press-archive
+          mkdir -p /tmp/audit
+          python tools/atlas_05_tb058_press_audit.py | tee /tmp/audit/press-audit.log
+          python tools/atlas_05_tb058_research_matrix.py /tmp/audit/research-matrix.json
+          python tools/atlas_05_tb058_boundary_score.py
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('/tmp/audit')
+          d=json.loads((p/'research-matrix.json').read_text())
+          assert len(d['matrix'])==63 and all(x['coverage_fraction'] is None for x in d['matrix'])
+          a=json.loads((p/'press-audit.log').read_text().split('TB058_PRESS_INVENTORY ',1)[1])
+          assert a['page_references']==23400 and len(a['source_files'])==53
+          (p/'press-audit.json').write_text(json.dumps(a,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb058-inventory-matrix
+          path: /tmp/audit/
+          retention-days: 7
+  intake:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y poppler-utils
+      - run: python tools/atlas_05_tb058_historical.py /tmp/historical
+      - run: |
+          python - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          p=Path('/tmp/historical');r=json.loads((p/'images.json').read_text())
+          files=set()
+          for x in r:
+              for f in x.get('images',[]):
+                  b=(p/f['path']).read_bytes()
+                  assert hashlib.sha256(b).hexdigest()==f['sha256']
+                  assert hashlib.sha1(b).hexdigest()==f['sha1']
+                  files.add(f['path'])
+          assert files=={x.name for x in p.iterdir() if x.suffix in ('.png','.jpg')}
+          print('TB058_IMAGE_REHASH',len(files))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb058-historical-intake
+          path: /tmp/historical/
+          retention-days: 7
