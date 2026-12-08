@@ -1,0 +1,35 @@
+name: Atlas TB049 public metadata QA
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb049-metadata.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: python tools/atlas_05_tb049_metadata.py /tmp/tb049
+      - name: Validate metadata report without assuming availability
+        run: |
+          python - <<'PY'
+          import json,pathlib
+          p=pathlib.Path('/tmp/tb049/report.json')
+          d=json.loads(p.read_text())
+          assert len(d['clio'])==6 and len(d['onb'])==2
+          for x in d['clio']:
+              if x.get('file_gate'):
+                  assert x['datacite_cc0'] and x['license']['rightsIdentifier'].lower()=='cc0-1.0'
+                  assert {f['id'] for f in x['files']}==set(x['expected_file_ids'])
+                  assert all(not f['restricted'] and f['checksum']['value'] for f in x['files'])
+          print('TB049_METADATA_REPORT_QA_PASS',sum(bool(x.get('file_gate')) for x in d['clio']))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb049-public-metadata
+          path: /tmp/tb049/
+          retention-days: 7
