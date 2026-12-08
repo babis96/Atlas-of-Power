@@ -1,0 +1,59 @@
+name: Atlas TB055 paired retrospective OCR and historical intake
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb055-research.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  paired:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb054-chib-crops
+          run-id: 47966451676
+          github-token: ${{ github.token }}
+          path: /tmp/crops
+      - run: pip install opencv-python-headless==4.13.0.92 numpy==2.2.6 Pillow==11.3.0
+      - run: sudo apt-get update -qq && sudo apt-get install -y tesseract-ocr tesseract-ocr-ell tesseract-ocr-grc
+      - run: |
+          mkdir -p /tmp/paired
+          python tools/atlas_05_tb055_paired.py --manifest docs/atlas-05/tb054-ocr-frozen-split.json --root /tmp/crops --tessdata /usr/share/tesseract-ocr/5/tessdata --out /tmp/paired/report.json
+          python - <<'PY'
+          import json
+          r=json.load(open('/tmp/paired/report.json'))
+          assert r['state']=='retrospective_no_tuning' and not r['production_switch']
+          assert r['engine']=='tesseract 5.3.4'
+          assert r['models']['ell']=='4fba8a0b461038d51f1c20d043d4f2ac38c4e778f1b90830847f7bd8fa3ba726'
+          assert len(r['rows'])==6 and len(r['summary'])==3
+          assert all(x['chars']==52 and x['words']==8 for x in r['summary'].values())
+          print('TB055_PAIRED_QA',r['summary'])
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb055-paired-retrospective
+          path: /tmp/paired/report.json
+          retention-days: 7
+  intake:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y poppler-utils
+      - run: python tools/atlas_05_tb055_intake.py /tmp/intake
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb055-historical-intake
+          path: /tmp/intake/
+          retention-days: 7
