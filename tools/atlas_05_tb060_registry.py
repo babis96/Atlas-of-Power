@@ -15,7 +15,13 @@ def main(folder):
     d=json.loads((folder/"images.json").read_bytes())
     assert d["family"]=="Νέα Επτάλοφος" and d["pdf_pages"]==202 and d["source_fingerprint"]=={"bytes":79922638,"sha256":"e000215acfa2f2aaa912f33a43ef7d1c3766d5393bfe4062e9f9ec6834401b83","sha1":"0127c22af10cffb1f7aac340106461e33ef87d12"}
     f=d["source_fingerprint"]; seen=set(r["hashes"])
-    assert {f["sha1"],f["sha256"]}<=seen and d["catalogue"] in r["urls"] and d["url"] in r["urls"]
+    assert {f["sha1"],f["sha256"]}<=seen and d["catalogue"] in r["urls"]
+    canonical="https://upload.wikimedia.org/wikipedia/commons/2/2b/EPTALOFOS_NEA-1867_JAN_MAY.pdf"
+    tracked=canonical+"?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+    assert d["url"]==canonical and tracked in r["urls"]
+    prior=[x for x in r["artifact_images"] if x.get("publication")==d["family"] and x.get("url")==tracked and x.get("source_sha1")==f["sha1"] and x.get("source_sha256")==f["sha256"]]
+    assert len(prior)==24 and {x["pdf_page"] for x in prior}==set(range(1,25))
+    r["urls"]=sorted(set(r["urls"]+[canonical]))
     rows=d["images"]; assert sorted(x["pdf_page"] for x in rows)==list(range(25,203))
     hashes={x["pdf_page"]:x["sha256"] for x in rows}
     assert len(pairs)==16 and sum(p["boundary"] for p in pairs)==8
