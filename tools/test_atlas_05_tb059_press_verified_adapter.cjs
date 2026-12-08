@@ -15,4 +15,14 @@ reject(x=>x.visual_review='provisional');reject(x=>x.review_independent=false);r
 check(()=>assert.throws(()=>run([r,r])));check(()=>assert.throws(()=>run([r,{...r,id:'p2'}])));check(()=>assert.throws(()=>run([r],{...c,count:2})));
 const page={...clone(),kind:'verified_page',issue_boundary_verified:false,printed_date:null,printed_issue:null,source_year:null};check(()=>assert.equal(run([page])[0].year,null));
 const tr={...clone(),kind:'manual_transcription',issue_boundary_verified:false,text:'χειροκίνητο δείγμα',text_method:'manual_visual',text_verified:true,region:[1,2,20,30]};check(()=>assert.match(run([tr])[0].detail,/χειροκίνητο δείγμα/));check(()=>assert.throws(()=>run([{...tr,text_verified:false}])));check(()=>assert.throws(()=>run([{...tr,rights:{...tr.rights,text_reuse:false}}])));
+// TB071: distinguish object-level PDM from general API noncommercial terms.
+reject(x=>{x.rights.code='NoC-NC-1.0';x.rights.url='https://rightsstatements.org/vocab/NoC-NC/1.0/'});
+reject(x=>x.review_independent=null);
+reject(x=>x.page_url='https://a:b@example.org/page');
+reject(x=>x.calendar='guess');
+reject(x=>x.source_year=1867.5);
+reject(x=>x.review_manifest_sha256='x'.repeat(64));
+reject(x=>x.rights.attribution=' ');
+reject(x=>x.rights.scope='work');
+check(()=>assert.throws(()=>run([{...tr,region:[-1,2,20,30]}])));
 console.log('TB059 candidate adapter: '+checks+' synthetic assertions PASS; not production QA');
