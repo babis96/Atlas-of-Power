@@ -1,0 +1,75 @@
+name: Atlas TB067 new historical registry and frozen split-field experiment
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb067-fields.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  registry:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: atlas-04-tb024-refugees
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb066-historical-intake
+          run-id: 47994946609
+          github-token: ${{ github.token }}
+          path: /tmp/intake
+      - run: pip install Pillow==11.3.0
+      - run: python tools/atlas_05_tb067_registry.py /tmp/intake
+      - name: Guarded publish exclusion registry only
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-05/ocr_reference_exclusion_registry_011.json
+          git commit -m 'MASTER TB-067: register 15 independently rehashed historical pages'
+          git diff --exit-code "$GITHUB_SHA" HEAD -- docs/atlas-02/ data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-04/release-0.4.json
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+  experiment:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb066-historical-intake
+          run-id: 47994946609
+          github-token: ${{ github.token }}
+          path: /tmp/intake
+      - run: pip install opencv-python-headless==4.13.0.92 numpy==2.2.6
+      - run: sudo apt-get update -qq && sudo apt-get install -y tesseract-ocr tesseract-ocr-ell tesseract-ocr-grc
+      - run: python tools/atlas_05_tb067_fields.py /tmp/intake docs/atlas-05/tb067-fields-manifest.json /tmp/tb067-fields-report.json
+      - run: |
+          python - <<'PY'
+          import json
+          r=json.load(open('/tmp/tb067-fields-report.json'))
+          assert r['engine']=='tesseract 5.3.4' and r['opencv']=='4.13.0' and not r['production_switch'] and r['transition_metrics'] is None
+          assert len(r['rows'])==9 and r['summary']['calibration']['positive']==2 and r['summary']['holdout']['positive']==1
+          assert {x['family'] for x in r['rows'] if x['split']=='calibration'}.isdisjoint({x['family'] for x in r['rows'] if x['split']=='holdout'})
+          print('TB067_EXPERIMENT_EXECUTED_NOT_RELEASE_PASS')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb067-fields-report
+          path: /tmp/tb067-fields-report.json
+          retention-days: 7
