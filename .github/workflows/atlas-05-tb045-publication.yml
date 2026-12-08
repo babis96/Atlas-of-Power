@@ -1,0 +1,135 @@
+name: Atlas TB045 serial census mining and Clio publication
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb045-publication.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: atlas-04-tb024-refugees
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb009-refugees-education-history
+          run-id: 47776400018
+          github-token: ${{ github.token }}
+          path: /tmp/refugees
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb044-source-verification
+          run-id: 47947556393
+          github-token: ${{ github.token }}
+          path: /tmp/mining
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb045-clio-checksum
+          run-id: 47948894793
+          github-token: ${{ github.token }}
+          path: /tmp/clio
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb044-official-metadata
+          run-id: 47946212583
+          github-token: ${{ github.token }}
+          path: /tmp/metadata
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb045-dfih-network
+          run-id: 47948504420
+          github-token: ${{ github.token }}
+          path: /tmp/network
+      - run: python tools/atlas_05_tb045_publication.py normalize /tmp/refugees/refugees.pdf /tmp/mining/diagnostics.json /tmp/clio/Urban_population-historical.xlsx /tmp/metadata/datacite.json /tmp/metadata/handle.json /tmp/mining/clio-bindings.json /tmp/network/network.json
+      - name: Independent reconciliation of census, mining, Clio and derived network
+        run: |
+          python - <<'PY'
+          import json,collections,hashlib
+          from pathlib import Path
+          def read(p):return json.loads(Path(p).read_text())
+          c=read('docs/atlas-04/elstat_refugees_1923_table_iv_p46_ithaca_kranaia.json')
+          sums=collections.defaultdict(lambda:[0,0,0]);seen=set()
+          for s in c['series']:
+              x=s['dimensions'];o=s['observations'][0]
+              k=(x['province'],x['community_number'],x['settlement'],x['column'])
+              assert k not in seen;seen.add(k)
+              sums[x['province']][x['column']-1]+=o['value']
+          assert len(seen)==77 and len({k[:3] for k in seen})==26
+          assert dict(sums)=={'Ιθάκης':[369,606,975],'Κραναίας':[1808,2196,4004]}
+          assert len(c['excluded'])==1 and c['excluded'][0]['raw']=='—'
+          m=read('docs/atlas-05/gounaris_mining_1903_1913.json')
+          raw=read('docs/atlas-05/tb044-gounaris-mining-staged.json')
+          expected={(s['indicator'],o['year']):o['value'] for s in raw['series'] for o in s['observations'] if o['value'] is not None}
+          actual={(s['dimensions']['original_indicator'],s['observations'][0]['year']):s['observations'][0]['value'] for s in m['series']}
+          assert len(expected)==len(actual)==24 and expected==actual and len(m['excluded'])==2
+          u=read('docs/atlas-05/clio_urban_population_greece.json')
+          assert len(u['series'])==11 and len(u['empty_map_rows'])==14
+          assert hashlib.md5(Path('/tmp/clio/Urban_population-historical.xlsx').read_bytes()).hexdigest()==u['acquisition']['md5']=='73ffd29d6b8f2d6c6c43ea20824b0c52'
+          assert [(s['observations'][0]['year'],s['observations'][0]['value']) for s in u['series']]==list(zip(range(1500,2001,50),[142,180,233,213,192,230,298,335.8,661,1873,3129]))
+          n=read('docs/atlas-05/dfih_greek_catalogue_overlap_analysis.json')
+          assert len(n['overlap_edges'])==1903 and sum(len(e['issuer_overlaps']) for e in n['overlap_edges'])==2025
+          assert n==read('/tmp/network/network.json')
+          print('TB045_INDEPENDENT_DATA_PASS')
+          PY
+      - name: Commit and register verified collections
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-04/elstat_refugees_1923_table_iv_p46_ithaca_kranaia.json docs/atlas-05/gounaris_mining_1903_1913.json docs/atlas-05/clio_urban_population_greece.json docs/atlas-05/dfih_greek_catalogue_overlap_analysis.json
+          git commit -m 'MASTER TB-045: normalize verified census mining Clio and derived DFIH report'
+          python tools/atlas_05_tb045_publication.py register
+          node tools/atlas_04_tb019_prefilter.cjs
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json docs/atlas-02/search-prefilter.json
+          git commit -m 'MASTER TB-045: synchronize verified collection registries'
+      - name: Search and integration QA
+        run: |
+          node --check docs/atlas-02/search-core.js
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),a=require('./docs/atlas-02/search-core.js');
+          const r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          for(const [id,n] of [['elstat_refugees_1923_table_iv_p46_ithaca_kranaia',77],['gounaris_mining_1903_1913',24],['clio_urban_population_greece',11]]){
+            const c=r.collections.find(x=>x.id===id),d=JSON.parse(fs.readFileSync('docs/'+c.path)),rows=a.adapt(c,d);
+            assert.equal(rows.length,n);assert.equal(new Set(rows.map(x=>x.id)).size,n);
+          }
+          const counts={rows:r.collections.reduce((n,x)=>n+x.count,0),collections:r.collections.length,sources:JSON.parse(fs.readFileSync('docs/atlas-02/sources.json')).entries.length,research:JSON.parse(fs.readFileSync('docs/atlas-02/research-intake.json')).entries.length};
+          assert.deepEqual(counts,{rows:527480,collections:284,sources:16132,research:195});
+          console.log('TB045_COUNTS',JSON.stringify(counts));
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-04/release-0.4.json
+      - name: Real browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only independently verified fast-forward
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb045-publication-normalized
+          path: |
+            docs/atlas-04/elstat_refugees_1923_table_iv_p46_ithaca_kranaia.json
+            docs/atlas-05/gounaris_mining_1903_1913.json
+            docs/atlas-05/clio_urban_population_greece.json
+            docs/atlas-05/dfih_greek_catalogue_overlap_analysis.json
+          retention-days: 7
