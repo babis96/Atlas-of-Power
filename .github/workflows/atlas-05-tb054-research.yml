@@ -1,0 +1,82 @@
+name: Atlas TB054 experimental geometry and bounded public intake
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb054-research.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  geometry:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install opencv-python-headless==4.13.0.92 numpy==2.2.6
+      - run: python tools/atlas_05_tb054_geometry.py --selftest
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb051-chib-images
+          run-id: 47961699105
+          github-token: ${{ github.token }}
+          path: /tmp/calibration
+      - run: sudo apt-get update -qq && sudo apt-get install -y tesseract-ocr tesseract-ocr-ell
+      - run: |
+          mkdir -p /tmp/geometry
+          python tools/atlas_05_tb054_geometry.py --manifest docs/atlas-05/tb051-ocr-frozen-split.json --root /tmp/calibration --tessdata /usr/share/tesseract-ocr/5/tessdata --split calibration --out /tmp/geometry/report.json
+          python - <<'PY'
+          import json
+          r=json.load(open('/tmp/geometry/report.json'))
+          assert len(r['rows'])==4 and all(x['split']=='calibration' for x in r['rows'])
+          assert {x['id'] for x in r['rows']}=={'tb051-295-0','tb051-548-0'}
+          print('TB054_CALIBRATION_ONLY',r)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tb054-geometry-calibration
+          path: /tmp/geometry/report.json
+          retention-days: 7
+  intake:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install Pillow==11.3.0 openpyxl==3.1.5
+      - run: python tools/atlas_05_tb054_intake.py /tmp/chib chib
+      - name: Independent crop fingerprints
+        run: |
+          python - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          p=Path('/tmp/chib');d=json.loads((p/'chib.json').read_text())
+          seen=set()
+          for x in d:
+              if x['state']!='retrieved_pending_visual_review':continue
+              b=(p/('crop-'+x['item']+'.png')).read_bytes()
+              assert hashlib.sha256(b).hexdigest()==x['crop_fingerprint']['sha256']
+              assert hashlib.sha1(b).hexdigest()==x['crop_fingerprint']['sha1']
+              assert x['holder'] not in seen and x['license']=='CC BY 4.0'
+              seen.add(x['holder'])
+          print('TB054_CROP_HASH_QA',len(seen))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb054-chib-crops
+          path: /tmp/chib/
+          retention-days: 7
+      - run: python tools/atlas_05_tb054_intake.py /tmp/wiid wiid
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb054-wiid-metadata
+          path: /tmp/wiid/wiid.json
+          retention-days: 7
