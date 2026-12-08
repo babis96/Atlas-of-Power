@@ -10,10 +10,11 @@ def main(folder):
     assert all(fp((A/n).read_bytes())['sha256']==h for n,h in r['manifest_sha256'].items())
     man=A/'tb062-ocr-frozen-split.json'; labels=read(man); d=read(folder/'report.json')
     assert len(d)==3 and {x['id'] for x in d}=={'ellinomnimon-1','ellinomnimon-2','pandora-265'}
-    seen=set(r['hashes']); family=set(); images={}
+    seen=set(r['hashes']); family=set(); images={}; prior_labels=set(r['labels']); prior_urls=set(r['urls']); batch_urls=set()
     for x in d:
         assert x['state']=='retrieved_original_and_selected_pages_pending_visual_review' and x['license']=='PDM-1.0' and x['license_url']=='https://creativecommons.org/publicdomain/mark/1.0/'
-        assert x['family'] not in r['labels'] and x['catalogue'] not in r['urls'] and x['url'] not in r['urls']
+        assert x['family'] not in prior_labels and not {x['catalogue'],x['url']}&(prior_urls|batch_urls)
+        batch_urls.update((x['catalogue'],x['url']))
         f=fp((folder/(x['id']+'.djvu')).read_bytes());assert f==x['source_fingerprint'] and f['sha1']==x['declared_sha1'] and f['bytes']==x['declared_bytes']
         assert not {f['sha1'],f['sha256']}&seen
         seen.update((f['sha1'],f['sha256']));family.add(x['family'])
