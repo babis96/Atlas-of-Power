@@ -1,0 +1,89 @@
+name: Atlas TB049 Clio priority file verification
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb049-clio-files.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb049-public-metadata
+          run-id: 47957142205
+          github-token: ${{ github.token }}
+          path: /tmp/meta
+      - name: Fetch priority files via official API and verify metadata checksums
+        run: |
+          python - <<'PY'
+          import json,urllib.request,urllib.error,urllib.parse,hashlib,pathlib,zipfile,io,time,re,xml.etree.ElementTree as ET
+          p=pathlib.Path('/tmp/clio');p.mkdir()
+          meta=json.loads(pathlib.Path('/tmp/meta/report.json').read_text())
+          report=[];stop=False
+          ns={'s':'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
+          for ds in meta['clio'][:3]:
+              doi=ds['doi'];assert ds['file_gate'] and ds['datacite_cc0']
+              class Safe(urllib.request.HTTPRedirectHandler):
+                  def redirect_request(self,req,fp,code,msg,headers,newurl):
+                      u=urllib.parse.urlsplit(newurl)
+                      if u.scheme!='https' or u.hostname not in ('dataverse.nl','objectstore.surf.nl') or u.username or u.password:raise ValueError('unapproved redirect')
+                      if u.hostname=='objectstore.surf.nl' and not u.path.startswith('/store/'+doi+'/'):raise ValueError('unexpected object path')
+                      return super().redirect_request(req,fp,code,msg,headers,newurl)
+              opener=urllib.request.build_opener(Safe())
+              for f in ds['files']:
+                  d=dict(doi=doi,file_id=f['id'],name=f['name'],state='not_verified');report.append(d)
+                  if stop:d['state']='previous_access_limit_stop';continue
+                  assert f['checksum']['type']=='SHA-1' and not f['restricted'] and 0<f['size']<2000000
+                  try:
+                      url='https://dataverse.nl/api/access/datafile/'+str(f['id'])
+                      with opener.open(urllib.request.Request(url,headers={'User-Agent':'AtlasOfPower public research/0.5'}),timeout=30) as resp:
+                          d.update(http=resp.status,final_host=urllib.parse.urlsplit(resp.url).hostname,content_type=resp.headers.get_content_type());b=resp.read(f['size']+1)
+                      d.update(size=len(b),sha1=hashlib.sha1(b).hexdigest(),sha256=hashlib.sha256(b).hexdigest())
+                      if len(b)!=f['size'] or d['sha1']!=f['checksum']['value'] or not zipfile.is_zipfile(io.BytesIO(b)):
+                          d['state']='unexpected_content_or_checksum_stop';stop=True;continue
+                      with zipfile.ZipFile(io.BytesIO(b)) as z:
+                          if f['name'].endswith('.xlsx'):
+                              assert 'xl/workbook.xml' in z.namelist()
+                              ss=[''.join(t.text or '' for t in s.iter('{'+ns['s']+'}t')) for s in ET.fromstring(z.read('xl/sharedStrings.xml'))]
+                              rows=[]
+                              for sh in [n for n in z.namelist() if re.fullmatch(r'xl/worksheets/sheet[0-9]+.xml',n)]:
+                                  for row in ET.fromstring(z.read(sh)).findall('.//s:row',ns):
+                                      cells={}
+                                      for c in row.findall('s:c',ns):
+                                          v=c.find('s:v',ns)
+                                          if v is not None and v.text is not None:
+                                              cells[c.attrib['r']]=ss[int(v.text)] if c.attrib.get('t')=='s' else v.text
+                                      if any(v in ('Greece','GRC','GRC Greece') for v in cells.values()):
+                                          rows.append(dict(sheet=sh,row=int(row.attrib['r']),cells=cells))
+                              d['greece_rows']=len(rows);(p/(str(f['id'])+'-greece-cells.json')).write_text(json.dumps(rows,ensure_ascii=False,indent=2))
+                          else:assert 'word/document.xml' in z.namelist()
+                      (p/f['name']).write_bytes(b);d['state']='checksum_verified'
+                  except urllib.error.HTTPError as e:
+                      d.update(http=e.code,state='http_failure_no_retry')
+                      if e.code in (401,403,429):stop=True
+                  except Exception as e:d.update(error_type=type(e).__name__,state='failure_no_retry')
+                  finally:time.sleep(2)
+          (p/'report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
+          print('TB049_CLIO_FILES',json.dumps(report,ensure_ascii=False))
+          PY
+      - name: Independently rehash retrieved files
+        run: |
+          python - <<'PY'
+          import json,pathlib,hashlib
+          p=pathlib.Path('/tmp/clio');r=json.loads((p/'report.json').read_text());assert len(r)==6
+          for x in r:
+              if x['state']=='checksum_verified':assert hashlib.sha1((p/x['name']).read_bytes()).hexdigest()==x['sha1']
+          print('TB049_FILES_QA_PASS',sum(x['state']=='checksum_verified' for x in r))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb049-clio-priority-files
+          path: /tmp/clio/
+          retention-days: 7
