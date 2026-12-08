@@ -1,0 +1,41 @@
+name: Atlas TB065 new historical staged evidence QA
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb065-staged-qa.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python - <<'PY'
+          import json,decimal
+          from pathlib import Path
+          D=decimal.Decimal
+          a=Path('docs/atlas-05')
+          c=json.loads((a/'tb065-methymna-staged.json').read_text())
+          seen=set();s=[0,0,0];sub=0
+          for g in c['groups']:
+              v=[0,0,0]
+              for name,m,f,t in g['rows']:
+                  k=(g['community_number'],name);assert k not in seen;seen.add(k)
+                  assert m+f==t
+                  for i,x in enumerate((m,f,t)):v[i]+=x;s[i]+=x
+              if g['printed_subtotal'] is not None:assert v==g['printed_subtotal'];sub+=1
+          assert len(seen)==30 and len(c['groups'])==27 and sub==3 and s==[4848,5334,10182]
+          assert c['observations']==90 and c['state']=='staged_not_indexed'
+          m=json.loads((a/'tb065-naxos-continuation-staged.json').read_text())
+          assert len(m['rows'])==22 and len({x['id'] for x in m['rows']})==22 and m['state']=='staged_not_indexed'
+          dest=[D(str(x['value'])) for x in m['rows'] if 'destination' in x]
+          assert len(dest)==9 and sum(dest)==D('12939.150')
+          assert D('1321519.50')/sum(dest)>D('102.13') and (D('1321519.50')/sum(dest)).quantize(D('.01'))==D('102.13')
+          assert sum(x['value'] for x in m['rows'] if x.get('location'))==8000
+          assert all(x['item']==1085 and x['printed_page']==77 for x in m['rows'])
+          assert len([x for x in m['rows'] if x.get('period_start')==1892 and x.get('period_end')==1910])==1
+          print('TB065_STAGE_QA_PASS',90,30,22)
+          PY
