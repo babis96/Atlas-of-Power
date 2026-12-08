@@ -20,7 +20,7 @@ def walk(x):
     elif isinstance(x,list):
         for v in x:yield from walk(v)
 def build():
-    files=sorted(p for p in A.glob("*.json") if any(k in p.name for k in ("reference","holdout","frozen-split")))
+    files=sorted(p for p in A.glob("tb*.json") if any(k in p.name for k in ("reference","holdout","frozen-split")))
     urls=set();hashes=set();labels=set();allstrings=[];sources={}
     for p in files:
         b=p.read_bytes();sources[p.name]=hashlib.sha256(b).hexdigest()
