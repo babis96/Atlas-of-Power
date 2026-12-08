@@ -1,0 +1,51 @@
+name: Atlas TB046 period network QA
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb046-network.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python tools/atlas_05_tb046_dfih_periods.py /tmp/periods.json
+      - name: Independent graph reconciliation
+        run: |
+          python - <<'PY'
+          import json, pathlib, collections
+          p=pathlib.Path('docs/atlas-05')
+          rows=[r for s in ('','_002','_003','_004') for r in json.loads((p/('dfih_greek_dated_links'+s+'.json')).read_text())['rows']]
+          d=json.loads(pathlib.Path('/tmp/periods.json').read_text())
+          for t in d['periods']:
+              lo,hi=f"{t['start']}-01-01",f"{t['end']}-12-31"
+              rr=[r for r in rows if r['start']<=hi and r['end']>=lo]
+              people={r['person_id'] for r in rr};parent={x:x for x in people}
+              def root(x):
+                  while parent[x]!=x:x=parent[x]
+                  return x
+              edges=set();by=collections.defaultdict(list)
+              for r in rr:by[r['issuer_id']].append(r)
+              for i,rs in by.items():
+                  for a in rs:
+                      for b in rs:
+                          x,y=a['person_id'],b['person_id']
+                          if x<y and max(lo,a['start'],b['start'])<=min(hi,a['end'],b['end']):
+                              edges.add((x,y,i));parent[root(x)]=root(y)
+              groups=collections.defaultdict(set)
+              for x in people:groups[root(x)].add(x)
+              assert {frozenset(c) for c in groups.values()}=={frozenset(c) for c in t['component_members']}
+              assert len(edges)==t['pair_issuer_overlaps'] and len({e[:2] for e in edges})==t['overlap_edges']
+              inc=collections.Counter(i for i,x in {(r['issuer_id'],r['person_id']) for r in rr})
+              n=sum(inc.values());assert n==t['person_issuer_incidence']
+              assert abs(sum(v*v for v in inc.values())/n**2-t['hhi_issuer_incidence'])<1e-12
+          print('TB046_NETWORK_INDEPENDENT_PASS',len(d['periods']))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tb046-network-periods
+          path: /tmp/periods.json
+          retention-days: 7
