@@ -1,0 +1,246 @@
+{
+  "schema": 1,
+  "batch": "ATLAS-MASTER-TB-058",
+  "state": "review_not_release",
+  "baseline": {
+    "head": "5a05038aae070484e6fba0c32e51ed74ff45bbcf",
+    "rows": 529079,
+    "collections": 307,
+    "sources": 17731,
+    "research": 218,
+    "settlements": 1804
+  },
+  "inherited_commits": [
+    "36fbb14d308e26ee6a65723bf1a9bf7800731a08",
+    "abaf81404d1b8e4c2059c83491bad4df5faf7266",
+    "5a05038aae070484e6fba0c32e51ed74ff45bbcf"
+  ],
+  "gates": {
+    "A": {
+      "state": "pass_for_pinned_metadata_scope",
+      "qa": 47982852258,
+      "artifact": 16133815443,
+      "counts": {
+        "press_rows": 27454,
+        "press_collections": 64,
+        "manifest_summaries": 53,
+        "page_references": 23400,
+        "other_catalogue_rows": 4001,
+        "whole_issues": null,
+        "unique_titles": null,
+        "indexed_ocr": 0
+      },
+      "evidence": "53 local and upstream source file hashes and Git blobs verified; no issue counts inferred."
+    },
+    "B": {
+      "state": "partial",
+      "historical_intake": 16132683284,
+      "images": 26,
+      "source_families": 3,
+      "evidence": "Public domain/PDM per item; 26 image SHA1 and SHA256 rehashed both CI and local container. One illustration excluded. Source volume original SHA1/256 recorded at intake, not retained. Pleias gate remains closed; artifacts 16126104378 and 16126639308 inspected again, no new scans. Alias completeness still provisional."
+    },
+    "C": {
+      "state": "partial",
+      "target_families": 6,
+      "actual_families": 2,
+      "target_crops_per_family": 2,
+      "samples": 4,
+      "comparisons": 12,
+      "qa": 47983656800,
+      "artifact": 16133493968,
+      "engine": "tesseract 5.3.4",
+      "opencv": "4.13.0",
+      "models": {
+        "ell": "4fba8a0b461038d51f1c20d043d4f2ac38c4e778f1b90830847f7bd8fa3ba726",
+        "grc": "57b735557eeb67503803cf9f99786dd0b62417931352601952a0b1a23b6c4759"
+      },
+      "manifest": "tb058-ocr-frozen-split.json",
+      "manifest_sha256": "dcbfc881ad178c160c34fc03a5966c1acfe8655804260a4ed7db591c3ea36ac7",
+      "metrics": {
+        "body": {
+          "chars": 96,
+          "words": 15,
+          "adaptive": [
+            4,
+            3
+          ],
+          "lines": [
+            45,
+            20
+          ],
+          "glyphs": [
+            148,
+            15
+          ]
+        },
+        "date": {
+          "chars": 56,
+          "words": 9,
+          "adaptive": [
+            97,
+            17
+          ],
+          "lines": [
+            131,
+            18
+          ],
+          "glyphs": [
+            179,
+            16
+          ]
+        },
+        "running_title": {
+          "chars": 20,
+          "words": 3,
+          "adaptive": [
+            2,
+            2
+          ],
+          "lines": [
+            5,
+            4
+          ],
+          "glyphs": [
+            19,
+            3
+          ]
+        }
+      },
+      "decision": "No production switch. Date samples failed exact recognition. Provisional manual labels; no independent human second reading; body sample only one. New kind-specific extension imports same TB055 methods; no old holdout used."
+    },
+    "D": {
+      "state": "partial",
+      "positive": 1,
+      "negative": 3,
+      "families": 1,
+      "target_positive": 12,
+      "target_families": 3,
+      "manual_evidence": "Eptalofos PDF page 22 to 23, printed issue numbers 1 and 2, printed dates January 15 and 31, year third. Source catalogue year 1867, calendar unspecified. No automatic boundary predictions; precision/recall/date accuracy/coverage null. Synthetic scorer QA passed; do not count as real recognition."
+    },
+    "E": {
+      "state": "partial",
+      "evidence": "Existing metadata search works; no verified OCR/issue adapter yet. Implement finite manual verified record adapter after scope/provenance QA; never index raw guesses."
+    },
+    "F": {
+      "state": "blocked",
+      "reason": "C/D/E incomplete; release-0.5.json not created; 0.6 not started."
+    }
+  },
+  "research_matrix": {
+    "path": "tb058-research-matrix.json",
+    "qa": 47982852258,
+    "artifact": 16133815443,
+    "fields": 63,
+    "declared_overlap": 44,
+    "integrated_overlap": 37,
+    "mapped_source_ids": 198,
+    "policy": "Declared range overlap not annual coverage; 7 periods and 9 tracks; unknown denominator; regenerate after new publications."
+  },
+  "historical": {
+    "volume": {
+      "family": "Νέα Επτάλοφος",
+      "url": "https://commons.wikimedia.org/wiki/File:EPTALOFOS_NEA-1867_JAN_MAY.pdf",
+      "provider": "Medusa / Wikimedia",
+      "pages": 202,
+      "bytes": 79922638,
+      "sha256": "e000215acfa2f2aaa912f33a43ef7d1c3766d5393bfe4062e9f9ec6834401b83",
+      "sha1": "0127c22af10cffb1f7aac340106461e33ef87d12",
+      "rendered": 24,
+      "next": "Review remaining volume pages for printed issue boundaries. Do not equate decorative cover with issue unless printed date/number verified; seek two additional distinct licensed volumes."
+    },
+    "other": [
+      {
+        "family": "Βρεττανικός Αστήρ",
+        "sha256": "682f2257b3f72ceb3462ef8f356c318de0da85d7c7c666d2e3bc6e3e43cf08ba",
+        "scope": "Illustrated page 37. Printed July 19 1860, conflicting catalogue prose September. No body sample or whole issue."
+      },
+      {
+        "family": "Νέος Αριστοφάνης",
+        "sha256": "6ce1d4a08d17a211837a3706eb4c446dd6d5fff00bdcb8c163f0872c35c89339",
+        "scope": "Illustration caption, excluded from full-title/body OCR."
+      }
+    ],
+    "new_catalogue_candidates": [
+      {
+        "title": "Κοινωνία",
+        "url": "https://www.searchculture.gr/aggregator/edm/ELIA/000100-33_344672",
+        "date": "1919-; not 1918",
+        "rights": "CC BY 4.0",
+        "status": "Named editor Ν. Γιαννιός; specific image holder/asset/alias verification pending"
+      },
+      {
+        "title": "Νέα ζωή",
+        "url": "https://www.searchculture.gr/aggregator/edm/ELIA/000100-33_518970",
+        "date": "1918-",
+        "rights": "CC BY 4.0",
+        "status": "Catalogue only; named contributors, holder/asset/alias verification pending"
+      },
+      {
+        "title": "Νέος κόσμος",
+        "url": "https://www.searchculture.gr/aggregator/edm/ELIA/000100-33_347442",
+        "date": "1918-",
+        "rights": "CC BY 4.0",
+        "status": "Catalogue only; named contributor, holder/asset/alias verification pending"
+      }
+    ],
+    "amorgos": "7 inherited candidates remain catalogue only; prior jsonitems 404 not repeated.",
+    "registry_expected": {
+      "images_and_crops": 81,
+      "hashes": 211,
+      "manifests": 17
+    }
+  },
+  "census": {
+    "stage": "tb057-refugees-tyrnavos-farsala-staged.json",
+    "rows": 84,
+    "settlements": 28,
+    "totals": {
+      "Τυρνάβου": [
+        927,
+        1210,
+        2137
+      ],
+      "Φαρσάλων": [
+        531,
+        653,
+        1184
+      ]
+    },
+    "prefecture_delta": [
+      -1,
+      1,
+      0
+    ],
+    "inferred": 1,
+    "next": "Lassithi p56 from artifact 16039074910; not yet staged."
+  },
+  "mining": {
+    "stage": "tb058-gounaris-1910-staged.json",
+    "rows": 43,
+    "printed_pages": [
+      63,
+      64,
+      65
+    ],
+    "item": 1081,
+    "source_fingerprint_artifact": 16126104378,
+    "annual_apostolidis_sales": 91028,
+    "withheld_early_sales": 22210,
+    "withheld": "Dual Ottoman date; capital/share arithmetic; combined raw 1910 sales 6619 vs 6620; entire combined table withheld. Previous Capsalos/Laurium/Serifos unresolved.",
+    "next": "1081 printed p65 lower, Greek Magnesite company, p66 onwards."
+  },
+  "other_research": "Carry forward all TB056 Tixier/Schoenbaum/ILO/ELSTAT 1930/GPIH/Clio/WIID/DFIH/SAEF/CAC/FRASER/Atlantis/Malanima gaps. No fresh numeric claims or access bypass.",
+  "publication": {
+    "state": "staged_not_published",
+    "expected": {
+      "rows": 529206,
+      "collections": 309,
+      "sources": 17858,
+      "research": 220,
+      "settlements": 1832,
+      "registry_images": 81,
+      "registry_hashes": 211,
+      "registry_manifests": 17
+    }
+  }
+}
