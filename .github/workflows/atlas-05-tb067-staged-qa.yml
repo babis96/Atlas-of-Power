@@ -1,0 +1,44 @@
+name: Atlas TB067 historical staged evidence QA
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb067-staged-qa.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python - <<'PY'
+          import json,collections
+          from pathlib import Path
+          a=Path('docs/atlas-05')
+          c=json.loads((a/'tb067-lesbos-remainder-staged.json').read_text())
+          seen=set();s=collections.defaultdict(lambda:[0,0,0]);sub=0
+          for g in c['groups']:
+              v=[0,0,0]
+              for name,m,f,t in g['rows']:
+                  k=(g['province'],g['administrative_kind'],g['community_number'],name)
+                  assert k not in seen;seen.add(k);assert m+f==t
+                  for i,x in enumerate((m,f,t)):v[i]+=x;s[g['province']][i]+=x
+              if g['printed_subtotal'] is not None:assert v==g['printed_subtotal'];sub+=1
+          assert len(seen)==46 and len(c['groups'])==35 and sub==6 and dict(s)==c['province_totals']
+          prior=[json.loads(Path(p).read_text())['printed_province_total'] for p in ['docs/atlas-04/elstat_refugees_1923_table_iv_p56_57_lemnos.json','docs/atlas-04/elstat_refugees_1923_table_iv_p57_58_methymna.json']]
+          assert [sum(t[i] for t in list(s.values())+prior) for i in range(3)]==c['prefecture_printed_total']==[26114,31394,57508]
+          assert c['observations']==138 and c['state']=='staged_not_indexed'
+          m=json.loads((a/'tb067-chalara-serifos-sounion-staged.json').read_text())
+          assert len(m['rows'])==34 and len({x['id'] for x in m['rows']})==34 and len(m['excluded'])==11 and m['state']=='staged_not_indexed'
+          ss=collections.defaultdict(int);keys=set()
+          for x in m['rows']:
+              if x['entity']=='SOCIETE_FRANCAISE_SOUNIUM':
+                  k=(x['year'],x['ore']);assert k not in keys;keys.add(k);ss[x['ore']]+=x['value']
+          assert len(keys)==25 and [ss[o] for o in m['checks']['sounion_ores']]==[70548,145009,16463,948]
+          assert all(x['raw']=='—' and (x['year'],x['ore']) not in keys for x in m['excluded'])
+          assert sum(x['value'] for x in m['rows'] if x['entity']=='SERIFOS_COMPANY' and x['measure']=='πωληθέν μετάλλευμα')==132570
+          assert m['source']['sha256']==json.loads((a/'gounaris_mining_report_1910_014.json').read_text())['acquisition']['source_sha256']
+          print('TB067_STAGE_QA_PASS',138,46,34,11)
+          PY

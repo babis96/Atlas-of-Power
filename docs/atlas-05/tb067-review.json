@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "batch": "TB067",
+  "state": "experiment_executed_registry_verified_staged_not_indexed",
+  "base": "346387c6099231141ae9feffbf2e0fdc16bd7989",
+  "matrix": {
+    "fields": 63,
+    "declared": 44,
+    "integrated": 37,
+    "mapped_sources": 206,
+    "commit": "a17d3eac5a07fa46aa105b46da6c13e68ae31f80"
+  },
+  "registry": {
+    "run": 47996592509,
+    "head": "346387c6099231141ae9feffbf2e0fdc16bd7989",
+    "images": 297,
+    "hashes": 657,
+    "manifests": 21,
+    "new_images": 15,
+    "artifact": 16138389107
+  },
+  "experiment": {
+    "run": 47996592509,
+    "artifact": 16138912793,
+    "engine": "tesseract 5.3.4",
+    "opencv": "4.13.0",
+    "manifest_sha256": "1a202c3f3d8b629763eee6f516084c9703ed2513f9dcdd481be177c90c5f8f59",
+    "calibration": {
+      "samples": 6,
+      "positive": 2,
+      "negative": 4,
+      "tp": 0,
+      "fp": 0,
+      "precision": null,
+      "recall": 0,
+      "coverage": 0,
+      "abstention": 1,
+      "field_exact": {
+        "issue": 2,
+        "year": 1,
+        "month": 1,
+        "day": 0
+      },
+      "geometry_hits": {
+        "issue_region_hit": 2,
+        "date_region_hit": 2
+      },
+      "full_exact": 0
+    },
+    "holdout": {
+      "samples": 3,
+      "positive": 1,
+      "negative": 2,
+      "tp": 0,
+      "fp": 0,
+      "precision": null,
+      "recall": 0,
+      "coverage": 0,
+      "abstention": 1,
+      "field_exact": {
+        "issue": 0,
+        "year": 0,
+        "month": 0,
+        "day": 0
+      },
+      "geometry_hits": {
+        "issue_region_hit": 0,
+        "date_region_hit": 0
+      },
+      "full_exact": 0
+    },
+    "production_switch": false,
+    "transition_metrics": null
+  },
+  "stage": {
+    "census_rows": 138,
+    "settlements": 46,
+    "mining_rows": 34,
+    "excluded_mining_cells": 11,
+    "total": 172,
+    "review": "First visual pass and arithmetic only; second review and prior semantic dedup pending"
+  },
+  "gates": {
+    "A": "PASS existing metadata scope",
+    "B": "partial",
+    "C": "partial; field calibration improves, holdout fails",
+    "D": "partial; Hestia cross-item positive provisional",
+    "E": "partial; candidate adapter not integrated, independent review requirement retained",
+    "F": "not released"
+  }
+}
