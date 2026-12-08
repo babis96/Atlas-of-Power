@@ -76,6 +76,7 @@ def clio(folder,metadata):
         assert doc and wb
         with zipfile.ZipFile(doc) as z:
             txt=" ".join(t.text or "" for t in ET.fromstring(z.read("word/document.xml")).findall(".//w:t",ns))
+        txt=" ".join(txt.split())
         assert "Life Expectancy" in txt and "number of years" in txt
         if sex=="male":assert "total population" in txt.lower() # source description inconsistency, not silently fixed
         if sex=="total":assert "Richard Zijdeman" in txt and "UN_WPP2013" in txt and "OECD" in txt
