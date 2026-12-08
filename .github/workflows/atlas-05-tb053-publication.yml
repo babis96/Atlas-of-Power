@@ -1,0 +1,112 @@
+name: Atlas TB053 serial Lakonia mining publication
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb053-publication.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: atlas-04-tb024-refugees
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb009-refugees-education-history
+          run-id: 47776400018
+          github-token: ${{ github.token }}
+          path: /tmp/refugees
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb048-source-evidence
+          run-id: 47955343037
+          github-token: ${{ github.token }}
+          path: /tmp/source
+      - run: python tools/atlas_05_tb053_publication.py normalize /tmp/refugees/refugees.pdf /tmp/source/report.json
+      - name: Independent reconciliation of census and mining
+        run: |
+          python - <<'PY'
+          import json,collections
+          from pathlib import Path
+          from decimal import Decimal as D
+          def read(p):return json.loads(Path(p).read_text())
+          c=read('docs/atlas-04/elstat_refugees_1923_table_iv_p52_53_lakonia_part2.json')
+          sums=collections.defaultdict(lambda:[0,0,0]);seen=set()
+          for s in c['series']:
+              x=s['dimensions'];o=s['observations'][0]
+              k=(x['province'],x['community_number'],x['settlement'],x['column'])
+              assert k not in seen;seen.add(k);sums[x['province']][x['column']-1]+=o['value']
+          assert len(seen)==120 and len({k[:3] for k in seen})==41
+          assert dict(sums)=={'Λακεδαίμονος':[927,1067,1994],'Οιτύλου':[5,4,9]}
+          assert len(c['excluded'])==3 and all(x['raw']=='—' for x in c['excluded'])
+          m=read('docs/atlas-05/gounaris_mining_report_1910_007.json');raw=read('docs/atlas-05/tb053-gounaris-1910-staged.json')['rows']
+          assert len(m['series'])==len(raw)==27
+          assert {(s['indicator'],s['observations'][0]['value']) for s in m['series']}=={(x['id'],x['value']) for x in raw}
+          a=[s for s in m['series'] if s['dimensions']['entity']=='FIB_SERPIERI_KYTHNOS' and 'έντυπος ετήσιος πίνακας' in s['dimensions']['measure']]
+          b=[s for s in m['series'] if s['dimensions']['entity']=='LOUIS_DEPIAN_KYTHNOS' and s['dimensions']['measure']=='πωλήσεις μεταλλεύματος']
+          assert len(a)==14 and sum(D(str(s['observations'][0]['value'])) for s in a)==D('207117.737')
+          assert len(b)==2 and sum(D(str(s['observations'][0]['value'])) for s in b)==D('12717')
+          old=read('docs/atlas-04/elstat_refugees_1923_table_iv_p51_52_lakonia_part1.json')
+          assert [sum(v[i] for v in old['printed_province_totals'].values())+sum(v[i] for v in sums.values()) for i in range(3)]==[1756,2248,4004]
+          print('TB053_INDEPENDENT_NUMERIC_PASS')
+          PY
+      - name: Commit and register verified collections
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-04/elstat_refugees_1923_table_iv_p52_53_lakonia_part2.json docs/atlas-05/gounaris_mining_report_1910_007.json
+          git commit -m 'MASTER TB-053: normalize 147 verified observations'
+          python tools/atlas_05_tb053_publication.py register
+          node tools/atlas_04_tb019_prefilter.cjs
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json docs/atlas-02/search-prefilter.json
+          git commit -m 'MASTER TB-053: synchronize verified collection registries'
+      - name: Search and integration QA
+        run: |
+          node --check docs/atlas-02/search-core.js
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),a=require('./docs/atlas-02/search-core.js');
+          const r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          for(const [id,n] of [["elstat_refugees_1923_table_iv_p52_53_lakonia_part2",120],["gounaris_mining_report_1910_007",27]]){
+            const c=r.collections.find(x=>x.id===id),d=JSON.parse(fs.readFileSync('docs/'+c.path)),rows=a.adapt(c,d);
+            assert.equal(rows.length,n);assert.equal(new Set(rows.map(x=>x.id)).size,n);
+          }
+          const counts={rows:r.collections.reduce((n,x)=>n+x.count,0),collections:r.collections.length,sources:JSON.parse(fs.readFileSync('docs/atlas-02/sources.json')).entries.length,research:JSON.parse(fs.readFileSync('docs/atlas-02/research-intake.json')).entries.length};
+          assert.deepEqual(counts,{rows:528702,collections:301,sources:17354,research:212});
+          console.log('TB053_COUNTS',JSON.stringify(counts));
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-04/release-0.4.json
+      - name: Real browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only independently verified fast-forward
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb053-publication-normalized
+          path: |
+            docs/atlas-04/elstat_refugees_1923_table_iv_p52_53_lakonia_part2.json
+            docs/atlas-05/gounaris_mining_report_1910_007.json
+          retention-days: 7
