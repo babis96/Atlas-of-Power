@@ -1,0 +1,159 @@
+name: Atlas TB075 serial Messinia remainder publication
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb075-publication.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: atlas-04-tb024-refugees
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb009-refugees-education-history
+          run-id: 47776400018
+          github-token: ${{ github.token }}
+          path: /tmp/refugees
+      - name: Normalize visually reviewed remainder of Messinia
+        run: |
+          PYTHONPATH=tools python - <<'PY'
+          from atlas_05_tb047_publication import obs,read,write,digest,A,R
+          from atlas_05_staged_overlap_audit import fold,aliases
+          from pathlib import Path
+          from collections import defaultdict
+          e=read(A/'tb074-messinia-remainder-staged.json');src=e['source']
+          assert digest('/tmp/refugees/refugees.pdf')==src['pdf_sha256']=='caff7c2cb72542429d8c014f1e1daabe6b44c52668ddd64609d87c9c0cf93ab8'
+          p=Path('docs/atlas-04/elstat_refugees_1923_table_iv_p59_60_messinia_remainder.json')
+          assert not p.exists()
+          registry=read(R/'collections.json')['collections']
+          oldkeys=set();oldnames=set();oldprovs=set();prior=defaultdict(lambda:[0,0,0])
+          for c in registry:
+              origin=Path(c.get('origin_path') or ('docs/'+c['path']))
+              if not origin.name.startswith('elstat_refugees_1923_table_iv_'):continue
+              for s in read(origin)['series']:
+                  d=s['dimensions'];o=s['observations'][0]
+                  if fold(d.get('prefecture'))!=fold('Μεσσηνίας'):continue
+                  prov=d['province'];oldprovs.add(prov)
+                  oldkeys.add((fold(prov),fold(d['settlement']),d['column']))
+                  oldnames.add((prov,d['settlement']))
+                  prior[prov][d['column']-1]+=o['value']
+          assert oldprovs=={'Καλαμών','Μεσσήνης'} and dict(prior)=={'Καλαμών':[2053,2477,4530],'Μεσσήνης':[813,943,1756]}
+          codes={'Ολυμπίας':'OLY','Πυλίας':'PYL','Τριφυλίας':'TRI'}
+          totals=defaultdict(lambda:[0,0,0]);rows=[];seen=set();leaves=set();excluded=[];subs=0
+          for g in e['groups']:
+              prov=g['province'];page=g['pdf_page'];num=g['community_number'];kind=g['administrative_kind']
+              assert prov in codes and page in (59,60) and kind=='community'
+              if g['printed_subtotal'] is not None:
+                  assert [sum((r[i] or 0) for r in g['rows']) for i in (1,2,3)]==g['printed_subtotal'];subs+=1
+              for ri,(name,male,female,total) in enumerate(g['rows'],1):
+                  assert (male or 0)+(female or 0)==total
+                  leaf=(prov,kind,num,fold(name));assert leaf not in leaves;leaves.add(leaf)
+                  assert not any(aliases(name)&aliases(oldname) for oldprov,oldname in oldnames if fold(oldprov)==fold(prov))
+                  for col,(measure,v) in enumerate(zip(('Άρρενες','Θήλεις','Σύνολο'),(male,female,total)),1):
+                      if v is None:
+                          excluded.append(dict(province=prov,community_number=num,settlement=name,pdf_page=page,column=col,raw='—',value=None));continue
+                      assert type(v) is int and v>=0
+                      k=(fold(prov),fold(name),col);assert k not in seen and k not in oldkeys;seen.add(k);totals[prov][col-1]+=v
+                      d=dict(table='IV',pdf_page=page,printed_page=page-21,prefecture='Μεσσηνίας',province=prov,province_kind=g['province_kind'],community_number=num,printed_number=num,administrative_heading=g['heading'],administrative_kind=kind,settlement=name,level='settlement',measure=measure,row_in_community=ri,column=col)
+                      s=obs(f'ELSTAT:REF1923:IV:MESS:{codes[prov]}:{kind}:{num}:{ri}:{col}',f'{measure} πρόσφυγες — {name}, {prov} (1923)','persons',1923,v,str(v),src['url']+'#page='+str(page),'ELSTAT factual statistical data with attribution; no reproduced page images','https://www.statistics.gr/en/web/guest/european-statistics-terms',f'ΕΛΣΤΑΤ, Απογραφή Προσφύγων Απριλίου 1923, πίνακας IV, PDF σελ. {page}','Historical settlement leaf; distinct sex and total measures; original place spellings preserved; missing cells not observed zero.',d)
+                      s['frequency']='census';rows.append(s)
+          assert len(rows)==len(seen)==86 and len(leaves)==30 and len(excluded)==4 and subs==2
+          assert dict(totals)==e['province_totals'] and e['printed_province_totals']['Ολυμπίας']==[None,4,4]
+          full=[sum(t[i] for t in list(totals.values())+list(prior.values())) for i in range(3)]
+          assert full==e['prefecture_printed_total']==[4308,5015,9323]
+          write(p,dict(schema=1,acquisition=dict(artifact=16039074910,sha256=src['pdf_sha256'],pdf_pages=[59,60],visual_review='TB074 first and TB075 separate assistant examination of retained PDF; not independent human review',alias_evidence=['https://eetaa.gr/eetaa/metaboles/oikmet_details.php?id=13575','https://eetaa.gr/eetaa/metaboles/oikmet_details.php?id=13742','https://settlement-renames.eie.gr/renames/']),series=rows,excluded=excluded,counts=dict(rows=86,series=86,settlements=30,excluded_cells=4),province_totals=dict(totals),printed_province_totals=e['printed_province_totals'],prefecture_reconciliation=dict(prior=dict(prior),computed=full,printed=full,delta=[0,0,0]),scope='Historical remainder of Messinia; original spellings and historical administration retained',policy=e['notes']))
+          PY
+      - name: Independent arithmetic and semantic QA
+        run: |
+          python - <<'PY'
+          import json,collections
+          p='docs/atlas-04/elstat_refugees_1923_table_iv_p59_60_messinia_remainder.json'
+          j=json.load(open(p));leaf=collections.defaultdict(dict);sums=collections.defaultdict(lambda:[0,0,0]);ids=set()
+          for s in j['series']:
+              d=s['dimensions'];o=s['observations'][0];k=(d['province'],d['community_number'],d['settlement']);col=d['column']
+              assert s['indicator'] not in ids and col not in leaf[k];ids.add(s['indicator']);leaf[k][col]=o['value'];sums[d['province']][col-1]+=o['value']
+          assert len(ids)==86 and len(leaf)==30 and len(j['excluded'])==4
+          assert dict(sums)=={'Ολυμπίας':[0,4,4],'Πυλίας':[368,437,805],'Τριφυλίας':[1074,1154,2228]}
+          assert j['printed_province_totals']['Ολυμπίας']==[None,4,4]
+          assert j['prefecture_reconciliation']['computed']==[4308,5015,9323]
+          for k,v in leaf.items():assert v.get(1,0)+v.get(2,0)==v[3]
+          for x in j['excluded']:assert x['raw']=='—' and x['value'] is None and x['column'] not in leaf[(x['province'],x['community_number'],x['settlement'])]
+          assert sum(1 for k in leaf if k[0]=='Πυλίας')==17
+          print('TB075_INDEPENDENT_NUMERIC_PASS')
+          PY
+      - name: Commit and register verified collection locally
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-04/elstat_refugees_1923_table_iv_p59_60_messinia_remainder.json
+          git commit -m 'MASTER TB-075: normalize 86 visually reviewed Messinia observations'
+          PYTHONPATH=tools python - <<'PY'
+          from atlas_05_tb047_publication import read,write,git,R
+          from pathlib import Path
+          ref=git('rev-parse','HEAD');c,s,i=[read(R/p) for p in ('collections.json','sources.json','research-intake.json')]
+          def counts():return (len(c['collections']),sum(x['count'] for x in c['collections']),len(s['entries']),len(i['entries']))
+          assert counts()==(319,529823,18475,230)
+          p=Path('docs/atlas-04/elstat_refugees_1923_table_iv_p59_60_messinia_remainder.json');d=read(p);k=p.stem;rows=d['series'];n=86
+          assert len(rows)==n and k not in {x['id'] for x in c['collections']}
+          blob=git('rev-parse',ref+':'+str(p));assert git('hash-object',str(p))==blob
+          rights=rows[0]['rights'];kind='official_statistical_source';label='ΕΛΣΤΑΤ — πρόσφυγες 1923: υπόλοιπος νομός Μεσσηνίας'
+          c['collections'].append(dict(id=k,label=label,path=str(p).removeprefix('docs/'),adapter='external_economics',domain='social',commit=ref,blob=blob,rights=rights,count=n,unit='observations',origin_path=str(p)))
+          s['entries'].extend(dict(id=k+':'+x['indicator'],collection=k,url=x['source'],rights=x['rights'],terms=x['terms'],kind=kind) for x in rows);s['counts'][k]=n
+          i['entries'].append(dict(id=k.replace('_','-'),title=label,url=rows[0]['source'],domain='social',coverage='1923',scope=d['scope'],status='integrated',rights=rights,collection=k,provenance={'type':kind,'batch':'ATLAS-MASTER-TB-075'},retrieval='Pinned artifact and separate visual review',evidence=dict(d['acquisition'],data_commit=ref,rows=n)))
+          assert counts()==(320,529909,18561,231) and len({x['id'] for x in s['entries']})==len(s['entries'])
+          for n,v in zip(('collections.json','sources.json','research-intake.json'),(c,s,i)):write(R/n,v)
+          PY
+          node tools/atlas_04_tb019_prefilter.cjs
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json docs/atlas-02/search-prefilter.json
+          git commit -m 'MASTER TB-075: register 86 reviewed observations'
+      - name: Search and integration QA
+        run: |
+          node --check docs/atlas-02/search-core.js
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),a=require('./docs/atlas-02/search-core.js');
+          const r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          for(const [id,n] of [["elstat_refugees_1923_table_iv_p59_60_messinia_remainder",86]]){
+            const c=r.collections.find(x=>x.id===id),d=JSON.parse(fs.readFileSync('docs/'+c.path)),rows=a.adapt(c,d);
+            assert.equal(rows.length,n);assert.equal(new Set(rows.map(x=>x.id)).size,n);
+          }
+          const counts={rows:r.collections.reduce((n,x)=>n+x.count,0),collections:r.collections.length,sources:JSON.parse(fs.readFileSync('docs/atlas-02/sources.json')).entries.length,research:JSON.parse(fs.readFileSync('docs/atlas-02/research-intake.json')).entries.length};
+          assert.deepEqual(counts,{rows:529909,collections:320,sources:18561,research:231});
+          console.log('TB075_COUNTS',JSON.stringify(counts));
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-04/release-0.4.json
+      - name: Real browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only independently verified fast-forward
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb075-publication-normalized
+          path: |
+            docs/atlas-04/elstat_refugees_1923_table_iv_p59_60_messinia_remainder.json
+          retention-days: 7
