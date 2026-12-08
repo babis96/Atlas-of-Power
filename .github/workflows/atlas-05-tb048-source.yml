@@ -1,0 +1,89 @@
+name: Atlas TB048 public sources and independent image intake
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb048-source.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  source:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: python tools/atlas_05_tb048_source.py /tmp/source
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb048-source-evidence
+          path: /tmp/source/
+          retention-days: 7
+  images:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb047-ocr-repaired-registry
+          run-id: 47953190373
+          github-token: ${{ github.token }}
+          path: /tmp/registry
+      - name: Check prior labels, aliases and both hashes; retrieve only verified public originals
+        run: |
+          python - <<'PY'
+          import json,hashlib,urllib.request,urllib.parse,urllib.error,time,pathlib,re,sys
+          sys.path.insert(0,'tools')
+          from atlas_05_tb046_ocr_registry import norm
+          p=pathlib.Path('/tmp/tb048-images');p.mkdir()
+          r=json.loads(pathlib.Path('/tmp/registry/registry.json').read_text())
+          assert len(r['hashes'])==107
+          candidates=[
+              ('Ήπειρος Αργυροκάστρου','Ipiros Argyrokastro Newspaper 1914.jpg','917fcbac821bc547678098a45847dc4077805b02',['Ipiros Argyrokastro','Ήπειρος Αργυροκάστρου']),
+              ('Μακεδονία','19111023 Makedonia newspaper.jpg','23f9288b2bb5b06be068d1d35da666888cc01e9f',['Makedonia newspaper','Μακεδονία']),
+              ('Νέος Αριστοφάνης','18941205 neos aristofanis n408 o daneioxayths.jpg','b0c4268dd2404f03643f9176c198c925b18a58cf',['Neos Aristofanis','Νέος Αριστοφάνης'])]
+          headers={'User-Agent':'AtlasOfPower public research/0.5'}
+          report=[];pages=[]
+          for title,file,sha,aliases in candidates:
+              catalogue='https://commons.wikimedia.org/wiki/File:'+urllib.parse.quote(file.replace(' ','_'))
+              d=dict(publication=title,file=file,catalogue=catalogue,expected_sha1=sha)
+              terms=[norm(x) for x in aliases+[file]]
+              # Use whole token phrases to avoid confusing distinct titles.
+              matches=[x for x in r['labels']+r['urls'] if any(re.search(r'(?<!\w)'+re.escape(t)+r'(?!\w)',norm(x)) for t in terms)]
+              if matches or sha in r['hashes'] or catalogue in r['urls']:
+                  d.update(state='prior_match_stop',prior_matches=matches);report.append(d);continue
+              try:
+                  q=urllib.parse.urlencode(dict(action='query',titles='File:'+file,prop='imageinfo',iiprop='url|sha1|size|mime|extmetadata',format='json',formatversion=2))
+                  with urllib.request.urlopen(urllib.request.Request('https://commons.wikimedia.org/w/api.php?'+q,headers=headers),timeout=25) as f:j=json.load(f)
+                  info=j['query']['pages'][0]['imageinfo'][0]
+                  md=info['extmetadata'];lic=md.get('LicenseShortName',{}).get('value','');url=info['url']
+                  d.update(url=url,license=lic,license_url=md.get('LicenseUrl',{}).get('value'),declared_sha1=info['sha1'])
+                  if lic not in ('Public domain','CC0') or md.get('Copyrighted',{}).get('value')!='False' or info['mime']!='image/jpeg' or urllib.parse.urlsplit(url).hostname!='upload.wikimedia.org' or info['size']>3000000 or info['sha1']!=sha:
+                      d['state']='rights_or_metadata_gate_stop';report.append(d);continue
+                  with urllib.request.urlopen(urllib.request.Request(url,headers=headers),timeout=25) as f:
+                      assert urllib.parse.urlsplit(f.url).hostname=='upload.wikimedia.org'
+                      b=f.read(info['size']+1)
+                  h1=hashlib.sha1(b).hexdigest();h2=hashlib.sha256(b).hexdigest()
+                  assert h1==sha and len(b)==info['size'] and b.startswith(b'\xff\xd8')
+                  if h1 in r['hashes'] or h2 in r['hashes'] or any(x['sha256']==h2 for x in pages):
+                      d['state']='duplicate_bytes_stop';report.append(d);continue
+                  path=f'image-{len(pages):02}.jpg';(p/path).write_bytes(b)
+                  d.update(state='retrieved_pending_visual_review',path=path,sha1=h1,sha256=h2,size=len(b),dimensions=[info['width'],info['height']])
+                  pages.append(dict(d))
+              except urllib.error.HTTPError as e:
+                  d.update(state='http_failure_no_retry',http=e.code)
+                  if e.code in (401,403,429):report.append(d);break
+              except Exception as e:d.update(state='failure_no_retry',error_type=type(e).__name__)
+              report.append(d);time.sleep(2)
+          (p/'images.json').write_text(json.dumps(dict(pages=pages,diagnostics=report,policy='No scoring until visual transcription frozen; editorial aliases still provisional.'),ensure_ascii=False,indent=2))
+          print('TB048_IMAGES',json.dumps(report,ensure_ascii=False))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb048-images
+          path: /tmp/tb048-images/
+          retention-days: 7
