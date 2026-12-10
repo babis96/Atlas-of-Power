@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "batch": "ATLAS-MASTER-TB-079",
-  "state": "primary_numeric_review_staged_not_indexed",
+  "state": "second_visual_review_numeric_ready_provisional_names",
   "source": {
     "artifact": 16039074910,
     "pdf_sha256": "caff7c2cb72542429d8c014f1e1daabe6b44c52668ddd64609d87c9c0cf93ab8",
@@ -269,7 +269,7 @@
           "kind": "community",
           "rows": [
             [
-              "Βερτεκόπ",
+              "Βρετεκόπ",
               95,
               85,
               180
@@ -740,7 +740,7 @@
           "page": 62,
           "printed_page": 41,
           "number": 14,
-          "heading": "Πόζαρ (Λουτράκιου)",
+          "heading": "Πόζαρ (Λουτράκιον)",
           "kind": "community",
           "rows": [
             [
@@ -959,5 +959,70 @@
     "unique_groups": true,
     "one_excluded_dash": true
   },
-  "policy": "Names provisional monotonic visual readings; uncertain letterforms and administrative headings must receive a second visual name review before production. No modern identity inference. Printed dash remains null; sex and total not additive. Municipality and community numbers have separate namespaces. Complete remaining three districts only. No reproduction of scans."
+  "policy": "Source-local historical observations. Names are monotonic visual readings, not modern identity assertions; flagged unclear leaves remain explicitly provisional. Printed dash remains null; sex and total not additive. Municipality and community numbers have separate namespaces. Complete remaining three districts only. No reproduction of scans.",
+  "name_review": {
+    "state": "second_assistant_visual_review_not_independent_human",
+    "resolution_dpi": 350,
+    "edits": [
+      {
+        "code": "EDE",
+        "kind": "community",
+        "n": 1,
+        "row": 1,
+        "previous": "Βερτεκόπ",
+        "value": "Βρετεκόπ"
+      },
+      {
+        "code": "ENO",
+        "kind": "community",
+        "n": 14,
+        "row": 0,
+        "previous": "Πόζαρ (Λουτράκιου)",
+        "value": "Πόζαρ (Λουτράκιον)"
+      }
+    ],
+    "uncertain_leaf_readings": [
+      {
+        "code": "GOU",
+        "kind": "community",
+        "number": 2,
+        "row": 2,
+        "candidate": "Λιμπάχοβον",
+        "status": "provisional_transcription"
+      },
+      {
+        "code": "GOU",
+        "kind": "community",
+        "number": 2,
+        "row": 4,
+        "candidate": "Τσοΐλοβον",
+        "status": "provisional_transcription"
+      },
+      {
+        "code": "EDE",
+        "kind": "municipality",
+        "number": 1,
+        "row": 3,
+        "candidate": "Πατσαρέσκιοι",
+        "status": "provisional_transcription"
+      },
+      {
+        "code": "EDE",
+        "kind": "community",
+        "number": 2,
+        "row": 1,
+        "candidate": "Γκούγκιβον",
+        "status": "provisional_transcription"
+      },
+      {
+        "code": "ENO",
+        "kind": "community",
+        "number": 10,
+        "row": 2,
+        "candidate": "Μοναστηρτζίκ (Μοναστηράκι)",
+        "status": "provisional_transcription"
+      }
+    ],
+    "policy": "Numerical observations may be published with source-local identifiers; uncertain leaf labels explicitly provisional, not verified historical aliases. Administrative heading readings are transcriptions, not legal status evidence."
+  }
 }
