@@ -1,0 +1,146 @@
+name: Atlas TB078 serial Genitsa census publication
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb078-publication.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: atlas-04-tb024-refugees
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb009-refugees-education-history
+          run-id: 47776400018
+          github-token: ${{ github.token }}
+          path: /tmp/refugees
+      - name: Normalize visually reviewed Genitsa district
+        run: |
+          PYTHONPATH=tools python - <<'PY'
+          from atlas_05_tb047_publication import obs,read,write,digest,A,R
+          from atlas_05_staged_overlap_audit import fold,aliases
+          from pathlib import Path
+          e=read(A/'tb078-genitsa-primary-staged.json');src=e['source']
+          assert digest('/tmp/refugees/refugees.pdf')==src['pdf_sha256']=='caff7c2cb72542429d8c014f1e1daabe6b44c52668ddd64609d87c9c0cf93ab8'
+          assert Path('/tmp/refugees/refugees.pdf').stat().st_size==41709067
+          p=Path('docs/atlas-04/elstat_refugees_1923_table_iv_p60_genitson.json');assert not p.exists()
+          registry=read(R/'collections.json')['collections']
+          assert len(registry)==320
+          oldkeys=set()
+          for c in registry:
+              origin=Path(c.get('origin_path') or ('docs/'+c['path']))
+              if not origin.name.startswith('elstat_refugees_1923_table_iv_'):continue
+              for s in read(origin)['series']:
+                  d=s['dimensions']
+                  assert not (fold(d.get('prefecture',''))==fold('Πέλλης') and fold(d.get('province',''))==fold('Γενιτσών')), 'existing district; review overlap before publication'
+                  oldkeys.add(s['indicator'])
+          rows=[];seen=set();leaves=set();totals=[0,0,0];checks=0
+          assert [g['community_number'] for g in e['groups']]==list(range(1,8))
+          for g in e['groups']:
+              num=g['community_number']
+              if g['printed_subtotal'] is not None:
+                  assert [sum(r[i] for r in g['rows']) for i in (1,2,3)]==g['printed_subtotal'];checks+=1
+              for ri,(name,m,f,t) in enumerate(g['rows'],1):
+                  assert m+f==t and (num,fold(name)) not in leaves
+                  leaves.add((num,fold(name)))
+                  for col,(measure,v) in enumerate(zip(('Άρρενες','Θήλεις','Σύνολο'),(m,f,t)),1):
+                      assert type(v) is int and v>=0
+                      ind=f'ELSTAT:REF1923:IV:PELLA:GEN:{num}:{ri}:{col}'
+                      assert ind not in seen and ind not in oldkeys;seen.add(ind);totals[col-1]+=v
+                      d=dict(table='IV',pdf_page=60,printed_page=39,prefecture='Πέλλης',province='Γενιτσών',province_kind='subdistrict',community_number=num,printed_number=num,administrative_heading=g['heading'],administrative_kind=g['administrative_kind'],settlement=name,level='settlement',measure=measure,row_in_community=ri,column=col)
+                      s=obs(ind,f'{measure} πρόσφυγες — {name}, Γενιτσών (1923)','persons',1923,v,str(v),src['url']+'#page=60','ELSTAT factual statistical data with attribution; no reproduced page images','https://www.statistics.gr/en/web/guest/european-statistics-terms','ΕΛΣΤΑΤ, Απογραφή Προσφύγων Απριλίου 1923, πίνακας IV, PDF σελ. 60','Source-local historical settlement; printed spelling in monotonic transcription; no inferred modern identity; sex and total measures not additive.',d)
+                      s['frequency']='census';rows.append(s)
+          assert len(rows)==len(seen)==57 and len(leaves)==19 and checks==5
+          assert totals==e['printed_province_total']==[2134,2207,4341]
+          write(p,dict(schema=1,acquisition=dict(artifact=16039074910,sha256=src['pdf_sha256'],pdf_pages=[60],visual_review=src['visual_review']),series=rows,excluded=[],counts=dict(rows=57,series=57,settlements=19,excluded_cells=0),printed_province_total=totals,scope='Complete printed Genitsa subdistrict only; no prefecture totals or modern entity links; administrative kind inferred from layout',policy=e['policy'],alias_candidates=e['alias_candidates']))
+          PY
+      - name: Independent arithmetic and semantic QA
+        run: |
+          python - <<'PY'
+          import json,collections
+          j=json.load(open('docs/atlas-04/elstat_refugees_1923_table_iv_p60_genitson.json'));leaf=collections.defaultdict(dict);sums=[0,0,0];ids=set()
+          for s in j['series']:
+              d=s['dimensions'];o=s['observations'][0];k=(d['community_number'],d['row_in_community'],d['settlement']);col=d['column']
+              assert s['indicator'] not in ids and col not in leaf[k];ids.add(s['indicator']);leaf[k][col]=o['value'];sums[col-1]+=o['value']
+              assert d['prefecture']=='Πέλλης' and d['province']=='Γενιτσών' and o['year']==1923 and o['raw']==str(o['value'])
+          assert len(ids)==57 and len(leaf)==19 and len(j['excluded'])==0 and sums==[2134,2207,4341]
+          assert all(set(v)=={1,2,3} and v[1]+v[2]==v[3] for v in leaf.values())
+          assert len(j['alias_candidates'])==6
+          print('TB078_INDEPENDENT_NUMERIC_PASS')
+          PY
+      - name: Commit and register verified collection locally
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-04/elstat_refugees_1923_table_iv_p60_genitson.json
+          git commit -m 'MASTER TB-078: normalize 57 visually reviewed Genitsa observations'
+          PYTHONPATH=tools python - <<'PY'
+          from atlas_05_tb047_publication import read,write,git,R
+          from pathlib import Path
+          ref=git('rev-parse','HEAD');c,s,i=[read(R/p) for p in ('collections.json','sources.json','research-intake.json')]
+          def counts():return (len(c['collections']),sum(x['count'] for x in c['collections']),len(s['entries']),len(i['entries']))
+          assert counts()==(320,529909,18561,231)
+          p=Path('docs/atlas-04/elstat_refugees_1923_table_iv_p60_genitson.json');d=read(p);k=p.stem;rows=d['series'];n=57
+          assert len(rows)==n and k not in {x['id'] for x in c['collections']}
+          blob=git('rev-parse',ref+':'+str(p));assert git('hash-object',str(p))==blob
+          rights=rows[0]['rights'];kind='official_statistical_source';label='ΕΛΣΤΑΤ — πρόσφυγες 1923: υποδιοίκηση Γενιτσών'
+          c['collections'].append(dict(id=k,label=label,path=str(p).removeprefix('docs/'),adapter='external_economics',domain='social',commit=ref,blob=blob,rights=rights,count=n,unit='observations',origin_path=str(p)))
+          s['entries'].extend(dict(id=k+':'+x['indicator'],collection=k,url=x['source'],rights=x['rights'],terms=x['terms'],kind=kind) for x in rows);s['counts'][k]=n
+          i['entries'].append(dict(id=k.replace('_','-'),title=label,url=rows[0]['source'],domain='social',coverage='1923',scope=d['scope'],status='integrated',rights=rights,collection=k,provenance={'type':kind,'batch':'ATLAS-MASTER-TB-078'},retrieval='Pinned artifact and separate visual review',evidence=dict(d['acquisition'],data_commit=ref,rows=n)))
+          assert counts()==(321,529966,18618,232) and len({x['id'] for x in s['entries']})==len(s['entries'])
+          for n,v in zip(('collections.json','sources.json','research-intake.json'),(c,s,i)):write(R/n,v)
+          PY
+          node tools/atlas_04_tb019_prefilter.cjs
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json docs/atlas-02/search-prefilter.json
+          git commit -m 'MASTER TB-078: register 57 reviewed observations'
+      - name: Search and integration QA
+        run: |
+          node --check docs/atlas-02/search-core.js
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),a=require('./docs/atlas-02/search-core.js');
+          const r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          for(const [id,n] of [["elstat_refugees_1923_table_iv_p60_genitson",57]]){
+            const c=r.collections.find(x=>x.id===id),d=JSON.parse(fs.readFileSync('docs/'+c.path)),rows=a.adapt(c,d);
+            assert.equal(rows.length,n);assert.equal(new Set(rows.map(x=>x.id)).size,n);
+          }
+          const counts={rows:r.collections.reduce((n,x)=>n+x.count,0),collections:r.collections.length,sources:JSON.parse(fs.readFileSync('docs/atlas-02/sources.json')).entries.length,research:JSON.parse(fs.readFileSync('docs/atlas-02/research-intake.json')).entries.length};
+          assert.deepEqual(counts,{rows:529966,collections:321,sources:18618,research:232});
+          console.log('TB078_COUNTS',JSON.stringify(counts));
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-04/release-0.4.json
+      - name: Real browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only independently verified fast-forward
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb078-publication-normalized
+          path: |
+            docs/atlas-04/elstat_refugees_1923_table_iv_p60_genitson.json
+          retention-days: 7
