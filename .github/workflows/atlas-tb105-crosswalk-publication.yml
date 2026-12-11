@@ -1,0 +1,164 @@
+name: TB105 Party Facts and BLUE_DB evidence publication
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-tb105-crosswalk-publication.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  publish:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Recover immutable source artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/babis96/Atlas-of-Power/actions/artifacts/16512465732/zip > /tmp/tb103.zip
+          gh api repos/babis96/Atlas-of-Power/actions/artifacts/16528570850/zip > /tmp/tb105.zip
+          echo 'c20dfebd381bd45e680daf1f2415d429b4acf1f562c9fde00a2a86c68be7a99a  /tmp/tb103.zip' | sha256sum -c
+          echo 'fbfc588d30eaf2e7b8edcb9170a86c1c62fe055e0bf9c57b13922ce2b9463163  /tmp/tb105.zip' | sha256sum -c
+      - name: Validate exact party links and preserve source-side evidence without counting it as elections
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          python - <<'PY'
+          import json,hashlib,zipfile,csv,io,collections
+          from pathlib import Path
+          o=Path('docs/atlas-05');root=Path('docs/atlas-02')
+          def read(p):return json.loads(p.read_text())
+          def write(p,x):p.write_text(json.dumps(x,ensure_ascii=False,indent=2,allow_nan=False)+'\n')
+          def sha(b):return hashlib.sha256(b).hexdigest()
+          c,s,i=[read(root/x) for x in ('collections.json','sources.json','research-intake.json')]
+          assert (sum(x['count'] for x in c['collections']),len(c['collections']),len(s['entries']),len(i['entries']))==(541448,347,30100,258)
+          assert not any('partyfacts' in x['id'].lower() for x in c['collections']+i['entries'])
+          with zipfile.ZipFile('/tmp/tb105.zip') as z,zipfile.ZipFile('/tmp/tb103.zip') as old:
+              assert z.testzip() is None and old.testzip() is None
+              def get(n):return json.loads(z.read(n))
+              r=get('report.json')['sources'];p=r['partyfacts'];q=r['blue_db']
+              meta=json.loads(old.read('partyfacts-metadata.json'))
+              assert meta['version']==[1,1] and meta['license']['rightsIdentifier']=='CC0-1.0'
+              assert p['status']=='parsed' and p['matched']==p['links']==44 and not p['ambiguous']
+              assert p['core']['sha256']=='0f8c594999d784de8c1c2ddc61d18fd6bbe3db6260e5581e31e1942b9dc3c06c'
+              assert p['external']['sha256']=='b7c65b6ca6f7e8314cbb4d79c6187a6eb02633deafb5b7d98a9d35d10d0b11ee'
+              assert p['core']['md5']==p['core']['provider_md5'] and p['external']['md5']==p['external']['provider_md5']
+              core_rows=get('partyfacts-core-greece.json');ext_rows=get('partyfacts-external-greece.json')
+              core={x['partyfacts_id']:x for x in core_rows};external={x['external_id']:x for x in ext_rows}
+              assert len(core)==len(core_rows)==108 and len(ext_rows)==871
+              pg=read(o/'parlgov_greece_party_tb102.json')
+              ids={str(x['raw']['party_id']):x['raw'] for x in pg['items']};assert len(ids)==48
+              links=get('partyfacts-exact-links.json');items=[]
+              for x in links:
+                  pid=x['dataset_party_id'];fid=x['partyfacts_id'];eid=x['external_id']
+                  assert all(v.isdigit() for v in (pid,fid,eid))
+                  e=external[eid];f=core[fid];g=ids[pid]
+                  assert x['dataset_key']==e['dataset_key']=='parlgov' and e['country']==f['country']=='GRC'
+                  assert e['dataset_party_id']==pid and e['partyfacts_id']==fid and e['linked'] and not f['technical']
+                  items.append(dict(id=pid+':'+fid+':'+eid,parlgov_party_id=pid,partyfacts_id=fid,external_id=eid,parlgov_name=g['party_name'],parlgov_name_short=g['party_name_short'],partyfacts_name=f['name'],partyfacts_name_short=f['name_short'],linked_as_reported=e['linked']))
+              assert len(items)==len({x['id'] for x in items})==len({x['parlgov_party_id'] for x in items})==len({x['partyfacts_id'] for x in items})==44
+              assert sorted(set(ids)-{x['parlgov_party_id'] for x in items})==['1358','2163','2168','597']
+              items.sort(key=lambda x:int(x['parlgov_party_id']))
+              write(o/'partyfacts_parlgov_greece_links_tb105.json',dict(schema=1,kind='partyfacts_parlgov_source_links',country='GRC',version='Dataverse 1.1',source='https://doi.org/10.7910/DVN/TJINLQ',license='CC0-1.0',terms='https://creativecommons.org/publicdomain/zero/1.0/',attribution='Party Facts — Döring and Regel; Harvard Dataverse, V1.1, DOI 10.7910/DVN/TJINLQ',artifact_id=16528570850,source_files={'core':p['core'],'external':p['external']},unmatched=['1358','2163','2168','597'],items=items,policy='Provider-attested source ID links, not independent identity resolution. No party-name matching, no new unique party count.'))
+              assert q['archive_sha256']=='5e76e0c33343ecde3fad96497aacdd1a7a490d8be70514b04c8123eb6749eebf'
+              assert sha(z.read('codebook.pdf'))==q['codebook_sha256']=='716551f8dfef9bb6f886818b0b40598267f64e25284e181b3a950f0c5897e632'
+              prior=json.loads(old.read('report.json'))['sources']['blue_db'];assert sha(z.read('ATTRIBUTION.md'))==prior['attribution_sha256']
+              assert (o/'blue_db_v2026_2_ATTRIBUTION.md').read_bytes()==z.read('ATTRIBUTION.md')
+              audit=read(o/'tb104-blue-db-audit.json');published={x['event'] for x in audit['events'] if x['published']}
+              allkeys=set();headers=set();withheld=[]
+              for f in prior['greek_path_candidates']:
+                  b=old.read(f['artifact_name']);assert sha(b)==f['sha256']
+                  event=f['name'].split('/')[-1][:-4];reader=csv.reader(io.StringIO(b.decode('utf-8-sig')));fields=next(reader);rows=list(reader)
+                  allkeys.update((event,row[0]) for row in rows);headers.update(fields[6:])
+                  if event not in published:
+                      withheld.append(dict(event=event,fields=fields,rows=rows,source_path=f['name'],sha256=f['sha256'],status='unresolved_source_field_or_geographic_allocation'))
+              assert len(allkeys)==8501 and len(headers)==141 and len(withheld)==6 and sum(len(x['rows']) for x in withheld)==2748
+              lookup=get('geo-geo_lookup.csv.json')
+              assert len(lookup)==8501 and {(x['file'],x['gisco_id']) for x in lookup}==allkeys
+              assert all(x['country']=='EL' and x['status']=='mapped' for x in lookup)
+              laus=get('geo-laus.csv.json');special=get('geo-special.csv.json');geo=laus+special
+              assert len(laus)==1379 and len(special)==38 and len({x['gisco_id'] for x in geo})==1410
+              assert {x[1] for x in allkeys}<={x['gisco_id'] for x in geo}
+              parties=[x for x in get('parties-parties.csv.json') if x['region']=='EL' and x['party_id'] in headers]
+              assert len(parties)==142 and {x['party_id'] for x in parties}==headers
+              assert sum(v-1 for v in collections.Counter(x['party_id'] for x in parties).values())==1
+              common=dict(schema=1,version='v2026.2',source='https://doi.org/10.5281/zenodo.23675575',source_sha256=q['archive_sha256'],codebook_sha256=q['codebook_sha256'],license='CC BY 4.0',attribution_path='docs/atlas-05/blue_db_v2026_2_ATTRIBUTION.md',artifact_id=16528570850,policy='Evidence sidecar only. No added search count. Source rows retained, duplicate source identifiers retained, no geometry redistributed, no canonical identity inference.')
+              write(o/'tb105-blue-db-catalogue-evidence.json',{**common,'kind':'source_catalogue_sidecar','laus':laus,'special':special,'geo_lookup':lookup,'party_candidates':parties,'source_catalogue_metadata':q['catalogues'],'limitations':['NUTS extraction empty because source codes lack EL_ prefix; election index extraction empty because field is country_code rather than country. Do not claim complete catalogues.','Seven repeated geo identifiers and one repeated party identifier retained.']})
+              write(o/'tb105-blue-db-withheld-evidence.json',{**common,'kind':'withheld_raw_election_evidence','events':withheld,'policy':'2748 original source-local rows retained without changes. Not indexed, no claim of municipality-level accuracy. Codebook defines turnout as total votes cast; five event files have source arithmetic inconsistent with that definition. See national crosscheck and diagnostics.'})
+          core=root/'search-core.js';old=core.read_text();marker=' case "democracy":';assert old.count(marker)==1
+          adapter=r''' case "partyfacts_parlgov_source_links":{
+           if(d.schema!==1||d.kind!=="partyfacts_parlgov_source_links"||d.country!=="GRC"||d.license!=="CC0-1.0"||!Array.isArray(d.items)||d.items.length!==c.count)throw Error("Invalid Party Facts schema");
+           const seen=new Set(),pids=new Set();
+           for(const r of d.items){
+            if([r.parlgov_party_id,r.partyfacts_id,r.external_id].some(v=>typeof v!=="string"||!/^\d+$/.test(v))||r.id!==[r.parlgov_party_id,r.partyfacts_id,r.external_id].join(":")||seen.has(r.id)||pids.has(r.parlgov_party_id)||!r.linked_as_reported)throw Error("Invalid Party Facts link");
+            seen.add(r.id);pids.add(r.parlgov_party_id);
+            add(r.id,"Party Facts ↔ ParlGov · "+(r.parlgov_name_short||r.parlgov_name||r.parlgov_party_id),"Αντιστοίχιση της πηγής: ParlGov "+r.parlgov_party_id+" ↔ Party Facts "+r.partyfacts_id+" · external_id "+r.external_id,d.source,{attribution:d.attribution,rights:d.license,terms:d.terms,status:"provider_attested_source_id_link",keywords:["Party Facts","ParlGov","Ελλάδα",r.parlgov_name,r.partyfacts_name,r.partyfacts_name_short]});
+           }
+          }break;
+          '''
+          core.write_text(old.replace(marker,adapter+marker))
+          print('TB105_CROSSWALK_SOURCE_PASS',44,8501,1417,142,2748)
+          PY
+          node --check docs/atlas-02/search-core.js
+          git add docs/atlas-05/partyfacts_parlgov_greece_links_tb105.json docs/atlas-05/tb105-blue-db-catalogue-evidence.json docs/atlas-05/tb105-blue-db-withheld-evidence.json docs/atlas-02/search-core.js
+          git commit -m 'TB105 preserve 44 exact Party Facts links and unindexed BLUE_DB source evidence'
+      - name: Register only distinct crosswalk relations
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json,subprocess
+          from pathlib import Path
+          root=Path('docs/atlas-02');p=Path('docs/atlas-05/partyfacts_parlgov_greece_links_tb105.json')
+          def read(p):return json.loads(p.read_text())
+          def write(p,x):p.write_text(json.dumps(x,ensure_ascii=False,indent=2,allow_nan=False)+'\n')
+          def git(*args):return subprocess.check_output(['git',*args],text=True).strip()
+          c,s,i=[read(root/x) for x in ('collections.json','sources.json','research-intake.json')]
+          d=read(p);ref=git('rev-parse','HEAD');cid=p.stem;n=44;label='Party Facts — ελληνικές αντιστοιχίσεις με ParlGov'
+          c['collections'].append(dict(id=cid,label=label,path=str(p).removeprefix('docs/'),adapter='partyfacts_parlgov_source_links',domain='political',commit=ref,blob=git('rev-parse',ref+':'+str(p)),rights=d['license'],count=n,unit='provider-attested source-local ID links, not unique parties',origin_path=str(p)))
+          for x in d['items']:s['entries'].append(dict(id=cid+':'+x['id'],collection=cid,url=d['source'],rights=d['license'],terms=d['terms'],kind='provider_attested_source_id_link'))
+          s['counts'][cid]=n
+          i['entries'].append(dict(id='partyfacts-parlgov-greece-tb105',title=label,url=d['source'],domain='political',coverage='Dataverse V1.1, ParlGov 2024 source IDs',status='integrated',rights=d['license'],scope=d['policy'],collection=cid,provenance=dict(type='pinned_cc0_source_exports',batch='ATLAS-MASTER-TB-105'),retrieval='Official original CSV and external CSV provider checksums verified',evidence=dict(rows=n,data_commit=ref,artifact_id=16528570850)))
+          assert (len(c['collections']),sum(x['count'] for x in c['collections']),len(s['entries']),len({x['id'] for x in s['entries']}),len(i['entries']))==(348,541492,30144,30144,259)
+          for name,obj in zip(('collections.json','sources.json','research-intake.json'),(c,s,i)):write(root/name,obj)
+          PY
+          node tools/atlas_04_tb019_prefilter.cjs
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json docs/atlas-02/search-prefilter.json
+          git commit -m 'TB105 index 44 source-ID relations without duplicating election rows'
+      - name: Strict adapter and integration QA
+        run: |
+          set -euo pipefail
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          node tools/test_atlas_05_tb059_press_verified_adapter.cjs
+          node - <<'JS'
+          const fs=require('fs'),assert=require('assert/strict'),a=require('./docs/atlas-02/search-core.js'),r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json')),c=r.collections.find(x=>x.id==='partyfacts_parlgov_greece_links_tb105'),d=JSON.parse(fs.readFileSync('docs/'+c.path)),rows=a.adapt(c,d);
+          assert.equal(rows.length,44);assert.equal(new Set(rows.map(x=>x.id)).size,44);
+          const bad=structuredClone(d);bad.items[1]=bad.items[0];assert.throws(()=>a.adapt(c,bad));
+          assert.equal(r.collections.reduce((s,x)=>s+x.count,0),541492);assert.equal(r.collections.filter(x=>x.domain==='press').reduce((s,x)=>s+x.count,0),30441);
+          assert.ok(!r.collections.some(x=>x.id.includes('withheld_evidence')||x.id.includes('catalogue_evidence')));
+          console.log('TB105_CROSSWALK_ADAPTER_PASS');
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          python -m unittest -v tools/test_atlas_02_intake.py tools/test_atlas_03_geopolitics.py tools/test_atlas_03_wdi_collect.py
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-05/blue_db_greece_reconciled_tb104.json docs/atlas-05/parlgov_greece_party_tb102.json docs/atlas-05/parlgov_greece_election_tb102.json docs/atlas-05/parlgov_greece_cabinet_tb102.json
+      - name: Publish only verified fast-forward
+        run: |
+          set -euo pipefail
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git fetch --no-tags origin atlas-0.2-integration
+          test "$(git rev-parse origin/atlas-0.2-integration)" = "$GITHUB_SHA"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+          echo TB105_CROSSWALK_PUBLISHED_PASS
