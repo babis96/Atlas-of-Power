@@ -25,3 +25,30 @@ class IntakeQA(unittest.TestCase):
     def test_duplicate(self):
         other=copy.deepcopy(self.doc);other["entries"].append(other["entries"][0])
         with self.assertRaises(ValueError): validate(other)
+
+    def test_tb111_real_candidate_merge(self):
+        candidate = json.loads(pathlib.Path("docs/atlas-05/tb111-research-intake-candidate.json").read_text())
+        self.assertEqual(len(validate(candidate)["entries"]), 19)
+        before = copy.deepcopy(self.doc)
+        expected = {r["id"]: r for r in before["entries"]}
+        for entry in candidate["entries"]:
+            if entry["id"] in expected:
+                self.assertEqual(expected[entry["id"]], entry)
+            expected[entry["id"]] = entry
+        result = merge(self.doc, candidate)
+        self.assertEqual({r["id"]: r for r in result["entries"]}, expected)
+        self.assertEqual(len(result["entries"]), len(expected))
+        self.assertEqual(self.doc, before)
+        self.assertEqual(merge(result, candidate), result)
+
+    def test_tb111_candidate_evidence_blobs(self):
+        import hashlib
+        candidate = json.loads(pathlib.Path("docs/atlas-05/tb111-research-intake-candidate.json").read_text())
+        evidence = [r["evidence"] for r in candidate["entries"]
+                    if r.get("evidence", {}).get("path") and r["evidence"].get("blob")]
+        self.assertEqual(len(evidence), 9)
+        for item in evidence:
+            with self.subTest(path=item["path"]):
+                payload = pathlib.Path(item["path"]).read_bytes()
+                blob = hashlib.sha1(("blob %d" % len(payload)).encode("ascii") + b"\0" + payload).hexdigest()
+                self.assertEqual(blob, item["blob"])
