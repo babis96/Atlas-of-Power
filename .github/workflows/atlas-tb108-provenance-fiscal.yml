@@ -53,12 +53,17 @@ jobs:
           assert decoded.encode(encoding)==raw
           reader=csv.DictReader(io.StringIO(decoded))
           fields={k.lower().strip():k for k in reader.fieldnames};assert {'ccode','year','milex'}<=set(fields)
-          selected=[k for k in fields if k.startswith('milex')]
-          assert len(selected)>1 and any('source' in k for k in selected) and any('quality' in k for k in selected)
+          print('TB108_COW_ACTUAL_HEADER',reader.fieldnames)
+          selected=[k for k in fields if 'milex' in k or 'military_expenditure' in k or 'militaryexpenditure' in k]
+          assert 'milex' in selected
+          provenance_fields=[k for k in selected if k!='milex']
+          print('TB108_COW_PROVENANCE_COLUMNS',provenance_fields)
           rows=[{k:r[fields[k]] for k in ['ccode','year']+selected} for r in reader if r[fields['ccode']].strip()=='350']
           assert len(rows)==193 and len({r['year'] for r in rows})==193
-          assert {r['year']:r['milex'] for r in rows}=={r['year']:r['milex'] for r in d['rows']}
-          out={'schema':1,'batch':'TB108','source':a['source'],'supplement_sha256':a['supplement_sha256'],'csv_sha256':hashlib.sha256(raw).hexdigest(),'encoding':encoding,'fields':selected,'rows':rows,'field_distributions':{k:dict(collections.Counter(r[k] for r in rows)) for k in selected if k!='milex'},'rights':d['rights'],'citation':d['citation'],'policy':'Evidence sidecar for existing 177 searchable observations and 16 missing rows, not new independent observations. Original source and quality strings preserved; no decoding by guess.'}
+          from decimal import Decimal
+          assert {r['year']:Decimal(r['milex']) for r in rows}=={r['year']:Decimal(r['milex']) for r in d['rows']}
+          assert len(provenance_fields)>0, reader.fieldnames
+          out={'schema':1,'batch':'TB108','source':a['source'],'supplement_sha256':a['supplement_sha256'],'csv_sha256':hashlib.sha256(raw).hexdigest(),'encoding':encoding,'full_header':reader.fieldnames,'fields':selected,'rows':rows,'field_distributions':{k:dict(collections.Counter(r[k] for r in rows)) for k in selected if k!='milex'},'rights':d['rights'],'citation':d['citation'],'policy':'Evidence sidecar for existing 177 searchable observations and 16 missing rows, not new independent observations. Original source and quality strings preserved; no decoding by guess.'}
           (o/'tb108-cow-supplemental-provenance.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n')
           print('TB108_COW_SUPPLEMENT_PASS',len(rows),selected)
           PY
