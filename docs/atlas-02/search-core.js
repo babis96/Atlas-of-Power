@@ -89,6 +89,15 @@ function adapt(c,d){
    add(x.id,x.title_el+" — "+x.date_as_catalogued,"Καταλογογραφική εγγραφή · "+x.page_records+" εγγραφές σελίδων · "+n+" μη κενά OCR στην πηγή · Κείμενο μη αποθηκευμένο · Πλήρες φύλλο μη πιστοποιημένο",x.url,{year:x.date_as_catalogued,rights:c.rights,terms:d.terms,attribution:"Europeana / Österreichische Nationalbibliothek / BigLAM",status:"europeana_issue_catalogue_attestation",keywords:[x.title_as_catalogued,"εφημερίδα περιοδικό τύπος",x.id]});
   }
  }break;
+ case "press_onb_greek_supplement":{
+  if(d.schema!==1||d.kind!=="onb_greek_supplement_catalogue"||d.metadata_license!=="CC0-1.0"||d.whole_issue_count!==null||!Array.isArray(d.items)||d.items.length!==c.count)throw Error("Invalid ONB catalogue");
+  const seen=new Set();
+  for(const x of d.items){
+   if(!/^[a-z]{3}\d{4}(?:\d{4}|bl\d{2})$/.test(x.id)||seen.has(x.id)||x.url!=="https://api.onb.ac.at/iiif/presentation/v3/manifest/ANNO_"+x.id||!["index","issue_catalogue"].includes(x.kind)||!Number.isInteger(x.page_count)||x.page_count<1||typeof x.provider_ocr_flag!=="boolean"||x.fulltext_stored!==false||x.whole_issue_verified!==false||x.identity_status!=="source_local_not_canonical")throw Error("Invalid ONB item");
+   seen.add(x.id);const kind=x.kind==="index"?"Ευρετήριο":"Καταλογογραφική εγγραφή τεύχους";
+   add(x.id,x.title_el+" — "+x.date_as_catalogued,kind+" · "+x.page_count+" καταλογογραφημένες σελίδες · "+(x.provider_ocr_flag?"OCR δηλωμένο από τον πάροχο":"OCR μη δηλωμένο")+" · Κείμενο μη αποθηκευμένο",x.url,{year:x.date_as_catalogued,rights:c.rights,terms:d.terms,attribution:"ÖNB Labs / Österreichische Nationalbibliothek",status:"onb_supplement_catalogue_attestation",keywords:[x.title_as_catalogued,x.id,kind]});
+  }
+ }break;
  case "press_legacy_catalogue":{
   if(d.schema!==1||d.kind!=="legacy_catalogue_attestation"||d.whole_issue_count!==null||d.ocr!==null||!Array.isArray(d.items)||d.items.length!==c.count||d.items.length>6000)throw Error("Invalid legacy catalogue");
   const seen=new Set();
