@@ -1,0 +1,178 @@
+name: TB103 attribution repair and licensed institutional acquisition
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-tb103-institutional-sources.yml']
+permissions:
+  contents: read
+jobs:
+  correct:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Correct citation without changing source records
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          python - <<'PY'
+          import json,subprocess
+          from pathlib import Path
+          for k,n in [('party',48),('election',221),('cabinet',164)]:
+              p=Path('docs/atlas-05/parlgov_greece_'+k+'_tb102.json')
+              d=json.loads(p.read_text());assert len(d['items'])==n
+              old=d['attribution'];assert old=='ParlGov 2024 (Döring, Huber and Manow); Harvard Dataverse, DOI 10.7910/DVN/2VZ5ZC'
+              d['attribution']='Döring, Holger, and Philip Manow (2024). Parliaments and Governments Database (ParlGov): Release 2024. Harvard Dataverse, V1. https://doi.org/10.7910/DVN/2VZ5ZC'
+              p.write_text(json.dumps(d,ensure_ascii=False,indent=2,allow_nan=False)+'\n')
+              prior=json.loads(subprocess.check_output(['git','show','HEAD:'+str(p)]));prior['attribution']=d['attribution'];assert prior==d
+          PY
+          git add docs/atlas-05/parlgov_greece_*_tb102.json
+          git commit -m 'TB103 correct ParlGov 2024 attribution to Döring and Manow'
+          python - <<'PY'
+          import json,subprocess
+          from pathlib import Path
+          root=Path('docs/atlas-02')
+          def read(n):return json.loads((root/n).read_text())
+          def write(n,x):(root/n).write_text(json.dumps(x,ensure_ascii=False,indent=2,allow_nan=False)+'\n')
+          def git(*args):return subprocess.check_output(['git',*args],text=True).strip()
+          c,s,i=[read(n) for n in ('collections.json','sources.json','research-intake.json')]
+          assert (sum(x['count'] for x in c['collections']),len(c['collections']),len(s['entries']),len(i['entries']))==(535695,346,24347,257)
+          ref=git('rev-parse','HEAD');n=0
+          for x in c['collections']:
+              if x['id'].startswith('parlgov_greece_') and x['id'].endswith('_tb102'):
+                  x.update(commit=ref,blob=git('rev-parse',ref+':'+x['origin_path']));n+=1
+          assert n==3
+          for x in i['entries']:
+              if x['id'].startswith('parlgov-2024-greece-'):
+                  x['evidence']['data_commit']=ref
+                  x['evidence']['citation_correction']='Döring and Manow (2024); official https://parlgov.org/about/'
+          write('collections.json',c);write('research-intake.json',i)
+          PY
+          node tools/atlas_04_tb019_prefilter.cjs
+          git add docs/atlas-02/collections.json docs/atlas-02/research-intake.json docs/atlas-02/search-prefilter.json
+          git commit -m 'TB103 refresh pinned ParlGov blobs and search index'
+      - name: Verify unchanged records, pinned blobs and search
+        run: |
+          set -euo pipefail
+          node --check docs/atlas-02/search-core.js
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('fs'),assert=require('assert/strict'),cp=require('child_process'),a=require('./docs/atlas-02/search-core.js'),r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          let total=0;
+          for(const c of r.collections.filter(x=>x.id.startsWith('parlgov_greece_'))){
+           const d=JSON.parse(fs.readFileSync('docs/'+c.path)),old=JSON.parse(cp.execFileSync('git',['show',process.env.GITHUB_SHA+':'+c.origin_path]));
+           assert.deepEqual(d.items,old.items);assert.equal(cp.execFileSync('git',['rev-parse',c.commit+':'+c.origin_path],{encoding:'utf8'}).trim(),c.blob);
+           const rows=a.adapt(c,d);assert.equal(rows.length,c.count);assert.ok(rows.every(x=>x.attribution.includes('Philip Manow')&&!x.attribution.includes('Huber')));total+=rows.length;
+          }
+          assert.equal(total,433);assert.equal(r.collections.reduce((s,x)=>s+x.count,0),535695);
+          console.log('TB103_ATTRIBUTION_TARGETED_PASS');
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          python -m unittest -v tools/test_atlas_02_intake.py tools/test_atlas_03_geopolitics.py tools/test_atlas_03_wdi_collect.py
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-02/sources.json docs/atlas-05/dpi_greece_2023_tb100.json
+      - name: Publish corrected citation only after QA
+        run: |
+          set -euo pipefail
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git fetch --no-tags origin atlas-0.2-integration
+          test "$(git rev-parse origin/atlas-0.2-integration)" = "$GITHUB_SHA"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+          echo TB103_ATTRIBUTION_PUBLISHED_PASS
+  acquire:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover Party Facts and BLUE_DB with provider rights and checksum checks
+        run: |
+          python - <<'PY'
+          import csv,io,json,re,hashlib,urllib.request,urllib.parse,zipfile,collections
+          from pathlib import Path,PurePosixPath
+          o=Path('tb103-results');o.mkdir()
+          def save(n,v):(o/n).write_text(json.dumps(v,ensure_ascii=False,indent=2,allow_nan=False)+'\n')
+          def get(url,limit):
+              req=urllib.request.Request(url,headers={'User-Agent':'Atlas-of-Power research source verification'})
+              with urllib.request.urlopen(req,timeout=60) as r:
+                  b=r.read(limit+1);assert r.status==200 and 0<len(b)<=limit
+              return b
+          def digest(b):return hashlib.sha256(b).hexdigest()
+          report={'batch':'ATLAS-MASTER-TB-103','policy':'Staging only; do not infer canonical identities. No production publication. No Manifesto data retrieved.','sources':{}}
+          pg=json.loads(Path('docs/atlas-05/parlgov_greece_party_tb102.json').read_text())
+          ids={str(x['raw']['party_id']) for x in pg['items']};assert len(ids)==48
+          p={'doi':'10.7910/DVN/TJINLQ'};report['sources']['partyfacts']=p
+          try:
+              host='https://dataverse.harvard.edu'
+              u=host+'/api/datasets/:persistentId/?persistentId='+urllib.parse.quote('doi:'+p['doi'],safe='')
+              b=get(u,5_000_000);m=json.loads(b)['data']['latestVersion'];p['metadata_sha256']=digest(b)
+              p['version']=[m['versionNumber'],m['versionMinorNumber']];p['license']=m.get('license')
+              assert m['versionState']=='RELEASED' and p['license']['rightsIdentifier']=='CC0-1.0'
+              files=[{'label':f['label'],'restricted':f['restricted'],**f['dataFile']} for f in m['files']]
+              save('partyfacts-metadata.json',{'doi':p['doi'],'version':p['version'],'license':p['license'],'files':files})
+              p['files']=[(f['id'],f['filename'],f['filesize']) for f in files]
+              sets={}
+              for kind,pattern in [('core',r'core.*part'),('external',r'(external|dataset).*part')]:
+                  candidates=[f for f in files if not f['restricted'] and re.search(pattern,f['filename'],re.I) and re.search(r'\.(csv|tab|tsv)$',f['filename'],re.I)]
+                  assert len(candidates)==1,(kind,'ambiguous files')
+                  f=candidates[0];b=get(host+'/api/access/datafile/'+str(f['id']),40_000_000)
+                  alg=f['checksum']['type'].lower().replace('-','');assert hashlib.new(alg,b).hexdigest().lower()==f['checksum']['value'].lower()
+                  t=b.decode('utf-8-sig');reader=csv.DictReader(io.StringIO(t),delimiter='\t' if f['filename'].endswith(('.tab','.tsv')) else ',')
+                  assert 'country' in reader.fieldnames and 'partyfacts_id' in reader.fieldnames
+                  rows=[r for r in reader if r['country']=='GRC']
+                  assert rows and all(None not in r and all(v is not None for v in r.values()) for r in rows)
+                  sets[kind]=rows;save('partyfacts-'+kind+'-greece.json',rows)
+                  p[kind]={'file_id':f['id'],'sha256':digest(b),'rows':len(rows),'fields':reader.fieldnames}
+              core={r['partyfacts_id'] for r in sets['core'] if r['partyfacts_id']}
+              assert len(core)==len(sets['core'])
+              ext=[r for r in sets['external'] if r['dataset_key'].casefold()=='parlgov']
+              links=[{'parlgov_party_id':r['dataset_party_id'],'partyfacts_id':r['partyfacts_id'],'external_id':r['external_id']} for r in ext if r['dataset_party_id'] in ids and r['partyfacts_id'] in core]
+              assert len({(r['parlgov_party_id'],r['partyfacts_id'],r['external_id']) for r in links})==len(links)
+              save('partyfacts-parlgov-exact-links.json',links)
+              p.update(status='parsed',parlgov_external_rows=len(ext),exact_links=len(links),matched_parlgov_ids=len({r['parlgov_party_id'] for r in links}),unmatched_parlgov_ids=sorted(ids-{r['parlgov_party_id'] for r in links}))
+          except Exception as e:p.update(status='not_certified',error=repr(e))
+          q={'doi':'10.5281/zenodo.23675575'};report['sources']['blue_db']=q
+          try:
+              b=get('https://zenodo.org/api/records/23675575',5_000_000);m=json.loads(b)
+              q.update(metadata_sha256=digest(b),license=m['metadata']['license']['id'],version=m['metadata'].get('version'))
+              assert m['doi']==q['doi'] and q['license'].lower()=='cc-by-4.0'
+              f=next(x for x in m['files'] if x['key']=='BLUE_DB.zip')
+              assert 0<f['size']<=70_000_000
+              b=get(f['links']['self'],70_000_000);assert len(b)==f['size']
+              assert 'md5:'+hashlib.md5(b).hexdigest()==f['checksum']
+              q.update(bytes=len(b),sha256=digest(b),provider_checksum_pass=True)
+              with zipfile.ZipFile(io.BytesIO(b)) as z:
+                  entries=[{'name':x.filename,'bytes':x.file_size,'crc':x.CRC} for x in z.infolist() if not x.is_dir()]
+                  assert all(not PurePosixPath(x['name']).is_absolute() and '..' not in PurePosixPath(x['name']).parts for x in entries)
+                  save('blue-db-inventory.json',entries)
+                  attrs=[x for x in entries if PurePosixPath(x['name']).name=='ATTRIBUTION.md'];assert len(attrs)==1 and attrs[0]['bytes']<=1_000_000
+                  attr=z.read(attrs[0]['name']);(o/'blue-db-ATTRIBUTION.md').write_bytes(attr)
+                  selected=[x for x in entries if re.search(r'(^|[/_.-])(grc|greece|gr|el)([/_.-]|$)',x['name'],re.I) and x['name'].lower().endswith(('.csv','.json','.parquet','.tsv'))]
+                  assert sum(x['bytes'] for x in selected)<=100_000_000
+                  q['greek_path_candidates']=selected
+                  # Preserve exact candidate files, not guessed row counts.
+                  for n,x in enumerate(selected):
+                      data=z.read(x['name']);name='blue-greek-'+str(n)+'-'+PurePosixPath(x['name']).name
+                      (o/name).write_bytes(data);x.update(artifact_name=name,sha256=digest(data))
+                  q.update(status='archive_verified',files=len(entries),greek_candidates=len(selected),attribution_sha256=digest(attr))
+          except Exception as e:q.update(status='not_certified',error=repr(e))
+          save('report.json',report)
+          print('TB103_SOURCE_RESULT',json.dumps(report,ensure_ascii=False))
+          assert p['status']=='parsed' or q['status']=='archive_verified'
+          PY
+          git diff --exit-code -- docs data
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb103-institutional-sources
+          path: tb103-results/
+          retention-days: 7
+          if-no-files-found: warn
