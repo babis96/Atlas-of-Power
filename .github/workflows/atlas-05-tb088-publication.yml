@@ -1,0 +1,106 @@
+name: Atlas TB088 Florina and Neologos publication
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb088-publication.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    concurrency:
+      group: atlas-04-tb024-refugees
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb009-refugees-education-history
+          run-id: 47776400018
+          github-token: ${{ github.token }}
+          path: /tmp/refugees
+      - name: Normalize pinned source and recover catalogue
+        run: |
+          pip install beautifulsoup4==4.13.4
+          python -m py_compile tools/atlas_05_tb088_publication.py tools/atlas_05_tb088_elpis.py
+          python tools/atlas_05_tb088_publication.py normalize /tmp/refugees/refugees.pdf
+          python - <<'PY'
+          import json,collections
+          d=json.load(open('docs/atlas-04/elstat_refugees_1923_table_iv_p70_florina.json'))
+          g=collections.defaultdict(dict)
+          for s in d['series']:
+              a=s['dimensions'];o=s['observations'][0]
+              k=(a['province'],a['administrative_kind'],a['community_number'],a['row_in_community'])
+              assert a['column'] not in g[k] and o['year']==1923 and o['raw']==str(o['value'])
+              g[k][a['column']]=o['value']
+          assert len(g)==44 and sum(len(v) for v in g.values())==128 and len(d['excluded'])==4
+          assert all(v.get(1,0)+v.get(2,0)==v[3] for v in g.values())
+          assert sum(v[3] for v in g.values())==3811
+          print('TB088_INDEPENDENT_NUMERIC_PASS')
+          PY
+      - name: Register and rebuild prefilter
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-04/elstat_refugees_1923_table_iv_p70_florina.json
+          if test -f docs/atlas-05/press_neologos_openarchives_088.json; then git add docs/atlas-05/press_neologos_openarchives_088.json; fi
+          git commit -m 'MASTER TB-088: normalize Florina and successfully recovered Neologos evidence'
+          python tools/atlas_05_tb088_publication.py register
+          node tools/atlas_04_tb019_prefilter.cjs
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json docs/atlas-02/search-prefilter.json
+          git commit -m 'MASTER TB-088: register source records'
+      - name: Integration and search QA
+        run: |
+          node --check docs/atlas-02/search-core.js
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),a=require('./docs/atlas-02/search-core.js');
+          const r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          const f=r.collections.find(x=>x.id==='elstat_refugees_1923_table_iv_p70_florina');
+          const rows=a.adapt(f,JSON.parse(fs.readFileSync('docs/'+f.path)));assert.equal(rows.length,128);assert.equal(new Set(rows.map(x=>x.id)).size,128);
+          const p=r.collections.find(x=>x.id==='press_neologos_openarchives_088'),n=p?.count??0;assert(n>=0&&n<=14);
+          if(p){const d=JSON.parse(fs.readFileSync('docs/'+p.path)),q=a.adapt(p,d);assert.equal(q.length,n);assert.equal(new Set(q.map(x=>x.id)).size,n);assert(q.every(x=>x.year===null));const b=structuredClone(d);b.items[0].whole_issue_verified=true;assert.throws(()=>a.adapt(p,b));}
+          assert.equal(r.collections.length,333+Number(n>0));assert.equal(r.collections.reduce((s,x)=>s+x.count,0),532008+n);
+          assert.equal(r.collections.filter(x=>x.domain==='press').reduce((s,x)=>s+x.count,0),27683+n);
+          assert.equal(JSON.parse(fs.readFileSync('docs/atlas-02/sources.json')).entries.length,20660+n);
+          assert.equal(JSON.parse(fs.readFileSync('docs/atlas-02/research-intake.json')).entries.length,244+Number(n>0));
+          console.log('TB088_COUNTS_PASS',532008+n,n);
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-04/release-0.4.json
+      - name: Browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only verified fast-forward
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+      - name: Acquire new OCR family candidates (no OCR or index)
+        if: always()
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y poppler-utils
+          python tools/atlas_05_tb088_elpis.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb088-factual-results
+          path: |
+            /tmp/tb088/report/*
+            docs/atlas-04/elstat_refugees_1923_table_iv_p70_florina.json
+            docs/atlas-05/press_neologos_openarchives_088.json
+          retention-days: 7
