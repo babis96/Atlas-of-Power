@@ -31,7 +31,7 @@ jobs:
           echo 'fbfc588d30eaf2e7b8edcb9170a86c1c62fe055e0bf9c57b13922ce2b9463163  /tmp/tb105.zip' | sha256sum -c
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          command -v pdftotext
+          python -m pip install pypdf==5.9.0
       - name: Cycle 1 — COW actual codebook, licensing and provenance
         run: |
           python - <<'PY'
@@ -52,7 +52,8 @@ jobs:
               data=z.read(d['file']);assert hashlib.sha256(data).hexdigest()==d['file_sha256']
               rows=[{k:r[k] for k in ('ccode','year','milex')} for r in csv.DictReader(io.StringIO(data.decode('utf-8-sig'))) if r['ccode']=='350']
               assert rows==d['rows']
-          txt=subprocess.check_output(['pdftotext','-layout','/tmp/cow-v7.pdf','-'],text=True)
+          from pypdf import PdfReader
+          txt='\f'.join(page.extract_text() or '' for page in PdfReader('/tmp/cow-v7.pdf').pages)
           flat=' '.join(txt.split()).lower()
           lines=[]
           for i,page in enumerate(txt.split('\f'),1):
