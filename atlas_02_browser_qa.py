@@ -138,5 +138,31 @@ class Atlas02Browser(unittest.TestCase):
     def test_empty(self):
         self.query("zzzz-no-match","eie")
         self.assertEqual(self.page.locator("#results article").count(),0)
+
+    def test_tb118_atlas06_mobile(self):
+        self.page.locator('a[href="../atlas-06/"]').click()
+        self.page.wait_for_function("!document.querySelector('#run').disabled")
+        self.page.locator("#a").fill("1967")
+        self.page.locator("#b").fill("1967")
+        self.page.locator("#run").click()
+        self.assertIn("director_of", self.page.locator("#edges").inner_text())
+        self.assertGreater(self.page.locator("#network g").count(),0)
+        self.assertGreater(self.page.locator("#edges a").count(),0)
+        self.page.locator("#a").fill("2015")
+        self.page.locator("#b").fill("2018")
+        self.page.locator("#run").click()
+        self.assertIn("86000000000",self.page.locator("#geo").inner_text())
+        self.assertIn("61900000000",self.page.locator("#geo").inner_text())
+        self.assertEqual(self.page.locator("#econ table tr").count(),5)
+        self.page.locator("#s2").select_option(index=2)
+        self.page.locator("#compare").click()
+        self.assertIn("compatible units",self.page.locator("#econ-status").inner_text())
+        self.page.locator("#a").fill("1821")
+        self.page.locator("#b").fill("1821")
+        self.page.locator("#run").click()
+        self.assertGreater(self.page.locator("#press article").count(),0)
+        self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+        print("TB118_ATLAS06_MOBILE_ANALYSIS_PASS",flush=True)
+
 if __name__=="__main__":
     unittest.main()

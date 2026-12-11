@@ -259,3 +259,15 @@ if(counts.elstat_refugees_1923_table_iv_p26_27_boeotia){
 if(fs.existsSync(path.join(root,"atlas-02/search-prefilter.json"))){
   require("node:child_process").execFileSync(process.execPath,[path.join(__dirname,"atlas_04_tb019_prefilter.cjs"),"--verify"],{stdio:"inherit"});
 }
+
+{
+ const a=require("../docs/atlas-06/analysis-core.js"),read=p=>JSON.parse(fs.readFileSync(path.join(root,p),"utf8"));
+ const h=read("military-political-1941-1974.json"),g=read("atlas-03/geopolitics.json"),f=read("atlas-03/eurostat-fiscal.json"),p=read("atlas-05/press_europeana_greek_issues_094.json");
+ const r=a.historical(h,"bog2006:bank",1967,1967);assert.ok(r.rows.some(x=>x.subject==="bog2006:zolotas"));assert.ok(r.rows.some(x=>x.subject==="bog2006:galanis"));assert.ok(r.rows.every(x=>x.status==="documented"&&x.source.startsWith("http")));
+ assert.equal(a.yearRange("1944-02-30"),null);assert.equal(a.windowOf({start:"1944",end:"bad"}),null);assert.equal(a.windowOf({start:"1945",end:"1944"}),null);assert.deepEqual(a.windowOf({start:"1944",end:null}).range,[1944,1944]);
+ const ge=a.geo(g,2015,2018);assert.ok(ge.some(x=>x.id==="esm-envelope"&&x.amount===86000000000));assert.ok(ge.some(x=>x.id==="esm-disbursed"&&x.amount===61900000000));
+ const cmp=a.compare(f.series,1995,2025);assert.equal(cmp.rows.length,31);assert.equal(cmp.rows[0].values[0].value,100.4);assert.throws(()=>a.compare([f.series[0],{...f.series[1],unit:"EUR"}],1995,2025));
+ assert.equal(a.compare([{...f.series[0],observations:[{year:2000,value:1},{year:2002,value:2}]},{...f.series[1],observations:[{year:2001,value:0}]}],2000,2002).rows[1].values[0].value,null);
+ assert.ok(a.press(p,1821,1821).length>0);assert.equal(a.press(p,1941,1974).length,0);
+ console.log("TB118_ATLAS06_ANALYSIS_CORE_PASS");
+}
