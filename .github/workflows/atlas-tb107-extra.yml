@@ -1,0 +1,182 @@
+name: TB107 additional municipality and fiscal catalogue evidence
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-tb107-extra.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Preflight
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor 01e713b18e754805a782fb82bc7d0b11a1ddffc0 HEAD
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+      - name: Cycle 6 — test 664 missing municipal comparisons using separate public extraction
+        run: |
+          python - <<'PY'
+          import urllib.request,csv,io,hashlib,json,re,unicodedata,collections
+          from pathlib import Path
+          o=Path('docs/atlas-05')
+          raw={x['event']:x for x in json.loads((o/'tb105-blue-db-withheld-evidence.json').read_text())['events']}
+          commit='597766ccf925529606ea5e00bf6a0d740029ba6b'
+          base='https://raw.githubusercontent.com/GrigorisLionis/Elektion-Data-Scraper/'+commit+'/'
+          sources={'2019_07':('votes2019.csv','93944541f90a128c4f6aa967eb6527e46ab2c891'),'2023_05':('votes2023.csv','b6fa31cc9297f1ec5b0964c3645f30731b9516f4')}
+          def norm(s):
+              s=''.join(c for c in unicodedata.normalize('NFD',s.casefold()) if not unicodedata.combining(c));s=re.sub(r'^δημοσ\s+|^δημος\s+','',s);return re.sub(r'[^\w]+','',s)
+          results=[]
+          for event,(file,sha) in sources.items():
+              with urllib.request.urlopen(base+file,timeout=35) as f:data=f.read(4_000_001)
+              assert 0<len(data)<=4_000_000 and hashlib.sha1(('blob '+str(len(data))+'\0').encode()+data).hexdigest()==sha
+              groups=collections.defaultdict(dict);bad=set();dates=set();allrows=0
+              for row in csv.reader(io.StringIO(data.decode('utf-8-sig'))):
+                  if len(row)!=7 or row[1]!='MUNICIPALITY':continue
+                  date,typ,name,_,district,metric,value=row;dates.add(date);allrows+=1
+                  k=(name,district);metric=metric.strip().upper()
+                  if metric in ('GRAMMENOI','GRMAMMENOI','GRAMENOI','GRMAMENOI'):metric='REGISTERED'
+                  elif metric in ('EGYRA','EGKYRA'):metric='VALID'
+                  elif metric=='LEFKA':metric='BLANK'
+                  elif metric=='AKYRA':metric='INVALID'
+                  else:continue
+                  if not re.fullmatch(r'\d+',value.strip()) or metric in groups[k]:bad.add(k);continue
+                  groups[k][metric]=int(value)
+              byname=collections.defaultdict(list)
+              for k,v in groups.items():
+                  if k not in bad and set(v)=={'REGISTERED','VALID','BLANK','INVALID'}:byname[norm(k[0])].append((k,v))
+              counts=collections.Counter();details=[]
+              for row in raw[event]['rows']:
+                  if not re.fullmatch(r'EL_\d{4}',row[0]):continue
+                  counts['blue_municipality_rows']+=1
+                  matches=byname.get(norm(row[1]),[])
+                  if len(matches)!=1:
+                      counts['ambiguous_or_missing_name']+=1;continue
+                  counts['unique_name_candidate']+=1
+                  v=matches[0][1]
+                  a=(int(row[2]),sum(map(int,row[6:])),int(row[4]),int(row[5]))
+                  bb=(v['REGISTERED'],v['VALID'],v['INVALID'],v['BLANK'])
+                  delta=[a0-b0 for a0,b0 in zip(a,bb)]
+                  if all(x==0 for x in delta):counts['exact_four_field_name_candidate']+=1
+                  else:
+                      counts['numeric_difference']+=1;details.append({'blue_gisco_id':row[0],'deltas':delta})
+              assert counts['blue_municipality_rows']==332 and counts['unique_name_candidate']+counts['ambiguous_or_missing_name']==332
+              results.append({'event':event,'source_blob':sha,'source_dates':sorted(dates),'source_municipality_metric_rows':allrows,'source_groups':len(groups),'complete_source_groups':sum(len(v) for v in byname.values()),'counts':dict(counts),'differences':details})
+          (o/'tb107-extra-municipality-audit.json').write_text(json.dumps({'schema':1,'source_commit':commit,'source':'https://github.com/GrigorisLionis/Elektion-Data-Scraper','items':results,'policy':'Third-party extraction is not an authoritative independent ground truth; 2019 may be incomplete according to source README. Numerical diagnostics only, no copied CSV or inferred municipality links.'},ensure_ascii=False,indent=2)+'\n')
+          print('TB107_EXTRA_MUNICIPAL_RESULT',[(r['event'],r['counts']) for r in results])
+          PY
+          git add docs/atlas-05/tb107-extra-municipality-audit.json
+          git commit -m 'TB107 independently test previously unexamined 664 municipal election rows'
+      - name: Cycle 7 — disambiguate actual SAGE contests and audit area aggregation
+        run: |
+          python - <<'PY'
+          import urllib.request,csv,io,hashlib,json,zipfile,collections
+          from pathlib import Path
+          from decimal import Decimal
+          o=Path('docs/atlas-05');a=json.loads((o/'tb107-sage-municipal-intake.json').read_text())
+          with urllib.request.urlopen(a['source'],timeout=35) as f:b=f.read(8_000_001)
+          assert 0<len(b)<=8_000_000 and hashlib.sha256(b).hexdigest()==a['sha256']
+          d=a['datasets'][0]
+          with zipfile.ZipFile(io.BytesIO(b)) as z:raw=z.read(d['path'])
+          assert hashlib.sha256(raw).hexdigest()==d['sha256']
+          reader=csv.DictReader(io.StringIO(raw.decode('utf-8-sig')));assert reader.fieldnames==d['fields']
+          groups=collections.defaultdict(lambda:collections.defaultdict(lambda:dict(rows=0,area_votes=set(),reg=set(),party_votes=Decimal(0),parties=set(),duplicates=0)))
+          def dec(s):
+              try:
+                  v=Decimal(s);return v if v.is_finite() else None
+              except Exception:return None
+          for row in reader:
+              if row['year'] not in ('2019','2023') or row['election_type']!='Legislative (lower house)':continue
+              event=(row['year'],row['month'],row['contest_label'],row['special_type'],row['round'])
+              g=groups[event][row['area_code']];g['rows']+=1
+              for field in ('area_votes','reg'):
+                  v=dec(row[field])
+                  if v is not None:g[field].add(v)
+              p=(row['party'],row['party_b'],row['partyfacts_id'])
+              if p in g['parties']:g['duplicates']+=1
+              g['parties'].add(p)
+              v=dec(row['votes'])
+              if v is not None:g['party_votes']+=v
+          results=[]
+          for event,areas in sorted(groups.items()):
+              results.append({'event':list(event),'areas':len(areas),'rows':sum(g['rows'] for g in areas.values()),'areas_with_single_area_votes':sum(len(g['area_votes'])==1 for g in areas.values()),'areas_with_single_reg':sum(len(g['reg'])==1 for g in areas.values()),'areas_with_party_sum_equal_area_votes':sum(len(g['area_votes'])==1 and g['party_votes']==next(iter(g['area_votes'])) for g in areas.values()),'areas_with_duplicate_party_keys':sum(g['duplicates']>0 for g in areas.values())})
+          assert results
+          (o/'tb107-sage-contest-audit.json').write_text(json.dumps({'schema':1,'source':a['source'],'sha256':a['sha256'],'items':results,'policy':'Separate year/month/contest/round/special type before aggregation; no invented geographic crosswalk from GADM polygons to electoral geography; repeated area totals counted once.'},ensure_ascii=False,indent=2)+'\n')
+          print('TB107_SAGE_CONTEST_RESULT',json.dumps(results))
+          PY
+          git add docs/atlas-05/tb107-sage-contest-audit.json
+          git commit -m 'TB107 distinguish SAGE election months and repeated area-level statistics'
+      - name: Cycle 8 — use public catalogue interface after OAI endpoint failure
+        run: |
+          python - <<'PY'
+          import urllib.request,urllib.parse,html.parser,hashlib,json,re,collections
+          from pathlib import Path
+          o=Path('docs/atlas-05')
+          base='https://digitalcollections.nlg.gr/nlg-repo/dl/en/'
+          entry=base+'browse/2104346'
+          search=base+'search.html?p.collections=%2Flib%2Fdefault%2Fdata%2F2104346'
+          class Links(html.parser.HTMLParser):
+              def __init__(self):super().__init__();self.links=[];self.href=None;self.txt=[];self.text=[]
+              def handle_starttag(self,tag,attrs):
+                  if tag=='a':self.href=dict(attrs).get('href');self.txt=[]
+              def handle_data(self,d):
+                  self.text.append(d)
+                  if self.href:self.txt.append(d)
+              def handle_endtag(self,tag):
+                  if tag=='a' and self.href:
+                      self.links.append((self.href,' '.join(' '.join(self.txt).split())))
+                      self.href=None
+          def get(url):
+              with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'Atlas-of-Power CC0 public catalogue metadata research'}),timeout=15) as f:b=f.read(2_000_001)
+              assert 0<len(b)<=2_000_000
+              p=Links();p.feed(b.decode('utf-8',errors='replace'));return p,hashlib.sha256(b).hexdigest()
+          report={'schema':1,'collection_id':'2104346','metadata_rights':'CC0 1.0','terms':'https://digitalcollections.nlg.gr/nlg-repo/dl/el/terms.html','diagnostics':[],'records':[],'policy':'Public catalogue links and titles only, no scan copying; item content rights separate. Do not count as numeric observations.'}
+          queue=[entry,search];visited=set();records={}
+          while queue and len(visited)<12:
+              url=queue.pop(0)
+              if url in visited:continue
+              visited.add(url)
+              try:
+                  p,sha=get(url)
+                  report['diagnostics'].append({'url':url,'sha256':sha,'links':len(p.links),'status':200})
+              except (OSError,ValueError,AssertionError) as e:
+                  report['diagnostics'].append({'url':url,'status':'unavailable','error':str(e)[:250]});continue
+              for href,title in p.links:
+                  full=urllib.parse.urljoin(url,href);u=urllib.parse.urlparse(full)
+                  if u.netloc!='digitalcollections.nlg.gr':continue
+                  m=re.search(r'/browse/(\d{6,})(?:/info)?/?$',u.path)
+                  if m and m[1]!='2104346' and re.fullmatch(r'18\d{2}|19\d{2}|20\d{2}',title):
+                      records[m[1]]={'id':m[1],'year_label':title,'url':full,'parent':'2104346','kind':'year_collection','observed_on':url}
+                  # Follow pagination links only from the parent browse/search page.
+                  if title.lower() in ('next','next page','επόμενη','επόμενο','›','»') and u.path.startswith('/nlg-repo/dl/') and ('2104346' in full or 'search.html' in full) and full not in visited:queue.append(full)
+          report['records']=sorted(records.values(),key=lambda x:x['year_label'])
+          report['count']=len(records);report['status']='public_catalogue_partial' if records else 'public_catalogue_no_year_links'
+          (o/'tb107-nlg-public-catalogue.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
+          print('TB107_NLG_PUBLIC_RESULT',report['status'],report['count'],report['diagnostics'])
+          PY
+          git add docs/atlas-05/tb107-nlg-public-catalogue.json
+          git commit -m 'TB107 attempt public fiscal year catalogue after OAI failure with CC0 rights separation'
+      - name: QA and publish evidence without further search count inflation
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root=Path('docs/atlas-02')
+          c,s,i=[json.loads((root/x).read_text()) for x in ('collections.json','sources.json','research-intake.json')]
+          assert (sum(x['count'] for x in c['collections']),len(c['collections']),len(s['entries']),len(i['entries']),sum(x['count'] for x in c['collections'] if x['domain']=='press'))==(541669,349,30146,260,30441)
+          for p in Path('docs/atlas-05').glob('tb107-*.json'):json.loads(p.read_text())
+          PY
+          git diff --exit-code "$GITHUB_SHA" HEAD -- docs/atlas-02 docs/atlas-05/cow_greece_milex_tb107.json docs/atlas-05/tb105-blue-db-withheld-evidence.json
+          git fetch --no-tags origin atlas-0.2-integration
+          test "$(git rev-parse origin/atlas-0.2-integration)" = "$GITHUB_SHA"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+          echo TB107_EXTRA_PUBLISHED_PASS
