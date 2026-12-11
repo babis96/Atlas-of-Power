@@ -1,0 +1,89 @@
+name: TB097 manifest-declared ONB OCR evidence
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-tb097-manifest-evidence.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  collect:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover pinned prior artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/babis96/Atlas-of-Power/actions/artifacts/16490247712/zip > source.zip
+          echo '349e225bf4771f7b669d929ada52ca67bf5b94a5fe6e3881c364b44a803b9477  source.zip' | sha256sum -c
+      - name: Reconcile exact manifest-declared OCR references and sample ALTO
+        run: |
+          python - <<'PY'
+          import json,hashlib,zipfile,urllib.request,urllib.error,urllib.parse,time,xml.etree.ElementTree as ET
+          from pathlib import Path
+          out=Path('tb097-results');out.mkdir()
+          base=json.loads(Path('docs/atlas-02/collections.json').read_text())['collections']
+          assert len(base)==342 and sum(x['count'] for x in base)==535213
+          prior=json.loads(Path('docs/atlas-05/tb095-source-reconciliation.json').read_text())
+          z=zipfile.ZipFile('source.zip')
+          rows=[];sample_urls=[];seen=set();canvases=set()
+          for s in prior['manifest_samples']:
+              b=z.read(s['aid']+'-manifest.json')
+              assert hashlib.sha256(b).hexdigest()==s['manifest']['sha256']
+              m=json.loads(b)
+              assert m['rights']=='https://creativecommons.org/publicdomain/mark/1.0/'
+              assert len(m['items'])==s['manifest_canvases']==s['europeana_page_records']
+              for i,c in enumerate(m['items']):
+                  links=[x['id'] for x in c['seeAlso'] if x.get('format')=='application/xml+alto']
+                  assert len(links)==1
+                  u=links[0];p=urllib.parse.urlsplit(u)
+                  assert p.scheme=='https' and p.netloc=='api.onb.ac.at' and p.path.startswith('/rest/v1/ie/')
+                  assert u not in seen and c['id'] not in canvases
+                  seen.add(u);canvases.add(c['id'])
+                  row={'europeana_issue':s['issue'],'aid':s['aid'],'manifest_id':m['id'],'manifest_sha256':s['manifest']['sha256'],'canvas_id':c['id'],'ordinal':i+1,'alto_url':u,'rights':m['rights'],'status':'declared_not_fetched'}
+                  rows.append(row)
+                  if i==0:sample_urls.append(row)
+          assert len(rows)==len(seen)==len(canvases)==84 and len(sample_urls)==10
+          def save(name,obj):
+              (out/name).write_text(json.dumps(obj,ensure_ascii=False,indent=2,allow_nan=False)+'\n')
+          save('manifest-page-links.json',rows)
+          results=[]
+          for r in sample_urls:
+              d={'aid':r['aid'],'url':r['alto_url']}
+              try:
+                  request=urllib.request.Request(r['alto_url'],headers={'User-Agent':'Atlas-of-Power source verification; single sequential sample','Accept':'application/xml, application/xml+alto, */*'})
+                  with urllib.request.urlopen(request,timeout=20) as res:
+                      d['http']=res.status
+                      assert urllib.parse.urlsplit(res.geturl()).hostname=='api.onb.ac.at'
+                      b=res.read(5_000_001)
+                      assert 0<len(b)<=5_000_000
+                      d.update(bytes=len(b),sha256=hashlib.sha256(b).hexdigest())
+                  root=ET.fromstring(b)
+                  assert root.tag.split('}')[-1].lower()=='alto'
+                  words=[x.get('CONTENT') for x in root.iter() if x.tag.split('}')[-1]=='String' and x.get('CONTENT')]
+                  d.update(status='alto_xml_verified',words=len(words),characters=sum(map(len,words)))
+              except urllib.error.HTTPError as e:
+                  d.update(status='not_verified',http=e.code,error=str(e))
+                  results.append(d)
+                  if e.code in (401,403,429,503):break
+                  time.sleep(2);continue
+              except Exception as e:
+                  d.update(status='not_verified',error=repr(e))
+              results.append(d)
+              time.sleep(2)
+          report={'batch':'ATLAS-MASTER-TB-097','prior_artifact_id':16490247712,'prior_artifact_sha256':'349e225bf4771f7b669d929ada52ca67bf5b94a5fe6e3881c364b44a803b9477','failed_artifact_id':16509776233,'failed_artifact_sha256':'828245828ebc5e5c2a7c2bf443a6cc8222181b69f11c6980d87a00f74d70818f','prior_failure':'timeout','manifest_count':10,'declared_page_links':84,'sample_attempts':len(results),'verified_alto':sum(x['status']=='alto_xml_verified' for x in results),'samples':results,'policy':'Declared links not new issue records; sample ALTO measurements only; no text or images copied; no production publication. Stop on access or rate-limit response.'}
+          save('report.json',report)
+          print('TB097_DECLARED_LINKS_QA_PASS',json.dumps(report,ensure_ascii=False))
+          assert report['sample_attempts']<=10
+          PY
+          git diff --exit-code -- docs data
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb097-manifest-evidence
+          path: tb097-results/
+          retention-days: 7
+          if-no-files-found: warn
