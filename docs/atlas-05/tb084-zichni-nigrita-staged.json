@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "batch": "ATLAS-MASTER-TB-084",
-  "state": "primary_numeric_review_staged_not_indexed",
+  "state": "second_visual_review_leaf_numeric_ready_with_source_discrepancy",
   "source": {
     "artifact": 16039074910,
     "pdf_sha256": "caff7c2cb72542429d8c014f1e1daabe6b44c52668ddd64609d87c9c0cf93ab8",
@@ -149,7 +149,7 @@
               4
             ],
             [
-              "Ζίχνα",
+              "Ζίγνα",
               12,
               6,
               18
@@ -191,7 +191,7 @@
               289
             ],
             [
-              "Καλπάτι",
+              "Καλαπότι",
               29,
               25,
               54
@@ -351,7 +351,7 @@
               94
             ],
             [
-              "Τσάγος",
+              "Τσάννος",
               60,
               66,
               126
@@ -642,11 +642,11 @@
           "page": 67,
           "printed_page": 46,
           "number": 8,
-          "heading": "Κοτρίβης",
+          "heading": "Κοπρίβης",
           "kind": "community",
           "rows": [
             [
-              "Κοτρίβα",
+              "Κοπρίβα",
               36,
               31,
               67
@@ -780,7 +780,7 @@
           "kind": "community",
           "rows": [
             [
-              "Παλαιότρους",
+              "Παληότρους",
               49,
               40,
               89
@@ -795,8 +795,14 @@
           "printed_subtotal": [
             75,
             63,
+            133
+          ],
+          "computed_subtotal": [
+            75,
+            63,
             138
-          ]
+          ],
+          "subtotal_status": "printed_total_discrepancy"
         },
         {
           "page": 67,
@@ -922,8 +928,138 @@
   "qa": {
     "row_arithmetic": true,
     "district_totals": true,
-    "subtotals": true,
-    "unique_groups": true
+    "subtotals": false,
+    "unique_groups": true,
+    "matching_subtotals": 18,
+    "disputed_subtotals": 1,
+    "subtotal_discrepancy_documented": true
   },
-  "policy": "Only complete Zichni and Nigrita districts; remaining Serres prefecture not yet certified. Names provisional pending second visual check. Preserve source-local historical identities, no modern settlement merges."
+  "policy": "Source-local historical settlement identities only; eight provisional names; disputed subtotal retained separately, not indexed; sex and total measures not additive. Complete Zichni and Nigrita only; not whole Serres prefecture.",
+  "source_discrepancies": [
+    {
+      "pdf_page": 67,
+      "printed_page": 46,
+      "district": "Νιγρίτης",
+      "number": 14,
+      "measure": "Σύνολο",
+      "printed_subtotal": 133,
+      "computed_from_leaf_rows": 138,
+      "delta": 5,
+      "assessment": "Printed subtotal appears 133 at 300 DPI; leaf rows 89 and 49 sum to 138; male and female subtotals 75 and 63 also sum to 138. District total reconciles to 2729 with leaf rows. Preserve conflicting subtotal separately, not indexed."
+    }
+  ],
+  "name_review": {
+    "state": "second_assistant_visual_review_not_independent_human",
+    "resolution_dpi": 300,
+    "edits": [
+      {
+        "code": "ZIC",
+        "number": 5,
+        "row": 3,
+        "previous": "Ζίχνα",
+        "reading": "Ζίγνα"
+      },
+      {
+        "code": "ZIC",
+        "number": 7,
+        "row": 2,
+        "previous": "Καλπάτι",
+        "reading": "Καλαπότι"
+      },
+      {
+        "code": "ZIC",
+        "number": 13,
+        "row": 5,
+        "previous": "Τσάγος",
+        "reading": "Τσάννος"
+      },
+      {
+        "code": "NIG",
+        "number": 8,
+        "row": 0,
+        "previous": "Κοτρίβης",
+        "reading": "Κοπρίβης"
+      },
+      {
+        "code": "NIG",
+        "number": 8,
+        "row": 1,
+        "previous": "Κοτρίβα",
+        "reading": "Κοπρίβα"
+      },
+      {
+        "code": "NIG",
+        "number": 14,
+        "row": 1,
+        "previous": "Παλαιότρους",
+        "reading": "Παληότρους"
+      }
+    ],
+    "uncertain_leaf_readings": [
+      {
+        "code": "ZIC",
+        "kind": "community",
+        "number": 1,
+        "row": 3,
+        "candidate": "Γράτσιανη",
+        "status": "provisional_transcription"
+      },
+      {
+        "code": "ZIC",
+        "kind": "community",
+        "number": 5,
+        "row": 3,
+        "candidate": "Ζίγνα",
+        "status": "provisional_transcription"
+      },
+      {
+        "code": "ZIC",
+        "kind": "community",
+        "number": 10,
+        "row": 2,
+        "candidate": "Τσερέπλιανη",
+        "status": "provisional_transcription"
+      },
+      {
+        "code": "ZIC",
+        "kind": "community",
+        "number": 13,
+        "row": 5,
+        "candidate": "Τσάννος",
+        "status": "provisional_transcription"
+      },
+      {
+        "code": "ZIC",
+        "kind": "community",
+        "number": 15,
+        "row": 2,
+        "candidate": "Τσεπελτζές",
+        "status": "provisional_transcription"
+      },
+      {
+        "code": "NIG",
+        "kind": "community",
+        "number": 1,
+        "row": 2,
+        "candidate": "Ξυλότρον",
+        "status": "provisional_transcription"
+      },
+      {
+        "code": "NIG",
+        "kind": "community",
+        "number": 10,
+        "row": 2,
+        "candidate": "Γκρούντζαλη",
+        "status": "provisional_transcription"
+      },
+      {
+        "code": "NIG",
+        "kind": "community",
+        "number": 14,
+        "row": 1,
+        "candidate": "Παληότρους",
+        "status": "provisional_transcription"
+      }
+    ]
+  }
 }
