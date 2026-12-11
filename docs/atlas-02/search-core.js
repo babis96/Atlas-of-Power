@@ -40,6 +40,18 @@ function adapt(c,d){
  case "wdi":for(const s of d.series)for(const x of s.observations){const titles={"NE.GDI.TOTL.CD":"Επενδύσεις","NV.IND.MANF.ZS":"Μεταποίηση","FS.AST.PRVT.GD.ZS":"Ιδιωτική πίστωση"};add(s.indicator+":"+x.year,(titles[s.indicator]||s.indicator)+" · "+x.year,(x.value??"μη διαθέσιμο")+" "+s.unit,s.source,{year:x.year,attribution:s.attribution,keywords:[s.indicator,"World Bank οικονομία"]})}break;
  case "sealit":for(const [i,x] of d.relations.entries())add(i,x.predicate.split("#").at(-1),x.subject+" — "+x.object,d.source,{attribution:d.attribution,rights:d.license,keywords:[x.member,x.graph,"ναυτιλία πλοίο SeaLiT"]});break;
  case "eie":for(const x of d.entries)add(x.url,x.title,"Βιογραφικός κατάλογος ΕΙΕ",x.url,{status:x.review_status,attribution:d.attribution,terms:d.terms,keywords:["βουλευτής βιογραφία"]});break;
+ case "press_olympias_catalogue":{
+  const base="https://olympias.lib.uoi.gr/jspui/handle/123456789/";
+  if(d.schema!==1||d.kind!=="olympias_catalogue_attestation"||d.whole_issue_count!==null||d.ocr!==null||!Array.isArray(d.items)||d.items.length!==c.count||d.items.length>6000)throw Error("Invalid Olympias catalogue");
+  const seen=new Set();
+  for(const x of d.items){
+   if(!/^\d+$/.test(x.id)||seen.has(x.id)||x.catalogue!==base+x.id||!["Ραμπαγάς","Νέαι Χώραι"].includes(x.family)||x.whole_issue_verified!==false||x.fulltext_stored!==false||x.identity_status!=="source_local_not_canonical"||!Number.isInteger(x.issue_as_catalogued)||x.issue_as_catalogued<1||(x.year_as_catalogued!==null&&(!Number.isInteger(x.year_as_catalogued)||x.year_as_catalogued<1800||x.year_as_catalogued>1930))||!x.item_rights)throw Error("Invalid Olympias item");
+   const e=x.acquisition;
+   if(e!==null&&(!Number.isInteger(e.pdf_pages)||e.pdf_pages<1||!Number.isInteger(e.bytes)||e.bytes<1||! /^[a-f0-9]{64}$/.test(e.sha256)||!e.source.startsWith("https://olympias.lib.uoi.gr/jspui/bitstream/123456789/"+x.id+"/")))throw Error("Invalid Olympias evidence");
+   seen.add(x.id);
+   add(x.id,x.family+" — αρ. "+x.issue_as_catalogued,"Καταλογογραφική εγγραφή · "+(x.year_as_catalogued??"άγνωστη χρονολογία")+(e?" · "+e.pdf_pages+" σελίδες PDF (ανάκτηση επιβεβαιωμένη)":" · PDF μη ελεγμένο")+" · Πλήρες φύλλο μη πιστοποιημένο · OCR μη διαθέσιμο",x.catalogue,{year:x.year_as_catalogued,rights:c.rights+" · "+x.item_rights,terms:e?.rights_links?.[0]||x.catalogue,attribution:"Πανεπιστήμιο Ιωαννίνων / Ολυμπιάς",status:"olympias_catalogue_attestation",keywords:["εφημερίδα τύπος",x.id,x.collection]});
+  }
+ }break;
  case "press_legacy_catalogue":{
   if(d.schema!==1||d.kind!=="legacy_catalogue_attestation"||d.whole_issue_count!==null||d.ocr!==null||!Array.isArray(d.items)||d.items.length!==c.count||d.items.length>6000)throw Error("Invalid legacy catalogue");
   const seen=new Set();
