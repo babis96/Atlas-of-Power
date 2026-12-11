@@ -1,0 +1,88 @@
+name: TB094 issue catalogue publication QA
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-tb094-publication.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: atlas-tb094-publication
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb094-acquisition-results
+          run-id: 48720348991
+          github-token: ${{ github.token }}
+          path: /tmp/tb094-evidence
+      - name: Validate artifact and normalize source-local catalogue
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo 'd5465a8bcc30c5464e50bf8d9b150cd8abe39f5a90f88af1873b40fb5f1678f2  /tmp/tb094-evidence/europeana-ocr-inventory.json' | sha256sum -c
+          python -m py_compile tools/atlas_05_tb094_publication.py
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          python tools/atlas_05_tb094_publication.py normalize
+          node --check docs/atlas-02/search-core.js
+          git add docs/atlas-05/press_europeana_greek_issues_094.json docs/atlas-05/tb094-acquisition-certified.json docs/atlas-02/search-core.js
+          git commit -m 'MASTER TB-094: preserve 2582 issue identities and 17133 page OCR measurements'
+      - name: Register and regenerate conservative search index
+        run: |
+          set -euo pipefail
+          python tools/atlas_05_tb094_publication.py register
+          node tools/atlas_04_tb019_prefilter.cjs
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json docs/atlas-02/search-prefilter.json
+          git commit -m 'MASTER TB-094: integrate Europeana Greek historical press catalogue'
+      - name: Targeted adapter rejection and search QA
+        run: |
+          set -euo pipefail
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          node tools/test_atlas_05_tb059_press_verified_adapter.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),a=require('./docs/atlas-02/search-core.js');
+          const r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          const c=r.collections.find(x=>x.id==='press_europeana_greek_issues_094'),d=JSON.parse(fs.readFileSync('docs/'+c.path)),rows=a.adapt(c,d);
+          assert.equal(rows.length,2582);assert.equal(new Set(rows.map(x=>x.id)).size,2582);
+          assert.equal(d.items.reduce((s,x)=>s+x.page_records,0),17133);
+          assert.equal(d.items.reduce((s,x)=>s+x.nonempty_ocr,0),17126);
+          assert.ok(rows.every(x=>x.status==='europeana_issue_catalogue_attestation'&&x.detail.includes('Κείμενο μη αποθηκευμένο')));
+          const bad=structuredClone(d);bad.items[0].fulltext_stored=true;assert.throws(()=>a.adapt(c,bad));
+          const dup=structuredClone(d);dup.items[0].pages.push(dup.items[0].pages[0]);dup.items[0].page_records++;assert.throws(()=>a.adapt(c,dup));
+          assert.equal(r.collections.reduce((s,x)=>s+x.count,0),535147);
+          assert.equal(r.collections.filter(x=>x.domain==='press').reduce((s,x)=>s+x.count,0),30375);
+          console.log('TB094_TARGETED_ADAPTER_PASS');
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          python -m unittest -v tools/test_atlas_02_intake.py tools/test_atlas_03_geopolitics.py tools/test_atlas_03_wdi_collect.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-04/release-0.4.json docs/atlas-05/ocr_reference_exclusion_registry_015.json
+      - name: Browser QA
+        run: |
+          set -euo pipefail
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only verified fast-forward to integration branch
+        run: |
+          set -euo pipefail
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git fetch --no-tags origin atlas-0.2-integration
+          test "$(git rev-parse origin/atlas-0.2-integration)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$GITHUB_SHA" HEAD
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+          git rev-parse HEAD
+          echo TB094_PUBLISHED_PASS
