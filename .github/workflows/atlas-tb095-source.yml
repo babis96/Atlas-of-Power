@@ -1,0 +1,43 @@
+name: TB095 primary source verification
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-tb095-source.yml']
+permissions:
+  contents: read
+jobs:
+  collect:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m py_compile tools/atlas_05_tb095_onb_source.py
+      - run: python tools/atlas_05_tb095_onb_source.py
+      - name: Validate artifact and unchanged baseline
+        run: |
+          python - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          p=Path('tb095-results')
+          r=json.loads((p/'source-report.json').read_text())
+          assert len(r['samples'])==10
+          for x in r['samples']:
+              if 'alto_words' in x:
+                  assert x['public_domain_explicit']
+                  assert hashlib.sha256((p/(x['aid']+'-page1.alto.xml')).read_bytes()).hexdigest()==x['alto']['sha256']
+          c=json.loads(Path('docs/atlas-02/collections.json').read_text())['collections']
+          assert len(c)==341 and sum(x['count'] for x in c)==535147
+          print('TB095_ARTIFACT_QA_PASS',r['counts'])
+          PY
+          git diff --exit-code -- docs data
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb095-primary-source-results
+          path: tb095-results/
+          retention-days: 7
+          if-no-files-found: warn
