@@ -1,0 +1,102 @@
+name: Atlas TB086 Serres completion and press recovery
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb086-publication.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    concurrency:
+      group: atlas-04-tb024-refugees
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb009-refugees-education-history
+          run-id: 47776400018
+          github-token: ${{ github.token }}
+          path: /tmp/refugees
+      - name: Normalize remaining Serres and run independent numeric checks
+        run: |
+          python -m py_compile tools/atlas_05_tb086_publication.py tools/atlas_05_tb086_recovery.py
+          python tools/atlas_05_tb086_publication.py normalize /tmp/refugees/refugees.pdf
+          python - <<'PY'
+          import json,collections
+          d=json.load(open('docs/atlas-04/elstat_refugees_1923_table_iv_p67_68_serres_sidirokastro.json'))
+          g=collections.defaultdict(dict)
+          for s in d['series']:
+              a=s['dimensions'];o=s['observations'][0]
+              k=(a['province'],a['administrative_kind'],a['community_number'],a['row_in_community'])
+              assert a['column'] not in g[k] and o['year']==1923 and o['raw']==str(o['value'])
+              assert a['settlement_name_status']=='provisional_transcription'
+              g[k][a['column']]=o['value']
+          assert len(g)==80 and len(d['excluded'])==1 and sum(len(v) for v in g.values())==239
+          assert all(v.get(1,0)+v.get(2,0)==v[3] for v in g.values())
+          assert sum(v[3] for v in g.values())==16696
+          print('TB086_INDEPENDENT_NUMERIC_PASS')
+          PY
+      - name: Register and rebuild prefilter
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-04/elstat_refugees_1923_table_iv_p67_68_serres_sidirokastro.json
+          git commit -m 'MASTER TB-086: normalize 239 remaining Serres observations'
+          python tools/atlas_05_tb086_publication.py register
+          node tools/atlas_04_tb019_prefilter.cjs
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json docs/atlas-02/search-prefilter.json
+          git commit -m 'MASTER TB-086: register remaining Serres districts'
+      - name: Search and integration QA
+        run: |
+          node --check docs/atlas-02/search-core.js
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),a=require('./docs/atlas-02/search-core.js');
+          const r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          const c=r.collections.find(x=>x.id==='elstat_refugees_1923_table_iv_p67_68_serres_sidirokastro'),d=JSON.parse(fs.readFileSync('docs/'+c.path)),rows=a.adapt(c,d);
+          assert.equal(rows.length,239);assert.equal(new Set(rows.map(x=>x.id)).size,239);
+          assert.equal(r.collections.length,330);assert.equal(r.collections.reduce((n,x)=>n+x.count,0),531739);
+          assert.equal(JSON.parse(fs.readFileSync('docs/atlas-02/sources.json')).entries.length,20391);
+          assert.equal(JSON.parse(fs.readFileSync('docs/atlas-02/research-intake.json')).entries.length,241);
+          console.log('TB086_COUNTS_PASS',531739);
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-04/release-0.4.json
+      - name: Browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only verified fast-forward
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+      - name: Recover press bytes and metadata (no indexing)
+        if: always()
+        run: |
+          pip install beautifulsoup4==4.13.4
+          sudo apt-get update -qq && sudo apt-get install -y poppler-utils
+          python tools/atlas_05_tb086_recovery.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb086-factual-results
+          path: |
+            /tmp/tb086/report/*.json
+            docs/atlas-04/elstat_refugees_1923_table_iv_p67_68_serres_sidirokastro.json
+          retention-days: 7
