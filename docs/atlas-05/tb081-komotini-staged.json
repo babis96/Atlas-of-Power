@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "batch": "ATLAS-MASTER-TB-081",
-  "state": "primary_numeric_review_staged_not_indexed",
+  "state": "second_visual_review_numeric_ready_provisional_names",
   "source": {
     "artifact": 16039074910,
     "pdf_sha256": "caff7c2cb72542429d8c014f1e1daabe6b44c52668ddd64609d87c9c0cf93ab8",
@@ -484,7 +484,7 @@
     {
       "printed_number": 47,
       "pdf_page": 63,
-      "name_candidate": "Κίρικ-Τσιφλίκ",
+      "name_candidate": "Κίρκ-Τσιφλίκ",
       "values": [
         140,
         138,
@@ -574,7 +574,7 @@
     {
       "printed_number": 56,
       "pdf_page": 64,
-      "name_candidate": "Λύκειον",
+      "name_candidate": "Λύκιον",
       "values": [
         236,
         228,
@@ -664,7 +664,7 @@
     {
       "printed_number": 65,
       "pdf_page": 64,
-      "name_candidate": "Μικρόν Δουκάτον",
+      "name_candidate": "Μικρό Δουκάτον",
       "values": [
         133,
         125,
@@ -784,7 +784,7 @@
     {
       "printed_number": 77,
       "pdf_page": 64,
-      "name_candidate": "Παλλάδιον",
+      "name_candidate": "Παλάδιον",
       "values": [
         130,
         132,
@@ -814,7 +814,7 @@
     {
       "printed_number": 80,
       "pdf_page": 64,
-      "name_candidate": "Παραδημή",
+      "name_candidate": "Παραδημώ",
       "values": [
         220,
         222,
@@ -964,7 +964,7 @@
     {
       "printed_number": 95,
       "pdf_page": 64,
-      "name_candidate": "Σιαλαγάτς-Τσιφλίκ",
+      "name_candidate": "Σιολαγάτς-Τσιφλίκ",
       "values": [
         27,
         34,
@@ -1034,7 +1034,7 @@
     {
       "printed_number": 102,
       "pdf_page": 64,
-      "name_candidate": "Σχοινιά",
+      "name_candidate": "Σγονιά",
       "values": [
         24,
         22,
@@ -1121,11 +1121,85 @@
     "settlements": 109,
     "observations": 327
   },
-  "policy": "Names provisional monotonic transcriptions. Number is source-local printed row, not modern settlement ID. No administrative kind inferred from flat layout. No images reproduced. Second name review and registry overlap check before publication; district totals only, not prefecture total.",
+  "policy": "Source-local historical printed row identity. Names monotonic visual readings, six provisional. Administrative kind unspecified in flat layout. No modern geographic identity assertions. Sex and total measures not additive. No reproduction of scans. District totals only.",
   "qa": {
     "row_arithmetic": true,
     "printed_total": true,
     "unique_rows": true,
     "all_numeric": true
+  },
+  "name_review": {
+    "state": "second_assistant_visual_review_not_independent_human",
+    "resolution_dpi": 350,
+    "edits": [
+      {
+        "printed_number": 47,
+        "previous": "Κίρικ-Τσιφλίκ",
+        "reading": "Κίρκ-Τσιφλίκ"
+      },
+      {
+        "printed_number": 56,
+        "previous": "Λύκειον",
+        "reading": "Λύκιον"
+      },
+      {
+        "printed_number": 65,
+        "previous": "Μικρόν Δουκάτον",
+        "reading": "Μικρό Δουκάτον"
+      },
+      {
+        "printed_number": 77,
+        "previous": "Παλλάδιον",
+        "reading": "Παλάδιον"
+      },
+      {
+        "printed_number": 80,
+        "previous": "Παραδημή",
+        "reading": "Παραδημώ"
+      },
+      {
+        "printed_number": 95,
+        "previous": "Σιαλαγάτς-Τσιφλίκ",
+        "reading": "Σιολαγάτς-Τσιφλίκ"
+      },
+      {
+        "printed_number": 102,
+        "previous": "Σχοινιά",
+        "reading": "Σγονιά"
+      }
+    ],
+    "uncertain_leaf_readings": [
+      {
+        "printed_number": 37,
+        "candidate": "Ίσαλον",
+        "status": "provisional_transcription"
+      },
+      {
+        "printed_number": 47,
+        "candidate": "Κίρκ-Τσιφλίκ",
+        "status": "provisional_transcription"
+      },
+      {
+        "printed_number": 51,
+        "candidate": "Κρωβύλη",
+        "status": "provisional_transcription"
+      },
+      {
+        "printed_number": 95,
+        "candidate": "Σιολαγάτς-Τσιφλίκ",
+        "status": "provisional_transcription"
+      },
+      {
+        "printed_number": 102,
+        "candidate": "Σγονιά",
+        "status": "provisional_transcription"
+      },
+      {
+        "printed_number": 109,
+        "candidate": "Χατήσιον",
+        "status": "provisional_transcription"
+      }
+    ],
+    "policy": "Numeric rows tied to original printed ordinal. No inference of formal administrative kind or modern geographic identity. Six unclear readings remain marked provisional."
   }
 }
