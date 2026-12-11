@@ -1,0 +1,89 @@
+name: Atlas TB081 new Rampagas press acquisition and frozen numeric OCR
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb081-rampagas-holdout.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Acquire original issues and run fixed OCR
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-eng poppler-utils
+          mkdir -p /tmp/tb081/report /tmp/tb081/private
+          python - <<'PY'
+          import hashlib,json,pathlib,subprocess,re,urllib.parse,urllib.request,unicodedata
+          from collections import Counter
+          A=pathlib.Path('docs/atlas-05')
+          reg=json.loads((A/'ocr_reference_exclusion_registry_011.json').read_text())
+          assert len(reg['hashes'])==657
+          def norm(s):
+              return ''.join(c for c in unicodedata.normalize('NFD',s.casefold()) if not unicodedata.combining(c))
+          assert not any(t in norm(json.dumps(reg,ensure_ascii=False)) for t in ('ραμπαγ','rampag','rambag','32701','32810','32797'))
+          prior=set(reg['hashes'])
+          out=pathlib.Path('/tmp/tb081/report');tmp=pathlib.Path('/tmp/tb081/private')
+          # Ground truth fixed from visual mastheads before OCR. Crop regions fixed by field, not by predictions.
+          samples=[('32701','Έτος Ι. τεύχος 45 (1888).pdf',45,11,1888,'Μαΐου'),
+                   ('32810','Έτος ΙΑ. τεύχος 132 (1889).pdf',132,6,1889,'Μαρτίου'),
+                   ('32797','Έτος ΙΑ. τεύχος 119 (1889).pdf',119,19,1889,'Ιανουαρίου')]
+          def digest(p,alg):
+              return hashlib.new(alg,p.read_bytes()).hexdigest()
+          def call(*args):
+              return subprocess.check_output(args,stderr=subprocess.PIPE,text=True,timeout=60)
+          model=pathlib.Path('/usr/share/tesseract-ocr/5/tessdata/eng.traineddata')
+          report=dict(schema=1,state='new_title_exclusion_registry_checked_not_general_release_certification',registry_blob='83dab1177cb2f69978c2d257c756af7dca93e324',registry_hashes=len(prior),source='University of Ioannina Olympias',title='Ραμπαγάς',rights_policy='Public catalogue facts and numeric OCR scores only; no source or derived images or full text distributed; item 32701 explicitly CC BY-NC-ND 3.0 US; other item reuse not independently cleared.',ocr_engine=call('tesseract','--version').splitlines()[0],model_sha256=digest(model,'sha256'),method='Render first page at fixed 300 DPI; upper 6 percent crop; split left 36% and right 39%; eng PSM 7 digits only, exact issue and day+year numeric strings. Geometry chosen using source masthead images before OCR; new title not proof of universal generalization.',results=[],failures=[])
+          for ident,filename,issue,day,year,month in samples:
+              url='https://olympias.lib.uoi.gr/jspui/bitstream/123456789/'+ident+'/1/'+urllib.parse.quote(filename)
+              catalogue='https://olympias.lib.uoi.gr/jspui/handle/123456789/'+ident
+              p=tmp/(ident+'.pdf')
+              try:
+                  request=urllib.request.Request(url,headers={'User-Agent':'Atlas-of-Power historical research/1.0'})
+                  with urllib.request.urlopen(request,timeout=45) as response:
+                      data=response.read(12*1024*1024+1)
+                      assert response.status==200 and len(data)<=12*1024*1024 and data.startswith(b'%PDF')
+                  p.write_bytes(data)
+                  sha256=digest(p,'sha256');sha1=digest(p,'sha1')
+                  assert sha256 not in prior and sha1 not in prior
+                  assert not any(r['source_sha256']==sha256 for r in report['results'])
+                  info=call('pdfinfo',str(p))
+                  pages=int(re.search(r'^Pages:\s+(\d+)',info,re.M).group(1));assert pages==8
+                  # Obtain full page dimensions using fixed 300 DPI PDF render.
+                  page=tmp/(ident+'-page')
+                  call('pdftoppm','-f','1','-l','1','-r','300','-singlefile','-png',str(p),str(page))
+                  png=page.with_suffix('.png')
+                  assert digest(png,'sha256') not in prior and digest(png,'sha1') not in prior
+                  # PNG IHDR width/height; crop in Poppler directly from the same PDF at the same DPI.
+                  import struct
+                  width,height=struct.unpack('>II',png.read_bytes()[16:24])
+                  crops={'issue':(0,0,int(width*.36),int(height*.06),str(issue)),
+                         'date':(int(width*.61),0,int(width*.39),int(height*.06),str(day)+str(year))}
+                  fields=[]
+                  for field,(x,y,w,h,expected) in crops.items():
+                      crop=tmp/(ident+'-'+field)
+                      call('pdftoppm','-f','1','-l','1','-r','300','-x',str(x),'-y',str(y),'-W',str(w),'-H',str(h),'-singlefile','-png',str(p),str(crop))
+                      raw=call('tesseract',str(crop.with_suffix('.png')),'stdout','-l','eng','--psm','7','-c','tessedit_char_whitelist=0123456789')
+                      prediction=''.join(re.findall('[0-9]',raw))
+                      fields.append(dict(field=field,expected=expected,predicted=prediction,exact=prediction==expected,abstained=not prediction,crop_sha256=digest(crop.with_suffix('.png'),'sha256')))
+                  report['results'].append(dict(catalogue=catalogue,source=url,source_sha256=sha256,source_sha1=sha1,bytes=len(data),pages=pages,page1_sha256=digest(png,'sha256'),issue=issue,printed_date=dict(day=day,month=month,year=year),fields=fields))
+              except Exception as exc:
+                  report['failures'].append(dict(id=ident,stage='acquisition_or_evaluation',error=type(exc).__name__+': '+str(exc)[:400]))
+          fields=[f for r in report['results'] for f in r['fields']]
+          report['counts']=dict(acquired_issues=len(report['results']),acquired_pages=sum(r['pages'] for r in report['results']),evaluated_fields=len(fields),exact=sum(f['exact'] for f in fields),abstained=sum(f['abstained'] for f in fields),wrong=sum(not f['exact'] and not f['abstained'] for f in fields),failures=len(report['failures']),production_switch=False)
+          (out/'report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
+          print('TB081_RAMPAGAS_COUNTS',json.dumps(report['counts']))
+          assert len(report['results'])==3 and len(fields)==6 and not report['failures']
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb081-rampagas-report
+          path: /tmp/tb081/report/report.json
+          retention-days: 7
