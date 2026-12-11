@@ -1,0 +1,106 @@
+name: TB101 ParlGov 2024 licensed source acquisition
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-tb101-parlgov-source.yml']
+permissions:
+  contents: read
+jobs:
+  collect:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate published DPI and acquire official ParlGov release
+        run: |
+          python - <<'PY'
+          import collections, hashlib, json, math, re, sqlite3, urllib.request, urllib.parse
+          from pathlib import Path
+          o=Path('tb101-results');o.mkdir()
+          def save(n,v):
+              (o/n).write_text(json.dumps(v,ensure_ascii=False,indent=2,allow_nan=False)+'\n')
+          root=Path('docs/atlas-02')
+          c,s,i=[json.loads((root/x).read_text()) for x in ('collections.json','sources.json','research-intake.json')]
+          assert (sum(x['count'] for x in c['collections']),len(c['collections']),len(s['entries']),len(i['entries']),sum(x['count'] for x in c['collections'] if x['domain']=='press'))==(535262,343,23914,254,30441)
+          dpi=json.loads(Path('docs/atlas-05/dpi_greece_2023_tb100.json').read_text())
+          assert [x['year'] for x in dpi['rows']]==list(range(1975,2024))
+          assert not any(re.search(r'parlgov|2vz5zc',str(x.get('id',''))+' '+str(x.get('url','')),re.I) for x in c['collections']+i['entries'])
+          print('TB101_PUBLISHED_DPI_BASELINE_PASS')
+          host='https://dataverse.harvard.edu'
+          doi='10.7910/DVN/2VZ5ZC'
+          url=host+'/api/datasets/:persistentId/?persistentId='+urllib.parse.quote('doi:'+doi,safe='')
+          report={'batch':'ATLAS-MASTER-TB-101','doi':doi,'metadata_url':url,'source':'https://doi.org/'+doi,'policy':'Acquire only public CC0 release; keep source-local party and event keys, do not infer identity or count views as unique elections/cabinets. No automatic publication.','rights_review':{'cpds':{'url':'https://cpds-data.org/data/','version':'2026-11-29','status':'reference_only_pending_redistribution_permission'},'manifesto':{'url':'https://manifestoproject.wzb.eu/information/documents/terms_of_use','version':'2026a','status':'reference_only_written_redistribution_authorization_required'}}}
+          tmp=o/'source.db'
+          def get(u,limit):
+              req=urllib.request.Request(u,headers={'User-Agent':'Atlas-of-Power source verification','Accept':'*/*'})
+              with urllib.request.urlopen(req,timeout=60) as f:
+                  status=f.status; final=f.geturl(); b=f.read(limit+1)
+              assert status==200 and 0<len(b)<=limit
+              return b,final
+          try:
+              b,final=get(url,5_000_000)
+              report['metadata_sha256']=hashlib.sha256(b).hexdigest()
+              m=json.loads(b);assert m['status']=='OK'
+              data=m['data'];v=data['latestVersion']
+              assert data['persistentUrl'].lower().endswith(doi.lower())
+              assert v['versionState']=='RELEASED' and v['versionNumber']==1 and v['versionMinorNumber']==0
+              license=v.get('license') or {}
+              report['license']=license
+              assert isinstance(license,dict) and 'creativecommons.org/publicdomain/zero/1.0' in str(license.get('uri','')).lower(), 'no verified CC0 at source'
+              files=[{'label':f.get('label',''),'restricted':f.get('restricted'),**{k:f['dataFile'].get(k) for k in ('id','filename','contentType','filesize','checksum')}} for f in v['files']]
+              save('source-metadata.json',{'doi':doi,'version':'1.0','license':license,'files':files,'sha256':report['metadata_sha256']})
+              candidates=[f for f in files if not f['restricted'] and re.search(r'\.(db|sqlite|sqlite3)$',f['filename'] or '',re.I)]
+              report['sqlite_candidates']=candidates
+              stable=[f for f in candidates if 'experimental' not in f['filename'].lower()]
+              chosen=stable if stable else candidates
+              assert len(chosen)==1,'ambiguous or missing SQLite file; review metadata'
+              f=chosen[0];u=host+'/api/access/datafile/'+str(f['id'])
+              assert 0<f['filesize']<=100_000_000
+              b,final=get(u,100_000_000)
+              assert len(b)==f['filesize'] and b.startswith(b'SQLite format 3\x00')
+              check=f['checksum'];algo=check['type'].lower().replace('-','')
+              assert algo in ('md5','sha1','sha256','sha512') and hashlib.new(algo,b).hexdigest().lower()==check['value'].lower()
+              report.update(file=f,download_url=u,bytes=len(b),sha256=hashlib.sha256(b).hexdigest(),provider_checksum_pass=True)
+              tmp.write_bytes(b)
+              with sqlite3.connect(tmp.resolve().as_uri()+'?mode=ro',uri=True) as db:
+                  db.row_factory=sqlite3.Row
+                  assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
+                  names={r['name'] for r in db.execute("SELECT name FROM sqlite_master WHERE type IN ('table','view')")}
+                  required=['view_party','view_election','view_cabinet']
+                  report['available_tables']=sorted(names)
+                  assert set(required)<=names
+                  result={}
+                  for name in required:
+                      columns=[r['name'] for r in db.execute('PRAGMA table_info('+name+')')]
+                      selector=next((k for k in ('country_name_short','country_name','country_short') if k in columns),None)
+                      assert selector
+                      # Whitelisted identifiers only; exact Greece/ISO labels, no fuzzy matching.
+                      labels=[r[0] for r in db.execute('SELECT DISTINCT '+selector+' FROM '+name)]
+                      gre=[x for x in labels if str(x).casefold() in ('grc','greece')]
+                      assert len(gre)==1
+                      rows=[dict(r) for r in db.execute('SELECT * FROM '+name+' WHERE '+selector+'=?',(gre[0],))]
+                      assert rows and all(all(x is None or isinstance(x,(int,str)) or (isinstance(x,float) and math.isfinite(x)) for x in r.values()) for r in rows)
+                      canonical=[json.dumps(r,sort_keys=True,ensure_ascii=False,allow_nan=False) for r in rows]
+                      ids={k:len({r[k] for r in rows if r[k] is not None}) for k in ('party_id','election_id','cabinet_id') if k in columns}
+                      result[name]={'rows':len(rows),'unique_full_rows':len(set(canonical)),'country_field':selector,'country_label':gre[0],'distinct_source_ids':ids,'fields':columns}
+                      save(name+'-greece.json',rows)
+                  report['tables']=result
+                  report['integrity_check']='ok'
+              report['status']='parsed'
+          except Exception as ex:
+              report.update(status='not_certified',error=repr(ex))
+          finally:
+              tmp.unlink(missing_ok=True)
+              save('report.json',report)
+          print('TB101_PARLGOV_RESULT',json.dumps(report,ensure_ascii=False))
+          assert report['status']=='parsed'
+          PY
+          git diff --exit-code -- docs data
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb101-parlgov-source
+          path: tb101-results/
+          retention-days: 7
+          if-no-files-found: warn
