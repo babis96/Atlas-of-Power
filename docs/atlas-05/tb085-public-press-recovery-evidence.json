@@ -1,0 +1,89 @@
+{
+  "schema": 1,
+  "batch": "ATLAS-MASTER-TB-085",
+  "base": "c9cbebc17788ae47a4b35c4a84a61d91d9a758aa",
+  "state": "staged_public_web_evidence_not_search_indexed",
+  "policy": "Catalogue fields and PDF availability evidence only. No bytes retained, no invented hashes, no whole-issue or OCR certification. Public web observations are distinct from CI artifact acquisition.",
+  "prior_publication": {
+    "run": 48685560618,
+    "job": 149647261366,
+    "artifact": 16473707816,
+    "browser_tests": {
+      "general": 12,
+      "specific": 1
+    },
+    "counts": {
+      "rows": 531500,
+      "collections": 329,
+      "sources": 20152,
+      "research": 240,
+      "press": 27669
+    }
+  },
+  "source_blob": "7b3842aa498df6639038d02f30555b9c951e908e",
+  "observations": [
+    {
+      "id": "38727",
+      "catalogue": "https://olympias.lib.uoi.gr/jspui/handle/123456789/38727",
+      "doi": "10.26268/heal.uoi.18429",
+      "pdf": "https://olympias.lib.uoi.gr/jspui/bitstream/123456789/38727/1/Vol.%2012,%20no%20I%20(1940).pdf",
+      "pdf_pages_reported": 124,
+      "first_page_visual_verified": true,
+      "last_page_visual_verified": false,
+      "license_as_linked": "https://creativecommons.org/licenses/by-nc-nd/3.0/us/",
+      "bibliographic_evidence": {
+        "volume": 12,
+        "year": 1940,
+        "issue": "1er trimestre",
+        "place": "Athènes",
+        "first_article_title": "Capodistrias et la constitution de l’État hellénique (1827–1832)",
+        "first_article_author": "P. A. Argyropoulo"
+      },
+      "state": "public_pdf_parse_and_first_page_visual",
+      "whole_issue_verified": false,
+      "sha256": null
+    },
+    {
+      "id": "5391",
+      "catalogue": "https://olympias.lib.uoi.gr/jspui/handle/123456789/5391",
+      "doi": "10.26268/heal.uoi.8769",
+      "pdf": "https://olympias.lib.uoi.gr/jspui/bitstream/123456789/5391/1/doc.pdf",
+      "pdf_pages_reported": 19,
+      "first_page_visual_verified": false,
+      "license_as_linked": "https://creativecommons.org/licenses/by/4.0/",
+      "bibliographic_evidence": {
+        "volume": 11,
+        "issue": "1",
+        "date": "1925-01-01",
+        "place": "Αθήναι",
+        "date_source": "item catalogue, not independently verified masthead"
+      },
+      "state": "public_pdf_page_count_only_no_render",
+      "whole_issue_verified": false,
+      "sha256": null
+    },
+    {
+      "id": "37727",
+      "catalogue": "https://olympias.lib.uoi.gr/jspui/handle/123456789/37727",
+      "state": "search_index_catalogue_only_direct_open_failed",
+      "whole_issue_verified": false
+    },
+    {
+      "id": "5032",
+      "catalogue": "https://olympias.lib.uoi.gr/jspui/handle/123456789/5032",
+      "state": "search_index_catalogue_only_direct_open_failed",
+      "whole_issue_verified": false
+    }
+  ],
+  "unresolved": [
+    {
+      "collection": "27693",
+      "state": "direct_and_alternate_public_frontend_unavailable"
+    },
+    {
+      "source": "https://elstat-outsourcers.statistics.gr/ELSTAT-Apografi_Prosfyges_1923.pdf",
+      "state": "web_open_failed_remaining_serres_not_transcribed"
+    }
+  ],
+  "next": "Acquire actual PDF bytes and hashes on approved free runner before OCR, validate rights and deduplication; retain source-local identities. Promote catalogue date for 5391 only after adapter regression checks."
+}
