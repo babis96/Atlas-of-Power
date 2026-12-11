@@ -75,6 +75,20 @@ function adapt(c,d){
    add(x.id,x.family+" — αρ. "+x.issue_as_catalogued,"Καταλογογραφική εγγραφή · "+(x.year_as_catalogued??"άγνωστη χρονολογία")+(e?" · "+e.pdf_pages+" σελίδες PDF (ανάκτηση επιβεβαιωμένη)":" · PDF μη ελεγμένο")+" · Πλήρες φύλλο μη πιστοποιημένο · OCR μη διαθέσιμο",x.catalogue,{year:x.year_as_catalogued,rights:c.rights+" · "+x.item_rights,terms:e?.rights_links?.[0]||x.catalogue,attribution:"Πανεπιστήμιο Ιωαννίνων / Ολυμπιάς",status:"olympias_catalogue_attestation",keywords:["εφημερίδα τύπος",x.id,x.collection]});
   }
  }break;
+ case "press_europeana_greek_issues":{
+  if(d.schema!==1||d.kind!=="europeana_greek_issue_catalogue"||d.metadata_license!=="CC0-1.0"||d.whole_issue_count!==null||!Array.isArray(d.items)||d.items.length!==c.count)throw Error("Invalid Europeana issue catalogue");
+  const seen=new Set(),pages=new Set();
+  for(const x of d.items){
+   if(!/^BibliographicResource_\d+$/.test(x.id)||seen.has(x.id)||x.url!=="https://www.europeana.eu/item/9200300/"+x.id||!/^\d{4}-\d{2}-\d{2}$/.test(x.date_as_catalogued)||!x.title_el||!x.title_as_catalogued||x.whole_issue_verified!==false||x.fulltext_stored!==false||x.identity_status!=="source_local_not_canonical"||!Array.isArray(x.pages)||x.pages.length!==x.page_records||x.page_records<1)throw Error("Invalid Europeana issue");
+   seen.add(x.id);let n=0;
+   for(const p of x.pages){
+    if(!p.id.startsWith(x.url+"/")||pages.has(p.id)||!Number.isInteger(p.ocr_characters)||p.ocr_characters<0||!(p.ocr_sha256===null||/^[a-f0-9]{64}$/.test(p.ocr_sha256))||(p.mean_ocr!==null&&(!(typeof p.mean_ocr==="number")||p.mean_ocr<0||p.mean_ocr>1)))throw Error("Invalid Europeana page evidence");
+    pages.add(p.id);if(p.ocr_sha256!==null)n++;
+   }
+   if(n!==x.nonempty_ocr)throw Error("OCR count mismatch");
+   add(x.id,x.title_el+" — "+x.date_as_catalogued,"Καταλογογραφική εγγραφή · "+x.page_records+" εγγραφές σελίδων · "+n+" μη κενά OCR στην πηγή · Κείμενο μη αποθηκευμένο · Πλήρες φύλλο μη πιστοποιημένο",x.url,{year:x.date_as_catalogued,rights:c.rights,terms:d.terms,attribution:"Europeana / Österreichische Nationalbibliothek / BigLAM",status:"europeana_issue_catalogue_attestation",keywords:[x.title_as_catalogued,"εφημερίδα περιοδικό τύπος",x.id]});
+  }
+ }break;
  case "press_legacy_catalogue":{
   if(d.schema!==1||d.kind!=="legacy_catalogue_attestation"||d.whole_issue_count!==null||d.ocr!==null||!Array.isArray(d.items)||d.items.length!==c.count||d.items.length>6000)throw Error("Invalid legacy catalogue");
   const seen=new Set();
