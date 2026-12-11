@@ -1,0 +1,181 @@
+name: TB117 certified historical and fiscal publication
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-tb117-certified-publication.yml']
+permissions:
+  contents: read
+concurrency:
+  group: atlas-tb117-certified-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Preflight and revalidate source-local evidence
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor a0a9aa1ecd77001113fb7964a3037eb0d477548c HEAD
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          python -m unittest -v tools.test_atlas_02_intake.IntakeQA.test_tb116_maddison_staged_integrity tools.test_atlas_02_intake.IntakeQA.test_tb114_fiscal_evidence_integrity
+          python - <<'PY'
+          import json,subprocess
+          from pathlib import Path
+          r=Path('docs/atlas-02')
+          c,s,i=[json.loads((r/x).read_text()) for x in ('collections.json','sources.json','research-intake.json')]
+          assert (sum(x['count'] for x in c['collections']),len(c['collections']),len(s['entries']),len(i['entries']),sum(x['count'] for x in c['collections'] if x['domain']=='press'))==(541669,349,30146,286,30441)
+          assert len({x['id'] for x in s['entries']})==len(s['entries'])
+          PY
+      - name: Audit Maddison overlap and prepare only unrepresented historical context
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from decimal import Decimal
+          o=Path('docs/atlas-05')
+          read=lambda p:json.loads(p.read_text())
+          def write(p,d):p.write_text(json.dumps(d,ensure_ascii=False,indent=2,allow_nan=False)+'\n')
+          m=read(o/'tb115-maddison-grc-source.json')
+          old=json.loads(Path('docs/economy-data.js').read_text().split('window.ATLAS_ECONOMY=',1)[1].strip().rstrip(';'))
+          by={r['year']:r for r in old['records']}
+          cl=read(o/'clio_total_population_greece.json')
+          clio={v['year']:Decimal(v['raw']) for s in cl['series'] for v in s['observations']}
+          source='https://doi.org/10.34894/INZBF2'
+          terms='https://creativecommons.org/licenses/by/4.0/'
+          attribution=m['rights']['attribution']+'; original Greek and general source citations: https://github.com/babis96/Atlas-of-Power/blob/a0a9aa1ecd77001113fb7964a3037eb0d477548c/docs/economy-license.md'
+          series=[];audit=[];exact=0;shared=0
+          for rawkey,oldkey,cellkey,title,unit in [('gdp_per_capita_raw','gdppc','gdp_per_capita_cell','Maddison 2023 — historical GDP per capita, Greek reference geography','2011 international dollars'),('population_thousands_raw','population_thousands','population_cell','Maddison 2023 — historical population, Greek reference geography','thousand persons')]:
+              obs=[]
+              for x in m['rows']:
+                  raw=x[rawkey]
+                  if raw is None:continue
+                  year=x['year'];val=Decimal(raw)
+                  if year in by:
+                      assert by[year][oldkey] is not None and val==Decimal(str(by[year][oldkey]))
+                      state='already_indexed_economy';exact+=1
+                  elif oldkey=='population_thousands' and year in clio:
+                      assert val==clio[year]
+                      state='shared_lineage_equal_clio_not_new';shared+=1
+                  else:
+                      assert year in (1,1000)
+                      state='candidate_historical_context'
+                      obs.append(dict(year=year,period=str(year),value=float(val),raw=raw,source_cell=x[cellkey],state='historical_estimate',flag='Retrospective estimate for Greek reference geography; not a modern Greek state observation; not an independent census'))
+                  audit.append(dict(year=year,measure=oldkey,raw=raw,source_cell=x[cellkey],disposition=state))
+              if obs:series.append(dict(indicator='MPD2023:GRC:PRE1821:'+oldkey,title=title,unit=unit,frequency='irregular historical estimates',source=source,source_sheet='Full data',attribution=attribution,rights='CC BY 4.0; original source citations required',terms=terms,observations=obs))
+          assert exact==392 and shared==4 and len(audit)==399 and sum(len(s['observations']) for s in series)==3
+          write(o/'tb117-maddison-overlap-audit.json',dict(schema=1,batch='TB117',source_blob='b327cd012ca79ffec276752c944e02f58581a715',existing_exact=exact,shared_lineage_clio=shared,new_context_observations=3,rows=audit,policy='392 exact values already indexed as 202 country-year records; four equal Clio values are shared lineage, not independent evidence. Three early context values only. All 399 raw source cells retained; no alteration.'))
+          write(o/'maddison_pre1821_context_tb117.json',dict(schema=1,country='GRC',series=series,source=source,source_blob='b327cd012ca79ffec276752c944e02f58581a715',rights='CC BY 4.0; original source citations required',terms=terms,attribution=attribution,original_source_citations=m['rights']['greek_source_sheet'],original_source_note=Path('docs/economy-license.md').read_text(),policy='Historical geographic estimates, not modern state observations. Do not aggregate with or count as independent Clio or Maddison evidence.'))
+          print('TB117_MADDISON_OVERLAP_PASS',exact,shared,3)
+          PY
+          git add docs/atlas-05/tb117-maddison-overlap-audit.json docs/atlas-05/maddison_pre1821_context_tb117.json
+          git commit -m 'TB117 reconcile 399 Maddison cells with published economy and Clio; stage three context observations'
+      - name: Audit EDP, OECD and SDDS publication boundaries
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          from decimal import Decimal
+          o=Path('docs/atlas-05')
+          read=lambda p:json.loads(p.read_text())
+          def blob(p):
+              b=p.read_bytes()
+              return hashlib.sha1(('blob %d'%len(b)).encode()+b'\0'+b).hexdigest()
+          p=o/'tb112-elstat-edp-2026-10.json';d=read(p);a=read(o/'tb113-edp-source-audit.json')
+          assert blob(p)==a['source_blob']=='0b411fe66b4677fd8b1bc4e1db6e62fa7457d772'
+          au={(x['indicator'],x['year']):x for x in a['rows']}
+          euro=read(Path('docs/atlas-03/eurostat-fiscal.json'))
+          eu={(s['indicator'],x['year']):Decimal(str(x['value'])) for s in euro['series'] for x in s['observations']}
+          for x in d['excluded_duplicate_rows']:
+              assert eu[(x['existing_indicator'],x['year'])]==Decimal(str(x['elstat_value']))==Decimal(str(x['existing_value']))
+          assert len(d['excluded_duplicate_rows'])==8
+          seen=set()
+          for s in d['series']:
+              assert s['source']==d['source'] and s['rights'] and s['attribution'] and s['terms']
+              for x in s['observations']:
+                  k=(s['indicator'],x['year']);assert k not in seen;seen.add(k)
+                  y=au[k];assert x['raw']==y['raw'] and y['match'] and Decimal(x['raw'].replace(',',''))==Decimal(str(x['value']))==Decimal(str(y['expected']))
+          assert len(seen)==len(au)==92
+          assert all(all(v==0 for k,v in x.items() if k.endswith('_residual')) for x in d['checks'])
+          intake=read(o/'tb111-research-intake-candidate.json')
+          tax=[x for x in intake['entries'] if x['id'].startswith('tb111-oecd-') and x.get('evidence',{}).get('path')]
+          oecd=set();counts={}
+          for x in tax:
+              file=Path(x['evidence']['path']);assert blob(file)==x['evidence']['blob']
+              n=0
+              for s in read(file)['series']:
+                  for r in s['observations']:
+                      k=(s['indicator'],str(r.get('period',r.get('year'))))
+                      assert k not in oecd;oecd.add(k);n+=1
+                      assert Decimal(r['raw'].replace(',',''))==Decimal(str(r['value']))
+              assert n==x['evidence']['rows'];counts[x['id']]=n
+          assert len(oecd)==1173
+          sd=read(o/'tb112-elstat-sdds-fiscal.json')
+          assert sum(len(s['observations']) for s in sd['series'])==53
+          out=dict(schema=1,batch='TB117',edp=dict(eligible=92,exact_eurostat_duplicates=8,rights='ELSTAT free reuse, attribution and exceptions',source_blob=blob(p)),oecd=dict(source_local_rows=1173,counts=counts,publication='withheld pending cross-table semantic overlap and third-party rights; not 1175'),sdds=dict(rows=53,publication='withheld pending producer-specific rights'),policy='Only source-local EDP cells eligible now; no independent-measure count, no raw value changes.')
+          (o/'tb117-fiscal-publication-audit.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n')
+          print('TB117_FISCAL_SCOPE_PASS',92,8,1173,53)
+          PY
+          git add docs/atlas-05/tb117-fiscal-publication-audit.json
+          git commit -m 'TB117 audit 92 EDP cells, exclude eight Eurostat duplicates and hold unresolved rights'
+      - name: Register pinned collections and source references
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json,subprocess
+          from pathlib import Path
+          root=Path('docs/atlas-02')
+          read=lambda p:json.loads(p.read_text())
+          def write(p,x):p.write_text(json.dumps(x,ensure_ascii=False,indent=2,allow_nan=False)+'\n')
+          def git(*args):return subprocess.check_output(['git',*args],text=True).strip()
+          c,s=[read(root/x) for x in ('collections.json','sources.json')]
+          ref=git('rev-parse','HEAD')
+          items=[('maddison_pre1821_context_tb117','docs/atlas-05/maddison_pre1821_context_tb117.json','Maddison 2023 — ιστορικές εκτιμήσεις πριν το 1821','CC BY 4.0; original source citations required',3),('elstat_edp_2026_10_tb117','docs/atlas-05/tb112-elstat-edp-2026-10.json','ΕΛΣΤΑΤ — δημοσιονομικά στοιχεία EDP Οκτωβρίου 2026','ELSTAT reuse with attribution and third-party exceptions',92)]
+          for cid,filepath,label,rights,n in items:
+              assert not any(x['id']==cid for x in c['collections']) and cid not in s['counts']
+              d=read(Path(filepath));assert sum(len(x['observations']) for x in d['series'])==n
+              c['collections'].append(dict(id=cid,label=label,path=filepath.removeprefix('docs/'),adapter='external_economics',domain='economic',commit=ref,blob=git('rev-parse',ref+':'+filepath),rights=rights,count=n,unit='source-local numeric observations, not independent estimates',origin_path=filepath))
+              for row in d['series']:
+                  s['entries'].append(dict(id=cid+':'+row['indicator'],collection=cid,url=row['source'],rights=row['rights'],terms=row['terms'],kind='source_local_series'))
+              s['counts'][cid]=len(d['series'])
+          assert len(c['collections'])==351 and sum(x['count'] for x in c['collections'])==541764
+          assert len(s['entries'])==len({x['id'] for x in s['entries']})==sum(s['counts'].values())
+          for name,d in [('collections.json',c),('sources.json',s)]:write(root/name,d)
+          print('TB117_REGISTRY_STAGE_PASS',541764,351,len(s['entries']))
+          PY
+          node tools/atlas_04_tb019_prefilter.cjs
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/search-prefilter.json
+          git commit -m 'TB117 register 95 nonduplicated source-local observations and pinned references'
+      - name: Full integration QA before fast-forward
+        run: |
+          set -euo pipefail
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          node tools/test_atlas_05_tb059_press_verified_adapter.cjs
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          python -m unittest -v tools/test_atlas_02_intake.py tools/test_atlas_03_geopolitics.py tools/test_atlas_03_wdi_collect.py
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/economy-data.js docs/atlas-05/tb115-maddison-grc-source.json docs/atlas-05/tb112-elstat-edp-2026-10.json docs/atlas-02/research-intake.json
+      - name: Publish only verified fast-forward
+        run: |
+          set -euo pipefail
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git fetch --no-tags origin atlas-0.2-integration
+          test "$(git rev-parse origin/atlas-0.2-integration)" = "$GITHUB_SHA"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+          echo TB117_PUBLISHED_PASS
