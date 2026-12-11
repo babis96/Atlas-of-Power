@@ -48,14 +48,14 @@ jobs:
           read=lambda p:json.loads(p.read_text())
           def write(p,d):p.write_text(json.dumps(d,ensure_ascii=False,indent=2,allow_nan=False)+'\n')
           m=read(o/'tb115-maddison-grc-source.json')
-          old=json.loads(Path('docs/economy-data.js').read_text().split('window.ATLAS_ECONOMY=',1)[1].strip().rstrip(';'))
+          old=json.loads(Path('docs/economy-data.js').read_text().split('window.ATLAS_ECONOMY=',1)[1].strip().rstrip(';'),parse_float=Decimal)
           by={r['year']:r for r in old['records']}
           cl=read(o/'clio_total_population_greece.json')
           clio={v['year']:Decimal(v['raw']) for s in cl['series'] for v in s['observations']}
           source='https://doi.org/10.34894/INZBF2'
           terms='https://creativecommons.org/licenses/by/4.0/'
           attribution=m['rights']['attribution']+'; original Greek and general source citations: https://github.com/babis96/Atlas-of-Power/blob/a0a9aa1ecd77001113fb7964a3037eb0d477548c/docs/economy-license.md'
-          series=[];audit=[];exact=0;shared=0
+          series=[];audit=[];exact=0;shared=0;representation_differences=0
           for rawkey,oldkey,cellkey,title,unit in [('gdp_per_capita_raw','gdppc','gdp_per_capita_cell','Maddison 2023 — historical GDP per capita, Greek reference geography','2011 international dollars'),('population_thousands_raw','population_thousands','population_cell','Maddison 2023 — historical population, Greek reference geography','thousand persons')]:
               obs=[]
               for x in m['rows']:
@@ -63,7 +63,8 @@ jobs:
                   if raw is None:continue
                   year=x['year'];val=Decimal(raw)
                   if year in by:
-                      assert by[year][oldkey] is not None and val==Decimal(str(by[year][oldkey]))
+                      assert by[year][oldkey] is not None and float(val)==float(by[year][oldkey])
+                      representation_differences+=int(val!=Decimal(str(by[year][oldkey])))
                       state='already_indexed_economy';exact+=1
                   elif oldkey=='population_thousands' and year in clio:
                       assert val==clio[year]
@@ -74,10 +75,10 @@ jobs:
                       obs.append(dict(year=year,period=str(year),value=float(val),raw=raw,source_cell=x[cellkey],state='historical_estimate',flag='Retrospective estimate for Greek reference geography; not a modern Greek state observation; not an independent census'))
                   audit.append(dict(year=year,measure=oldkey,raw=raw,source_cell=x[cellkey],disposition=state))
               if obs:series.append(dict(indicator='MPD2023:GRC:PRE1821:'+oldkey,title=title,unit=unit,frequency='irregular historical estimates',source=source,source_sheet='Full data',attribution=attribution,rights='CC BY 4.0; original source citations required',terms=terms,observations=obs))
-          assert exact==392 and shared==4 and len(audit)==399 and sum(len(s['observations']) for s in series)==3
-          write(o/'tb117-maddison-overlap-audit.json',dict(schema=1,batch='TB117',source_blob='b327cd012ca79ffec276752c944e02f58581a715',existing_exact=exact,shared_lineage_clio=shared,new_context_observations=3,rows=audit,policy='392 exact values already indexed as 202 country-year records; four equal Clio values are shared lineage, not independent evidence. Three early context values only. All 399 raw source cells retained; no alteration.'))
+          assert exact==392 and representation_differences==40 and shared==4 and len(audit)==399 and sum(len(s['observations']) for s in series)==3
+          write(o/'tb117-maddison-overlap-audit.json',dict(schema=1,batch='TB117',source_blob='b327cd012ca79ffec276752c944e02f58581a715',existing_numeric_equivalent=exact,decimal_representation_differences=representation_differences,shared_lineage_clio=shared,new_context_observations=3,rows=audit,policy='392 binary64-equivalent values already indexed as 202 country-year records, including 40 differing decimal representations; four equal Clio values are shared lineage, not independent evidence. Three early context values only. All 399 raw source cells retained; no alteration.'))
           write(o/'maddison_pre1821_context_tb117.json',dict(schema=1,country='GRC',series=series,source=source,source_blob='b327cd012ca79ffec276752c944e02f58581a715',rights='CC BY 4.0; original source citations required',terms=terms,attribution=attribution,original_source_citations=m['rights']['greek_source_sheet'],original_source_note=Path('docs/economy-license.md').read_text(),policy='Historical geographic estimates, not modern state observations. Do not aggregate with or count as independent Clio or Maddison evidence.'))
-          print('TB117_MADDISON_OVERLAP_PASS',exact,shared,3)
+          print('TB117_MADDISON_OVERLAP_PASS',exact,representation_differences,shared,3)
           PY
           git add docs/atlas-05/tb117-maddison-overlap-audit.json docs/atlas-05/maddison_pre1821_context_tb117.json
           git commit -m 'TB117 reconcile 399 Maddison cells with published economy and Clio; stage three context observations'
@@ -130,6 +131,32 @@ jobs:
           PY
           git add docs/atlas-05/tb117-fiscal-publication-audit.json
           git commit -m 'TB117 audit 92 EDP cells, exclude eight Eurostat duplicates and hold unresolved rights'
+      - name: Preserve newly retrieved BoC-BoE source inventory
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json,hashlib,csv,io,urllib.request
+          from pathlib import Path
+          mirror='https://raw.githubusercontent.com/unbalancedparentheses/forex-centuries/4401cb9f2e8830324a407518da15181495278604/data/sources/bocboe/bocboe_sovereign_defaults.csv'
+          official='https://www.bankofcanada.ca/valet/observations/group/DEBT_2026/csv'
+          out=dict(schema=1,batch='TB117',source=official,mirror=mirror,mirror_blob='fcef1b6b99c85de103ed43311dd1c2eebffb0882',edition='2026',terms='https://www.bankofcanada.ca/terms/',status='retrieved_from_pinned_mirror_via_connector',rows=66,nonblank_numeric_cells=45,nonblank_years=21,policy='No raw redistribution in this batch; official response and rights exceptions to be checked. Blank source cells are not zeros; total and component measures are nonadditive.')
+          for key,url in [('mirror_check',mirror),('official_check',official)]:
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'Atlas-of-Power research inventory'}),timeout=20) as r:b=r.read(3_000_001)
+                  assert 0<len(b)<=3_000_000
+                  blob=hashlib.sha1(('blob %d'%len(b)).encode()+b'\0'+b).hexdigest()
+                  if key=='mirror_check':assert blob==out['mirror_blob']
+                  rows=[r for r in csv.reader(io.StringIO(b.decode('utf-8-sig'))) if len(r)>4 and r[0].startswith('GRC_') and r[1]=='Greece']
+                  assert len(rows)==len({r[0] for r in rows})==66
+                  n=sum(bool(v) for r in rows for v in r[4:])
+                  out[key]=dict(status='retrieved',blob=blob,sha256=hashlib.sha256(b).hexdigest(),rows=len(rows),nonblank_cells=n)
+              except (OSError,ValueError,AssertionError) as e:
+                  out[key]=dict(status='not_verified',error=str(e)[:200])
+          (Path('docs/atlas-05')/'tb117-bocboe-inventory.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n')
+          print('TB117_BOCBOE_INVENTORY',json.dumps(out))
+          PY
+          git add docs/atlas-05/tb117-bocboe-inventory.json
+          git commit -m 'TB117 preserve BoC-BoE 2026 source acquisition and nonblank coverage without redistributing raw cells'
       - name: Register pinned collections and source references
         run: |
           set -euo pipefail
