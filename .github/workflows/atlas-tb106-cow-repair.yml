@@ -1,0 +1,74 @@
+name: TB106 COW nested archive recovery
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-tb106-cow-repair.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Recover pinned nested source and validate Greece rows
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor 604343d46687a00838a50e8d7be1127e6758a816 HEAD
+          python - <<'PY'
+          import urllib.request,zipfile,io,csv,json,hashlib
+          from pathlib import Path
+          from decimal import Decimal
+          p=Path('docs/atlas-05/tb106c-cow-fiscal-staging.json')
+          d=json.loads(p.read_text())
+          assert d['status']=='retrieval_or_schema_gate_failed'
+          with urllib.request.urlopen(urllib.request.Request(d['source'],headers={'User-Agent':'Atlas-of-Power noncommercial research'}),timeout=45) as f:raw=f.read(12_000_001)
+          assert 0<len(raw)<=12_000_000 and hashlib.sha256(raw).hexdigest()==d['archive_sha256']
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              assert sum(x.file_size for x in z.infolist())<150_000_000 and z.testzip() is None
+              n=[x for x in z.namelist() if x.endswith('/NMC-v7-abridged.zip') and not x.startswith('__MACOSX')]
+              assert len(n)==1,n
+              nested=z.read(n[0])
+              docs=[x for x in z.namelist() if x.endswith('/NMC_Documentation_v7.pdf') and not x.startswith('__MACOSX')]
+              assert len(docs)==1
+              d['documentation_sha256']=hashlib.sha256(z.read(docs[0])).hexdigest()
+          with zipfile.ZipFile(io.BytesIO(nested)) as z:
+              assert sum(x.file_size for x in z.infolist())<100_000_000 and z.testzip() is None
+              candidates=[]
+              for x in z.infolist():
+                  if not x.filename.lower().endswith('.csv') or x.filename.startswith('__MACOSX') or x.file_size>30_000_000:continue
+                  data=z.read(x.filename)
+                  try:reader=csv.DictReader(io.StringIO(data.decode('utf-8-sig')))
+                  except UnicodeDecodeError:continue
+                  if not reader.fieldnames:continue
+                  fields={k.strip().lower():k for k in reader.fieldnames}
+                  if not {'ccode','year','milex'}<=set(fields):continue
+                  rows=[{k:r[fields[k]] for k in ('ccode','year','milex')} for r in reader if r.get(fields['ccode'],'').strip()=='350']
+                  if rows and len({r['year'] for r in rows})==len(rows):candidates.append((x.filename,data,rows))
+              assert len(candidates)==1,[(x[0],len(x[2])) for x in candidates]
+              name,data,rows=candidates[0]
+          years=[int(r['year']) for r in rows]
+          assert min(years)<=1840 and max(years)==2022 and len(years)==len(set(years))
+          assert all(Decimal(r['milex']).is_finite() for r in rows)
+          d.pop('diagnostic',None)
+          d.update(status='retrieved_source_local',nested_archive=n[0],nested_sha256=hashlib.sha256(nested).hexdigest(),file=name,file_sha256=hashlib.sha256(data).hexdigest(),country_cow_code=350,year_span=[min(years),max(years)],rows=rows,nonmissing=sum(Decimal(r['milex'])>=0 for r in rows),historical_1833_1939_nonmissing=sum(1833<=int(r['year'])<=1939 and Decimal(r['milex'])>=0 for r in rows),overlap_note='SEEMHN fiscal totals are not the same measure. Koutentakis/Kakridis defense spending requires concept and unit reconciliation; COW historical currency basis varies by era; codebook review required before indexing.')
+          p.write_text(json.dumps(d,ensure_ascii=False,indent=2)+'\n')
+          root=Path('docs/atlas-02')
+          c,s,i=[json.loads((root/x).read_text()) for x in ('collections.json','sources.json','research-intake.json')]
+          assert (sum(x['count'] for x in c['collections']),len(c['collections']),len(s['entries']),len(i['entries']),sum(x['count'] for x in c['collections'] if x['domain']=='press'))==(541492,348,30144,259,30441)
+          print('TB106_COW_NESTED_PASS',len(rows),d['nonmissing'],d['historical_1833_1939_nonmissing'],d['year_span'])
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-05/tb106c-cow-fiscal-staging.json
+          git commit -m 'TB106c recover Greece military expenditure from pinned nested COW archive'
+          git diff --exit-code "$GITHUB_SHA" HEAD -- docs/atlas-02 docs/atlas-05/tb105-blue-db-withheld-evidence.json docs/atlas-05/blue_db_greece_reconciled_tb104.json
+          git fetch --no-tags origin atlas-0.2-integration
+          test "$(git rev-parse origin/atlas-0.2-integration)" = "$GITHUB_SHA"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+          echo TB106_COW_PUBLISHED_PASS
