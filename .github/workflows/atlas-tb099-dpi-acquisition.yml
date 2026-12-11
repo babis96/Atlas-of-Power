@@ -1,0 +1,76 @@
+name: TB099 political institutions source acquisition
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-tb099-dpi-acquisition.yml']
+permissions:
+  contents: read
+jobs:
+  collect:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify permanent ONB evidence and acquire DPI CSV
+        run: |
+          python - <<'PY'
+          import csv, hashlib, io, json, re, urllib.request, collections
+          from pathlib import Path
+          out=Path('tb099-results');out.mkdir()
+          def save(name,obj):
+              (out/name).write_text(json.dumps(obj,ensure_ascii=False,indent=2,allow_nan=False)+'\n')
+          e=json.loads(Path('docs/atlas-05/tb099-onb-alto-evidence.json').read_text())
+          a=e['attempts'];g=[r for r in a if r['status']=='alto_xml_verified']
+          assert len(a)==len({r['alto_url'] for r in a})==len({r['canvas_id'] for r in a})==20
+          assert len(g)==13 and all(r['http']==200 and re.fullmatch('[a-f0-9]{64}',r['sha256']) for r in g)
+          assert [sum(r[k] for r in g) for k in ('bytes','words','characters')]==[734973,4546,21945]
+          c=json.loads(Path('docs/atlas-02/collections.json').read_text())['collections']
+          assert len(c)==342 and sum(r['count'] for r in c)==535213
+          print('TB099_PERMANENT_EVIDENCE_QA_PASS')
+          url='https://data.iadb.org/files/download/30f45628-8608-4c0c-ad55-bc4c870dd62d'
+          report={'batch':'ATLAS-MASTER-TB-099','source':'https://data.iadb.org/dataset/the-database-of-political-institutions-dpi-2023','url':url,'doi':'10.60966/8tx1xs4i','rights':'CC BY 4.0','attribution':'Cruz, Cesi; Keefer, Philip; Scartascini, Carlos; Simpser, Alberto (2026). The Database of Political Institutions (DPI): 2023. IDB Open Data. https://doi.org/10.60966/8tx1xs4i','policy':'Source-local country-year data, preserve raw missing markers; no auto-publication or inferred entities. Greek extract only; no full panel redistribution at this stage.'}
+          try:
+              req=urllib.request.Request(url,headers={'User-Agent':'Atlas-of-Power research source acquisition','Accept':'text/csv,application/octet-stream,*/*'})
+              with urllib.request.urlopen(req,timeout=60) as res:
+                  report.update(http=res.status,final_url=res.geturl(),content_type=res.headers.get('Content-Type'))
+                  b=res.read(40_000_001)
+              assert 0<len(b)<=40_000_000
+              report.update(bytes=len(b),sha256=hashlib.sha256(b).hexdigest())
+              try:t=b.decode('utf-8-sig')
+              except UnicodeDecodeError:t=b.decode('cp1252')
+              dialect=csv.Sniffer().sniff(t[:65536],delimiters=',;\t')
+              reader=csv.DictReader(io.StringIO(t),dialect=dialect)
+              fields=reader.fieldnames or []
+              assert len(fields)>50 and len(fields)==len(set(fields))
+              report['fields']=fields
+              normal={k.strip().lower():k for k in fields}
+              country=next(k for k in ('countryname','country_name','country','country_name_en','name') if k in normal)
+              year=normal['year'];country=normal[country]
+              rows=[];n=0;names=collections.Counter();years=set()
+              for r in reader:
+                  n+=1
+                  assert None not in r and all(v is not None for v in r.values())
+                  name=r[country].strip()
+                  names[name]+=1
+                  if name.casefold()=='greece':
+                      y=int(float(r[year]));assert 1975<=y<=2023 and y not in years
+                      years.add(y);rows.append(r)
+              assert n>1000 and len(names)>100 and len(rows)>0
+              report.update(status='parsed',source_rows=n,source_country_labels=len(names),greek_country_years=len(rows),greek_years=sorted(years),complete_greek_year_range=years==set(range(1975,2024)),greek_nonblank_cells=sum(v.strip()!='' for r in rows for v in r.values()),greek_explicit_missing_markers=sum(v.strip().upper() in ('-999','-999.0','NA') for r in rows for v in r.values()))
+              save('dpi-greece-source-rows.json',rows)
+              save('dpi-source-schema.json',{'fields':fields,'country_field':country,'year_field':year,'country_label_counts':dict(names)})
+          except Exception as ex:
+              report.update(status='not_certified',error=repr(ex))
+          save('report.json',report)
+          print('TB099_DPI_SOURCE_RESULT',json.dumps({k:v for k,v in report.items() if k!='fields'},ensure_ascii=False))
+          assert report['status']=='parsed'
+          PY
+          git diff --exit-code -- docs data
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb099-dpi-source
+          path: tb099-results/
+          retention-days: 7
+          if-no-files-found: warn
