@@ -1,0 +1,41 @@
+name: TB094 public source acquisition
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-tb094-acquisition.yml']
+permissions:
+  contents: read
+jobs:
+  collect:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pyarrow==19.0.1
+      - run: python -m py_compile tools/atlas_05_tb094_acquisition.py
+      - run: python tools/atlas_05_tb094_acquisition.py
+      - name: Validate artifact and unchanged production baseline
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          r=json.loads(Path('tb094-results/acquisition-report.json').read_text())
+          p=json.loads(Path('tb094-results/europeana-ocr-inventory.json').read_text())
+          assert len(p)==len({x['id'] for x in p})==r['ocr_inventory']['rows']
+          assert all('text' not in x for x in p)
+          c=json.loads(Path('docs/atlas-02/collections.json').read_text())['collections']
+          assert len(c)==340 and sum(x['count'] for x in c)==532565
+          print('TB094_ARTIFACT_QA_PASS',len(p))
+          PY
+          git diff --exit-code -- docs data
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb094-acquisition-results
+          path: tb094-results/
+          retention-days: 7
+          if-no-files-found: warn
