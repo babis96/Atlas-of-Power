@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "batch": "ATLAS-MASTER-TB-083",
-  "state": "primary_numeric_review_staged_not_indexed",
+  "state": "second_visual_review_leaf_numeric_ready_with_source_discrepancy",
   "source": {
     "artifact": 16039074910,
     "pdf_sha256": "caff7c2cb72542429d8c014f1e1daabe6b44c52668ddd64609d87c9c0cf93ab8",
@@ -68,10 +68,16 @@
             ]
           ],
           "printed_subtotal": [
+            66,
+            243,
+            409
+          ],
+          "computed_subtotal": [
             166,
             243,
             409
-          ]
+          ],
+          "subtotal_status": "printed_male_subtotal_discrepancy"
         },
         {
           "page": 65,
@@ -438,7 +444,7 @@
           "kind": "municipality",
           "rows": [
             [
-              "Λιμήν Βαθύ",
+              "Λιμήν Βαθέο",
               2566,
               3763,
               6329
@@ -1017,11 +1023,61 @@
   },
   "qa": {
     "row_arithmetic": true,
-    "subtotals": true,
+    "subtotals": false,
     "district_totals": true,
     "prefecture_total": true,
     "group_keys": true,
-    "three_dashes": true
+    "three_dashes": true,
+    "subtotal_discrepancies_documented": true,
+    "matching_subtotals": 8,
+    "disputed_subtotals": 1
   },
-  "policy": "Provisional monotonic names pending second visual review. Source-local settlement identity; separate municipality/community namespaces; historical districts retained, even identical names; dashes null; sex and total measures not additive; no scan reproduction."
+  "policy": "Source-local historical settlement identity; two provisional names; separate municipality/community namespaces; historical districts retained, even identical names; dashes null; sex and total measures not additive. Disputed printed subtotal retained separately, not silently corrected or published as leaf data. No scan reproduction.",
+  "name_review": {
+    "state": "second_assistant_visual_review_not_independent_human",
+    "resolution_dpi": 350,
+    "edits": [
+      {
+        "code": "SAM",
+        "kind": "municipality",
+        "number": 1,
+        "row": 1,
+        "previous": "Λιμήν Βαθύ",
+        "reading": "Λιμήν Βαθέο"
+      }
+    ],
+    "uncertain_leaf_readings": [
+      {
+        "code": "SAM",
+        "kind": "municipality",
+        "number": 1,
+        "row": 1,
+        "candidate": "Λιμήν Βαθέο"
+      },
+      {
+        "code": "IKA",
+        "kind": "community",
+        "number": 10,
+        "row": 1,
+        "candidate": "Ξυλοσύρτης"
+      }
+    ]
+  },
+  "source_discrepancies": [
+    {
+      "pdf_page": 65,
+      "printed_page": 44,
+      "district": "Ικαρίας",
+      "kind": "community",
+      "number": 1,
+      "heading": "Αγίου Κηρύκου",
+      "measure": "Άρρενες",
+      "printed_subtotal": 66,
+      "computed_from_leaf_rows": 166,
+      "printed_female_subtotal": 243,
+      "printed_total": 409,
+      "delta": 100,
+      "assessment": "Visible printed subtotal reads 66; likely missing leading 1 or scan defect, not silently corrected. Five settlement male cells sum to 166; 166+243=409; district and prefecture totals independently reconcile using leaf rows. Publish leaf cells only, not the disputed subtotal."
+    }
+  ]
 }
