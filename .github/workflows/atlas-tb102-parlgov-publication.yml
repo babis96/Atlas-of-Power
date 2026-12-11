@@ -1,0 +1,158 @@
+name: TB102 ParlGov verified integration
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-tb102-parlgov-publication.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  publish:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Recover pinned CC0 source artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/babis96/Atlas-of-Power/actions/artifacts/16510374647/zip > /tmp/tb102.zip
+          echo '0a593c42296d828aa01cf17894eb7e86c42c031b89cd394652e9e219ba333228  /tmp/tb102.zip' | sha256sum -c
+      - name: Normalize source-local records and adapter
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          python - <<'PY'
+          import json,zipfile,collections,datetime,math
+          from pathlib import Path
+          def write(p,x):p.write_text(json.dumps(x,ensure_ascii=False,indent=2,allow_nan=False)+'\n')
+          root=Path('docs/atlas-02');out=Path('docs/atlas-05')
+          c,s,i=[json.loads((root/x).read_text()) for x in ('collections.json','sources.json','research-intake.json')]
+          assert (sum(x['count'] for x in c['collections']),len(c['collections']),len(s['entries']),len(i['entries']))==(535262,343,23914,254)
+          assert not any('parlgov' in x['id'].lower() for x in c['collections']+i['entries'])
+          with zipfile.ZipFile('/tmp/tb102.zip') as z:
+              assert z.testzip() is None
+              r=json.loads(z.read('report.json'));m=json.loads(z.read('source-metadata.json'))
+              raw={k:json.loads(z.read('view_'+k+'-greece.json')) for k in ('party','election','cabinet')}
+          assert r['status']=='parsed' and r['integrity_check']=='ok' and r['provider_checksum_pass']
+          assert r['doi']==m['doi']=='10.7910/DVN/2VZ5ZC' and m['version']=='1.0'
+          assert r['license']['rightsIdentifier']==m['license']['rightsIdentifier']=='CC0-1.0'
+          assert r['sha256']=='b5f19c475198dc255d38468bbe8cb3febdc30688f4a349ee4d400beb48d60e46'
+          keys={'party':['party_id'],'election':['election_id','party_id'],'cabinet':['cabinet_id','party_id']}
+          counts={'party':48,'election':221,'cabinet':164}
+          for k,rows in raw.items():
+              fields=r['tables']['view_'+k]['fields']
+              assert len(rows)==counts[k] and len({tuple(x[f] for f in keys[k]) for x in rows})==counts[k]
+              assert all(x['country_name_short']=='GRC' and x['country_id']==41 and set(x)==set(fields) and all(type(x[f]) is int for f in keys[k]) for x in rows)
+          parties={x['party_id'] for x in raw['party']}; elections={x['election_id'] for x in raw['election']}; cabinets={x['cabinet_id'] for x in raw['cabinet']}
+          assert len(elections)==30 and len(cabinets)==28
+          assert {x['party_id'] for x in raw['election']+raw['cabinet']}<=parties
+          assert {x['election_id'] for x in raw['cabinet']}<=elections
+          assert collections.Counter(x['election_type'] for x in raw['election'])=={'parliament':142,'ep':79}
+          assert collections.Counter(x['cabinet_party'] for x in raw['cabinet'])=={0:124,1:40}
+          assert all(x['prime_minister'] in (0,1) and (not x['prime_minister'] or x['cabinet_party']==1) for x in raw['cabinet'])
+          for k,field in (('election','election_date'),('cabinet','start_date')):
+              for x in raw[k]:datetime.date.fromisoformat(x[field])
+          # The published release is CC0. Retain source-local identifiers; do not
+          # import external datasets or equate their referenced party identifiers.
+          for k,rows in raw.items():
+              path=out/('parlgov_greece_'+k+'_tb102.json');assert not path.exists()
+              items=[{'id':':'.join(str(x[f]) for f in keys[k]),'raw':x} for x in rows]
+              items.sort(key=lambda x:tuple(int(y) for y in x['id'].split(':')))
+              write(path,dict(schema=1,kind='parlgov_'+k,country='GRC',doi=r['doi'],version='2024 stable / Dataverse 1.0',source=r['source'],source_sha256=r['sha256'],license='CC0-1.0',terms='https://creativecommons.org/publicdomain/zero/1.0/',attribution='ParlGov 2024 (Döring, Huber and Manow); Harvard Dataverse, DOI 10.7910/DVN/2VZ5ZC',fields=r['tables']['view_'+k]['fields'],artifact_id=16510374647,artifact_sha256='0a593c42296d828aa01cf17894eb7e86c42c031b89cd394652e9e219ba333228',items=items,policy='Source-local rows; no canonical identity inference. Raw codes and nulls retained. Cabinet_party=0 is not a government member. Election results are party-level, not distinct elections. No external dataset imported.'))
+          core=root/'search-core.js';old=core.read_text();marker=' case "democracy":';assert old.count(marker)==1
+          adapter=r''' case "parlgov_source_local":{
+            const type=d.kind?.replace("parlgov_",""),keys={party:["party_id"],election:["election_id","party_id"],cabinet:["cabinet_id","party_id"]}[type];
+            if(d.schema!==1||!keys||d.country!=="GRC"||d.license!=="CC0-1.0"||d.doi!=="10.7910/DVN/2VZ5ZC"||!Array.isArray(d.items)||d.items.length!==c.count||!Array.isArray(d.fields)||new Set(d.fields).size!==d.fields.length)throw Error("Invalid ParlGov schema");
+            const seen=new Set();
+            for(const x of d.items){
+             const r=x.raw;
+             if(!r||r.country_name_short!=="GRC"||r.country_id!==41||keys.some(k=>!Number.isInteger(r[k]))||x.id!==keys.map(k=>r[k]).join(":")||seen.has(x.id)||Object.keys(r).length!==d.fields.length||d.fields.some(k=>!Object.prototype.hasOwnProperty.call(r,k)))throw Error("Invalid ParlGov record");
+             seen.add(x.id);
+             const name=r.party_name_short+" — "+(r.party_name||r.party_name_english||"");
+             let label,detail,date=null;
+             if(type==="party"){label="ParlGov · Κόμμα · "+name;detail="Κομματική οικογένεια πηγής: "+(r.family_name??"μη διαθέσιμη")+" · party_id "+r.party_id;}
+             else if(type==="election"){if(!["parliament","ep"].includes(r.election_type))throw Error("Invalid election type");date=r.election_date;label="ParlGov · "+(r.election_type==="ep"?"Ευρωεκλογές":"Βουλευτικές εκλογές")+" · "+date+" · "+name;detail="Ποσοστό: "+(r.vote_share??"μη διαθέσιμο")+" · Έδρες: "+(r.seats??"μη διαθέσιμες")+" · election_id "+r.election_id;}
+             else{if(![0,1].includes(r.cabinet_party)||![0,1].includes(r.prime_minister)||(r.prime_minister&&!r.cabinet_party))throw Error("Invalid cabinet flags");date=r.start_date;label="ParlGov · "+r.cabinet_name+" · "+name;detail=(r.cabinet_party===1?"Κυβερνητική συμμετοχή":"Μη κυβερνητική εγγραφή κόμματος")+" · "+date+" · cabinet_id "+r.cabinet_id;}
+             if(type!=="party"&&(!/^\d{4}-\d{2}-\d{2}$/.test(date)))throw Error("Invalid ParlGov date");
+             add(x.id,label,detail,d.source,{year:date,attribution:d.attribution,rights:d.license,terms:d.terms,status:"source_local_"+type,keywords:[name,r.party_name_english,r.party_name_ascii,"ParlGov","Ελλάδα","κόμματα","εκλογές","κυβέρνηση"]});
+            }
+           }break;
+          '''
+          core.write_text(old.replace(marker,adapter+marker))
+          print('TB102_SOURCE_KEYS_PASS',48,221,164,30,28,40)
+          PY
+          node --check docs/atlas-02/search-core.js
+          git add docs/atlas-05/parlgov_greece_*_tb102.json docs/atlas-02/search-core.js
+          git commit -m 'MASTER TB-102: preserve 433 licensed ParlGov source-local Greek rows and strict adapter'
+      - name: Register all three collections and regenerate search index
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json,subprocess
+          from pathlib import Path
+          root=Path('docs/atlas-02')
+          def read(p):return json.loads(p.read_text())
+          def write(p,x):p.write_text(json.dumps(x,ensure_ascii=False,indent=2,allow_nan=False)+'\n')
+          def git(*args):return subprocess.check_output(['git',*args],text=True).strip()
+          c,s,i=[read(root/x) for x in ('collections.json','sources.json','research-intake.json')]
+          assert (len(c['collections']),sum(x['count'] for x in c['collections']),len(s['entries']),len(i['entries']))==(343,535262,23914,254)
+          ref=git('rev-parse','HEAD')
+          config={'party':('Ελληνικά κόμματα',48,'source-local party rows','Party identities as catalogued, not canonical identities.'),'election':('Εκλογικά αποτελέσματα ανά κόμμα',221,'party-election rows','30 distinct elections; 142 parliament rows and 79 European Parliament rows.'),'cabinet':('Κυβερνητικές συνθέσεις ανά κόμμα',164,'party-cabinet rows','28 cabinets; 40 government member rows and 124 non-member rows.')}
+          for k,(label,n,unit,scope) in config.items():
+              p=Path('docs/atlas-05/parlgov_greece_'+k+'_tb102.json');d=read(p);cid=p.stem;label='ParlGov 2024 — '+label
+              assert len(d['items'])==n
+              c['collections'].append(dict(id=cid,label=label,path=str(p).removeprefix('docs/'),adapter='parlgov_source_local',domain='political',commit=ref,blob=git('rev-parse',ref+':'+str(p)),rights=d['license'],count=n,unit=unit,origin_path=str(p)))
+              for x in d['items']:s['entries'].append(dict(id=cid+':'+x['id'],collection=cid,url=d['source'],rights=d['license'],terms=d['terms'],kind='source_local_'+k))
+              s['counts'][cid]=n
+              i['entries'].append(dict(id='parlgov-2024-greece-'+k,title=label,url=d['source'],domain='political',coverage='1974–2023 events; party catalogue undated',status='integrated',rights=d['license'],scope=scope,collection=cid,provenance=dict(type='pinned_cc0_dataverse_sqlite',batch='ATLAS-MASTER-TB-102'),retrieval='Official stable SQLite provider checksum and source artifact verified',evidence=dict(rows=n,data_commit=ref,artifact_id=16510374647,source_sha256=d['source_sha256'])))
+          assert (len(c['collections']),sum(x['count'] for x in c['collections']),len(s['entries']),len({x['id'] for x in s['entries']}),len(i['entries']))==(346,535695,24347,24347,257)
+          for n,v in zip(('collections.json','sources.json','research-intake.json'),(c,s,i)):write(root/n,v)
+          PY
+          node tools/atlas_04_tb019_prefilter.cjs
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json docs/atlas-02/search-prefilter.json
+          git commit -m 'MASTER TB-102: register three ParlGov collections and rebuild search index'
+      - name: Targeted adapter, registry and browser QA
+        run: |
+          set -euo pipefail
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          node tools/test_atlas_05_tb059_press_verified_adapter.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),a=require('./docs/atlas-02/search-core.js');
+          const r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json')),all=[];
+          for(const [k,n] of Object.entries({party:48,election:221,cabinet:164})){
+           const c=r.collections.find(x=>x.id==='parlgov_greece_'+k+'_tb102'),d=JSON.parse(fs.readFileSync('docs/'+c.path)),rows=a.adapt(c,d);
+           assert.equal(rows.length,n);all.push(...rows);
+           const bad=structuredClone(d);bad.items[1]=bad.items[0];assert.throws(()=>a.adapt(c,bad));
+           if(k==='cabinet'){assert.equal(rows.filter(x=>x.detail.startsWith('Κυβερνητική συμμετοχή')).length,40);assert.equal(rows.filter(x=>x.detail.startsWith('Μη κυβερνητική εγγραφή')).length,124);}
+          }
+          assert.equal(new Set(all.map(x=>x.id)).size,433);
+          assert.equal(r.collections.reduce((s,x)=>s+x.count,0),535695);
+          assert.equal(r.collections.filter(x=>x.domain==='press').reduce((s,x)=>s+x.count,0),30441);
+          console.log('TB102_TARGETED_ADAPTER_PASS');
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          python -m unittest -v tools/test_atlas_02_intake.py tools/test_atlas_03_geopolitics.py tools/test_atlas_03_wdi_collect.py
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-05/tb099-onb-alto-evidence.json docs/atlas-05/dpi_greece_2023_tb100.json
+      - name: Publish only verified fast-forward
+        run: |
+          set -euo pipefail
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git fetch --no-tags origin atlas-0.2-integration
+          test "$(git rev-parse origin/atlas-0.2-integration)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$GITHUB_SHA" HEAD
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+          git rev-parse HEAD
+          echo TB102_PUBLISHED_PASS
