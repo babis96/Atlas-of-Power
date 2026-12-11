@@ -1,0 +1,178 @@
+name: TB106 BLUE_DB catalogue repair and fiscal source discovery
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-tb106-catalogue-repair.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: atlas-tb106-catalogue-repair
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Recover pinned artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor 7fdbcf215af5b5c99528cde50b012e0aa9730719 HEAD
+          gh api repos/babis96/Atlas-of-Power/actions/artifacts/16512465732/zip > /tmp/tb103.zip
+          gh api repos/babis96/Atlas-of-Power/actions/artifacts/16528570850/zip > /tmp/tb105.zip
+          echo 'c20dfebd381bd45e680daf1f2415d429b4acf1f562c9fde00a2a86c68be7a99a  /tmp/tb103.zip' | sha256sum -c
+          echo 'fbfc588d30eaf2e7b8edcb9170a86c1c62fe055e0bf9c57b13922ce2b9463163  /tmp/tb105.zip' | sha256sum -c
+      - name: Repair catalogue selection using immutable original archive
+        run: |
+          python - <<'PY'
+          import csv,io,json,hashlib,zipfile,urllib.request,re,collections
+          from pathlib import Path
+          from decimal import Decimal
+          def get(url,limit):
+              req=urllib.request.Request(url,headers={'User-Agent':'Atlas-of-Power bounded source verification'})
+              with urllib.request.urlopen(req,timeout=60) as f:
+                  assert f.status==200
+                  data=f.read(limit+1)
+              assert 0<len(data)<=limit
+              return data
+          def sha(b):return hashlib.sha256(b).hexdigest()
+          def read(p):return json.loads(Path(p).read_text())
+          def save(p,x):Path(p).write_text(json.dumps(x,ensure_ascii=False,indent=2,allow_nan=False)+'\n')
+          root=Path('docs/atlas-02')
+          o=Path('docs/atlas-05')
+          c,s,i=[read(root/x) for x in ('collections.json','sources.json','research-intake.json')]
+          baseline=(sum(x['count'] for x in c['collections']),len(c['collections']),len(s['entries']),len(i['entries']),sum(x['count'] for x in c['collections'] if x['domain']=='press'))
+          assert baseline==(541492,348,30144,259,30441)
+          with zipfile.ZipFile('/tmp/tb105.zip') as a,zipfile.ZipFile('/tmp/tb103.zip') as p:
+              assert a.testzip() is None and p.testzip() is None
+              load=lambda n:json.loads(a.read(n))
+              assert sha(a.read('codebook.pdf'))=='716551f8dfef9bb6f886818b0b40598267f64e25284e181b3a950f0c5897e632'
+              lookup=load('geo-geo_lookup.csv.json')
+              keys={(x['file'],x['gisco_id']) for x in lookup}
+              assert len(keys)==len(lookup)==8501
+              laus=load('geo-laus.csv.json'); special=load('geo-special.csv.json')
+              assert len(laus)+len(special)==1417
+              assert sum(x['region']=='EL' for x in load('parties-parties.csv.json'))==142
+              links=load('partyfacts-exact-links.json'); core=load('partyfacts-core-greece.json'); ext=load('partyfacts-external-greece.json')
+              k=lambda x:tuple(x[n] for n in ('dataset_key','dataset_party_id','partyfacts_id','external_id'))
+              assert len(set(map(k,links)))==44 and set(map(k,links))<=set(map(k,ext))
+              assert {x['partyfacts_id'] for x in links}<={x['partyfacts_id'] for x in core}
+              prior=json.loads(p.read('report.json'))['sources']['blue_db']
+              events={}
+              for f in prior['greek_path_candidates']:
+                  data=p.read(f['artifact_name']);assert sha(data)==f['sha256']
+                  reader=csv.reader(io.StringIO(data.decode('utf-8-sig')))
+                  fields=next(reader);rows=list(reader)
+                  events[Path(f['name']).stem]=(fields,rows)
+              assert len(events)==15 and {(e,r[0]) for e,(_,rows) in events.items() for r in rows}==keys
+              withheld=read(o/'tb105-blue-db-withheld-evidence.json')['events']
+              assert len(withheld)==6 and sum(len(x['rows']) for x in withheld)==2748
+              for x in withheld:assert (x['fields'],x['rows'])==events[x['event']]
+              print('TB106_ARTIFACT_QA_PASS',44,8501,1417,142,2748)
+              meta=json.loads(get('https://zenodo.org/api/records/23675575',5_000_000))
+              assert meta['doi']=='10.5281/zenodo.23675575' and meta['metadata']['version']=='v2026.2' and meta['metadata']['license']['id']=='cc-by-4.0'
+              f=next(x for x in meta['files'] if x['key']=='BLUE_DB.zip')
+              data=get(f['links']['self'],70_000_000)
+              assert len(data)==f['size']==55025413 and 'md5:'+hashlib.md5(data).hexdigest()==f['checksum']
+              assert sha(data)==prior['sha256']=='5e76e0c33343ecde3fad96497aacdd1a7a490d8be70514b04c8123eb6749eebf'
+              with zipfile.ZipFile(io.BytesIO(data)) as z:
+                  def catalogue(path):
+                      raw=z.read('BLUE_DB/dist/'+path)
+                      expected=load('report.json')['sources']['blue_db']['catalogues'][path]
+                      assert sha(raw)==expected['sha256']
+                      reader=csv.DictReader(io.StringIO(raw.decode('utf-8-sig')))
+                      rows=list(reader)
+                      assert len(rows)==expected['total_rows'] and reader.fieldnames==expected['fields']
+                      assert all(None not in row and all(v is not None for v in row.values()) for row in rows)
+                      return rows
+                  allnuts=catalogue('geo/nuts.csv')
+                  # NUTS identifiers are typically EL, EL3, EL30, EL301, not EL_.
+                  isgreek=lambda v:bool(re.fullmatch(r'(?:EL|GR)(?:_?[A-Z0-9]{1,3})?(?:[_-].+)?',v or ''))
+                  nuts=[x for x in allnuts if any(isgreek(x[k]) for k in ('id','gisco_id'))]
+                  assert nuts and len(nuts)<len(allnuts)
+                  index=catalogue('elections/index.csv')
+                  greek=[x for x in index if x['country_code'].strip().upper() in ('EL','GR','GRC') or re.search(r'(?:^|/)(?:EL|GR|GRC)/',x['file_path'])]
+                  assert len(greek)==15 and {Path(x['file_path']).stem for x in greek}==set(events)
+                  ids={x[k] for x in nuts for k in ('id','gisco_id') if x[k]}
+                  parents={x['parent'] for x in laus+special if x['parent']}
+                  missing=sorted(parents-ids-{x['id'] for x in laus+special}-{x['gisco_id'] for x in laus+special})
+                  # Preserve any unresolved identifiers explicitly rather than inventing links.
+                  evidence={'schema':1,'kind':'catalogue_repair_sidecar','batch':'ATLAS-MASTER-TB-106','source':'https://doi.org/10.5281/zenodo.23675575','source_sha256':sha(data),'license':'CC BY 4.0','attribution_path':'docs/atlas-05/blue_db_v2026_2_ATTRIBUTION.md','nuts':nuts,'election_index':greek,'unresolved_parent_ids':missing,'policy':'Original source rows only; no new search rows or inferred geographic links.'}
+                  save(o/'tb106-blue-catalogue-repair.json',evidence)
+                  print('TB106_CATALOGUE_FILTER_PASS',len(nuts),len(greek),'unresolved parents',len(missing))
+          PY
+      - name: Recompute national crosscheck against pinned independent source
+        run: |
+          python - <<'PY'
+          import json,hashlib,zipfile,csv,io,urllib.request
+          from decimal import Decimal
+          from pathlib import Path
+          o=Path('docs/atlas-05')
+          audit=json.loads((o/'tb105-imedd-national-crosscheck.json').read_text())
+          url='https://raw.githubusercontent.com/iMEdD-Lab/open-data/a4e5cf987c15cf79d8741c0f51da01e9f519c169/VOTING_ABSTENTION/parliamentary_elections_data_historical_GR.csv'
+          with urllib.request.urlopen(url,timeout=45) as f:raw=f.read(1_000_001)
+          assert len(raw)<=1_000_000
+          assert hashlib.sha1(('blob '+str(len(raw))+'\0').encode()+raw).hexdigest()==audit['imedd']['blob']
+          table=list(csv.DictReader(io.StringIO(raw.decode('utf-8-sig'))))
+          out=[]
+          for x in json.loads((o/'tb105-blue-db-withheld-evidence.json').read_text())['events']:
+              e=x['event'];rows=x['rows'];old=next(v for v in audit['items'] if v['event']==e)
+              src=table[old['imedd_source_row']]
+              fields={'registered':'Registration (number of people)','turnout':'Total Vote  (number of people)','invalid':'Null votes (number of people)','blank':'Blank votes (number of people)'}
+              n={k:int(Decimal(src[v])) for k,v in fields.items()}
+              b={k:sum(int(r[j]) for r in rows) for j,k in enumerate(fields,2)}
+              b['party_votes']=sum(sum(map(int,r[6:])) for r in rows)
+              delta={k:b[k]-n[k] for k in fields};delta['turnout_plus_blank']=b['turnout']+b['blank']-n['turnout']
+              exact=all(delta[k]==0 for k in ('registered','invalid','blank','turnout_plus_blank'))
+              local_excl=sum(int(r[3])==int(r[4])+sum(map(int,r[6:])) for r in rows)
+              winner_votes=int(Decimal(src['Political party winner - Nº of voters']))
+              party_totals={x['fields'][j]:sum(int(r[j]) for r in rows) for j in range(6,len(x['fields']))}
+              # Compare only the maximum party total, not a guessed party identifier.
+              out.append({'event':e,'rows':len(rows),'raw_sums':b,'independent_national':n,'diagnostic_deltas':delta,'four_field_exact_after_blank_addition':exact,'local_turnout_excludes_blank_identity_rows':local_excl,'largest_party_total':max(party_totals.values()),'imedd_winner_votes':winner_votes,'largest_party_total_delta':max(party_totals.values())-winner_votes})
+          assert {x['event'] for x in out if x['four_field_exact_after_blank_addition']}=={'2019_07','2023_05','2023_06','EU_2019_05'}
+          assert sum(x['rows'] for x in out)==2748
+          (o/'tb106-national-election-audit.json').write_text(json.dumps({'schema':1,'batch':'ATLAS-MASTER-TB-106','source':audit['imedd'],'items':out,'policy':'Diagnostic sums only; national agreement does not certify local allocation or turnout semantics. No raw fields overwritten.'},ensure_ascii=False,indent=2)+'\n')
+          print('TB106_NATIONAL_RECHECK_PASS',len(out),sum(x['four_field_exact_after_blank_addition'] for x in out))
+          PY
+      - name: Record historical fiscal source and rights findings
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          data={'schema':1,'batch':'ATLAS-MASTER-TB-106','policy':'Source discovery only; no unlicensed data retrieval or indexing. Preserve original values and compare coverage, fiscal year, accounting basis, unit, vintage and upstream source before integration.','sources':[
+          {'id':'koutentakis_2025','url':'https://www.sciencedirect.com/science/article/pii/S0147596725000010','coverage':'1833–1939','status':'dataset_reuse_license_not_verified','related_replication':'https://doi.org/10.3886/ICPSR316731.V1','paper':'https://doi.org/10.1093/ereh/heag029','note':'Replication package uses Koutentakis series; verify file inventory and file-level licence before downloading. Central government fiscal-year basis.'},
+          {'id':'imf_fpp','url':'https://www.imf.org/external/datamapper/datasets/FPP','terms':'https://www.imf.org/en/about/copyright-and-terms','status':'bulk_automation_permission_required','note':'Statistical reuse with attribution subject to terms; automated bulk download requires explicit permission. Do not fetch in this workflow.'},
+          {'id':'nbg_historical_fiscal','url':'https://ha.nbg.gr/el/explore/publications/economic-history-of-modern-greek','terms':'https://ha.nbg.gr/el/termsofuse','status':'redistribution_permission_not_verified','note':'Public revenue series 1833–1939; budgeted, collected, arrears. No bulk copying or public redistribution without clearance.'},
+          {'id':'seemhn_existing','url':'https://www.bankofgreece.gr/RelatedDocuments/SEEMHN%20Data%20Volume%202014.pdf','existing_collection':'seemhn_fiscal_trade','note':'GR4_A realized fiscal series overlap, including Prontzas et al.; distinct classification is not independent underlying observation.'}]}
+          Path('docs/atlas-05/tb106-fiscal-source-intake.json').write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n')
+          print('TB106_FISCAL_METADATA_ONLY_PASS')
+          PY
+      - name: Verify unchanged production baseline and publish evidence only
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root=Path('docs/atlas-02')
+          c,s,i=[json.loads((root/x).read_text()) for x in ('collections.json','sources.json','research-intake.json')]
+          assert (sum(x['count'] for x in c['collections']),len(c['collections']),len(s['entries']),len(i['entries']),sum(x['count'] for x in c['collections'] if x['domain']=='press'))==(541492,348,30144,259,30441)
+          for p in Path('docs/atlas-05').glob('tb106-*.json'):json.loads(p.read_text())
+          PY
+          git diff --exit-code -- docs/atlas-02 docs/atlas-05/tb105-blue-db-withheld-evidence.json docs/atlas-05/blue_db_greece_reconciled_tb104.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-05/tb106-blue-catalogue-repair.json docs/atlas-05/tb106-national-election-audit.json docs/atlas-05/tb106-fiscal-source-intake.json
+          git commit -m 'TB106 verified catalogue repair and national reconciliation evidence; fiscal rights gate'
+          git fetch --no-tags origin atlas-0.2-integration
+          test "$(git rev-parse origin/atlas-0.2-integration)" = "$GITHUB_SHA"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+          echo TB106_EVIDENCE_PUBLISHED_PASS
