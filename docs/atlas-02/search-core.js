@@ -40,6 +40,16 @@ function adapt(c,d){
  case "wdi":for(const s of d.series)for(const x of s.observations){const titles={"NE.GDI.TOTL.CD":"Επενδύσεις","NV.IND.MANF.ZS":"Μεταποίηση","FS.AST.PRVT.GD.ZS":"Ιδιωτική πίστωση"};add(s.indicator+":"+x.year,(titles[s.indicator]||s.indicator)+" · "+x.year,(x.value??"μη διαθέσιμο")+" "+s.unit,s.source,{year:x.year,attribution:s.attribution,keywords:[s.indicator,"World Bank οικονομία"]})}break;
  case "sealit":for(const [i,x] of d.relations.entries())add(i,x.predicate.split("#").at(-1),x.subject+" — "+x.object,d.source,{attribution:d.attribution,rights:d.license,keywords:[x.member,x.graph,"ναυτιλία πλοίο SeaLiT"]});break;
  case "eie":for(const x of d.entries)add(x.url,x.title,"Βιογραφικός κατάλογος ΕΙΕ",x.url,{status:x.review_status,attribution:d.attribution,terms:d.terms,keywords:["βουλευτής βιογραφία"]});break;
+ case "press_neologos_alternate_catalogue":{
+  const base="https://www.openarchives.gr/aggregator-openarchives/edm/uoi/000030-123456789_";
+  if(d.schema!==1||d.kind!=="neologos_alternate_catalogue_attestation"||d.whole_issue_count!==null||d.ocr!==null||!Array.isArray(d.items)||d.items.length!==c.count)throw Error("Invalid Neologos catalogue");
+  const seen=new Set();
+  for(const x of d.items){
+   if(!/^\d+$/.test(x.id)||seen.has(x.id)||x.url!==base+x.id||x.family!=="Νεολόγου Εβδομαδιαία Επιθεώρησις"||!Number.isInteger(x.volume)||x.volume<1||!Number.isInteger(x.issue)||x.issue<1||x.year!==null||x.whole_issue_verified!==false||x.fulltext_stored!==false||x.identity_status!=="source_local_not_canonical"||! /^[a-f0-9]{64}$/.test(x.html_sha256))throw Error("Invalid Neologos item");
+   seen.add(x.id);
+   add(x.id,x.family+" — τόμος "+x.volume+" — αρ. "+x.issue,"Καταλογογραφική εγγραφή · άγνωστη χρονολογία · Πλήρες φύλλο μη πιστοποιημένο · OCR μη διαθέσιμο",x.url,{year:null,rights:c.rights,terms:x.url,attribution:"Πανεπιστήμιο Ιωαννίνων / OpenArchives",status:"provider_catalogue_attestation",keywords:["Νεολόγος εφημερίδα περιοδικό τύπος",x.id]});
+  }
+ }break;
  case "press_olympias_periodical_catalogue":{
   const base="https://olympias.lib.uoi.gr/jspui/handle/123456789/";
   if(d.schema!==1||d.kind!=="olympias_periodical_catalogue_attestation"||d.whole_issue_count!==null||d.ocr!==null||!Array.isArray(d.items)||d.items.length!==c.count||d.items.length>6000)throw Error("Invalid Olympias periodical catalogue");
