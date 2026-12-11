@@ -1,0 +1,31 @@
+name: Atlas TB082 Olympias bulk press and fresh OCR acquisition
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb082-olympias.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install beautifulsoup4==4.13.4 Pillow==11.3.0
+      - run: sudo apt-get update -qq && sudo apt-get install -y tesseract-ocr tesseract-ocr-eng poppler-utils
+      - name: Run bounded acquisition and frozen new-family OCR
+        run: |
+          python -m py_compile tools/atlas_05_tb082_olympias.py
+          python tools/atlas_05_tb082_olympias.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb082-olympias-factual-results
+          path: /tmp/tb082/report/*.json
+          retention-days: 7
