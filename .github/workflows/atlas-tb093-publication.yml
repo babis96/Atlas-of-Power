@@ -1,0 +1,73 @@
+name: TB093 bounded factual publication QA
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-tb093-publication.yml']
+permissions:
+  contents: write
+concurrency:
+  group: atlas-tb093-publication
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Validate staged facts and create isolated data commit
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          python -m py_compile tools/atlas_05_tb093_publication.py
+          python tools/atlas_05_tb093_publication.py normalize
+          git add docs/atlas-04/elstat_refugees_1923_table_iv_p38_40_kilkis.json docs/atlas-05/press_amorgos_elia_catalogue_093.json
+          git commit -m 'MASTER TB-093: restore two visual totals and publish 11 source-local catalogue facts'
+      - name: Register and rebuild pinned search index
+        run: |
+          set -euo pipefail
+          python tools/atlas_05_tb093_publication.py register
+          node tools/atlas_04_tb019_prefilter.cjs
+          python tools/atlas_05_tb093_publication.py audit
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json docs/atlas-02/search-prefilter.json docs/atlas-05/tb093-national-after-review.json
+          git commit -m 'MASTER TB-093: integrate registry, prefilter and 64-collection national audit'
+      - name: Search, adapter and exact source registry QA
+        run: |
+          set -euo pipefail
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          node tools/test_atlas_05_tb059_press_verified_adapter.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),a=require('./docs/atlas-02/search-core.js');
+          const r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          assert.equal(r.collections.reduce((s,x)=>s+x.count,0),532565);
+          for(const [id,n] of [['elstat_refugees_1923_table_iv_p38_40_kilkis',323],['press_amorgos_elia_catalogue_093',11]]){
+            const c=r.collections.find(x=>x.id===id),d=JSON.parse(fs.readFileSync('docs/'+c.path)),rows=a.adapt(c,d);
+            assert.equal(rows.length,n);assert.equal(new Set(rows.map(x=>x.id)).size,n);
+          }
+          console.log('TB093_TARGETED_ADAPTER_PASS');
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          python -m unittest -v tools/test_atlas_02_intake.py tools/test_atlas_03_geopolitics.py tools/test_atlas_03_wdi_collect.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-04/release-0.4.json
+      - name: Browser QA
+        run: |
+          set -euo pipefail
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only verified fast-forward to integration branch
+        run: |
+          set -euo pipefail
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git fetch --no-tags origin atlas-0.2-integration
+          test "$(git rev-parse origin/atlas-0.2-integration)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$GITHUB_SHA" HEAD
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+          git rev-parse HEAD
+          echo TB093_PUBLISHED_PASS
