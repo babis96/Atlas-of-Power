@@ -46,6 +46,23 @@ function adapt(c,d){
    add(x.year,"Ελλάδα — DPI πολιτικοί θεσμοί "+x.year,"Αρχικοί κωδικοί πηγής (όχι ερμηνευμένες τιμές) · "+detail,d.source,{year:x.year,attribution:d.attribution,rights:d.license,terms:d.terms,status:"source_local_country_year",keywords:["DPI","political institutions","κυβέρνηση","εκλογές","πολιτικοί θεσμοί","κόμματα",...d.fields]});
   }
  }break;
+ case "parlgov_source_local":{
+  const type=d.kind?.replace("parlgov_",""),keys={party:["party_id"],election:["election_id","party_id"],cabinet:["cabinet_id","party_id"]}[type];
+  if(d.schema!==1||!keys||d.country!=="GRC"||d.license!=="CC0-1.0"||d.doi!=="10.7910/DVN/2VZ5ZC"||!Array.isArray(d.items)||d.items.length!==c.count||!Array.isArray(d.fields)||new Set(d.fields).size!==d.fields.length)throw Error("Invalid ParlGov schema");
+  const seen=new Set();
+  for(const x of d.items){
+   const r=x.raw;
+   if(!r||r.country_name_short!=="GRC"||r.country_id!==41||keys.some(k=>!Number.isInteger(r[k]))||x.id!==keys.map(k=>r[k]).join(":")||seen.has(x.id)||Object.keys(r).length!==d.fields.length||d.fields.some(k=>!Object.prototype.hasOwnProperty.call(r,k)))throw Error("Invalid ParlGov record");
+   seen.add(x.id);
+   const name=r.party_name_short+" — "+(r.party_name||r.party_name_english||"");
+   let label,detail,date=null;
+   if(type==="party"){label="ParlGov · Κόμμα · "+name;detail="Κομματική οικογένεια πηγής: "+(r.family_name??"μη διαθέσιμη")+" · party_id "+r.party_id;}
+   else if(type==="election"){if(!["parliament","ep"].includes(r.election_type))throw Error("Invalid election type");date=r.election_date;label="ParlGov · "+(r.election_type==="ep"?"Ευρωεκλογές":"Βουλευτικές εκλογές")+" · "+date+" · "+name;detail="Ποσοστό: "+(r.vote_share??"μη διαθέσιμο")+" · Έδρες: "+(r.seats??"μη διαθέσιμες")+" · election_id "+r.election_id;}
+   else{if(![0,1].includes(r.cabinet_party)||![0,1].includes(r.prime_minister)||(r.prime_minister&&!r.cabinet_party))throw Error("Invalid cabinet flags");date=r.start_date;label="ParlGov · "+r.cabinet_name+" · "+name;detail=(r.cabinet_party===1?"Κυβερνητική συμμετοχή":"Μη κυβερνητική εγγραφή κόμματος")+" · "+date+" · cabinet_id "+r.cabinet_id;}
+   if(type!=="party"&&(!/^\d{4}-\d{2}-\d{2}$/.test(date)))throw Error("Invalid ParlGov date");
+   add(x.id,label,detail,d.source,{year:date,attribution:d.attribution,rights:d.license,terms:d.terms,status:"source_local_"+type,keywords:[name,r.party_name_english,r.party_name_ascii,"ParlGov","Ελλάδα","κόμματα","εκλογές","κυβέρνηση"]});
+  }
+ }break;
  case "democracy":for(const x of d.observations)add(x.year,"Ελλάδα · Εκλογική δημοκρατία "+x.year,"v2x_polyarchy: "+(x.value??"μη διαθέσιμο"),d.source,{year:x.year,attribution:d.attribution,rights:d.license,keywords:["V-Dem πολιτεία democracy"]});break;
  case "wdi":for(const s of d.series)for(const x of s.observations){const titles={"NE.GDI.TOTL.CD":"Επενδύσεις","NV.IND.MANF.ZS":"Μεταποίηση","FS.AST.PRVT.GD.ZS":"Ιδιωτική πίστωση"};add(s.indicator+":"+x.year,(titles[s.indicator]||s.indicator)+" · "+x.year,(x.value??"μη διαθέσιμο")+" "+s.unit,s.source,{year:x.year,attribution:s.attribution,keywords:[s.indicator,"World Bank οικονομία"]})}break;
  case "sealit":for(const [i,x] of d.relations.entries())add(i,x.predicate.split("#").at(-1),x.subject+" — "+x.object,d.source,{attribution:d.attribution,rights:d.license,keywords:[x.member,x.graph,"ναυτιλία πλοίο SeaLiT"]});break;
