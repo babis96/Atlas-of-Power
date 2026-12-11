@@ -1,4 +1,4 @@
-name: Atlas TB082 Olympias bulk press and fresh OCR acquisition
+name: Atlas TB082 corrected Olympias bulk press and fresh OCR acquisition
 on:
   push:
     branches: [atlas-0.2-integration]
@@ -28,4 +28,5 @@ jobs:
         with:
           name: tb082-olympias-factual-results
           path: /tmp/tb082/report/*.json
+          if-no-files-found: warn
           retention-days: 7
