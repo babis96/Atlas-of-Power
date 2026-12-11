@@ -63,6 +63,21 @@ function adapt(c,d){
    add(x.id,label,detail,d.source,{year:date,attribution:d.attribution,rights:d.license,terms:d.terms,status:"source_local_"+type,keywords:[name,r.party_name_english,r.party_name_ascii,"ParlGov","Ελλάδα","κόμματα","εκλογές","κυβέρνηση"]});
   }
  }break;
+ case "blue_db_local_election":{
+ if(d.schema!==1||d.kind!=="blue_db_local_election"||d.version!=="v2026.2"||d.license!=="CC BY 4.0"||!Array.isArray(d.events))throw Error("Invalid BLUE_DB schema");
+ const seen=new Set(),events=new Set();
+ for(const e of d.events){
+  if(!/^(EU_)?20\d{2}_\d{2}$/.test(e.event)||events.has(e.event)||!Array.isArray(e.fields)||e.fields.slice(0,6).join(",")!=="gisco_id,name,registered,turnout,invalid,blank"||new Set(e.fields).size!==e.fields.length||!Array.isArray(e.rows)||!/^[a-f0-9]{64}$/.test(e.sha256))throw Error("Invalid BLUE_DB event");
+  events.add(e.event);
+  for(const r of e.rows){
+   if(!Array.isArray(r)||r.length!==e.fields.length||typeof r[0]!=="string"||!r[0].startsWith("EL_")||typeof r[1]!=="string"||!r[1]||r.slice(2).some(v=>typeof v!=="string"||!/^\d+$/.test(v)||!Number.isSafeInteger(Number(v)))||Number(r[3])!==r.slice(4).reduce((s,v)=>s+Number(v),0))throw Error("Invalid BLUE_DB row");
+   const id=e.event+":"+r[0];if(seen.has(id))throw Error("Duplicate BLUE_DB row");seen.add(id);
+   const date=e.event.replace(/^EU_/,"").replace("_","-");
+   add(id,"BLUE_DB · "+(e.event.startsWith("EU_")?"Ευρωεκλογές":"Βουλευτικές εκλογές")+" · "+date+" · "+r[1],e.fields.slice(2).map((k,i)=>k+": "+r[i+2]).join(" · "),d.source,{year:date.slice(0,4),attribution:d.attribution,rights:d.license,terms:d.terms,status:"source_local_geographic_election",keywords:["BLUE_DB","Ελλάδα",r[0],r[1],...e.fields.slice(6)]});
+  }
+ }
+ if(seen.size!==c.count)throw Error("BLUE_DB count mismatch");
+}break;
  case "democracy":for(const x of d.observations)add(x.year,"Ελλάδα · Εκλογική δημοκρατία "+x.year,"v2x_polyarchy: "+(x.value??"μη διαθέσιμο"),d.source,{year:x.year,attribution:d.attribution,rights:d.license,keywords:["V-Dem πολιτεία democracy"]});break;
  case "wdi":for(const s of d.series)for(const x of s.observations){const titles={"NE.GDI.TOTL.CD":"Επενδύσεις","NV.IND.MANF.ZS":"Μεταποίηση","FS.AST.PRVT.GD.ZS":"Ιδιωτική πίστωση"};add(s.indicator+":"+x.year,(titles[s.indicator]||s.indicator)+" · "+x.year,(x.value??"μη διαθέσιμο")+" "+s.unit,s.source,{year:x.year,attribution:s.attribution,keywords:[s.indicator,"World Bank οικονομία"]})}break;
  case "sealit":for(const [i,x] of d.relations.entries())add(i,x.predicate.split("#").at(-1),x.subject+" — "+x.object,d.source,{attribution:d.attribution,rights:d.license,keywords:[x.member,x.graph,"ναυτιλία πλοίο SeaLiT"]});break;
