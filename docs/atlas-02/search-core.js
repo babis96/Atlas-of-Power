@@ -36,6 +36,16 @@ function adapt(c,d){
  }
  case "ekt":for(const x of d.records)add(x.uri,x.labels.map(l=>l.value).join(" / "),list(x.types).join(" · "),x.uri,{attribution:d.attribution,rights:d.license,keywords:["οργανισμός","θεσμός"]});break;
  case "economy":for(const x of d.records)add(x.year,"Ελλάδα · ΑΕΠ και πληθυσμός "+x.year,"ΑΕΠ/κάτοικο: "+(x.gdppc??"μη διαθέσιμο")+" · Πληθυσμός (χιλ.): "+(x.population_thousands??"μη διαθέσιμο"),null,{year:x.year,attribution:"Maddison Project Database 2023",rights:d.license,keywords:["GDP population οικονομία δημογραφία"]});break;
+ case "dpi_country_year_raw":{
+  if(d.schema!==1||d.kind!=="dpi_country_year_raw"||d.country!=="Greece"||d.license!=="CC BY 4.0"||!Array.isArray(d.rows)||d.rows.length!==c.count||!Array.isArray(d.fields)||new Set(d.fields).size!==d.fields.length||!(/^[a-f0-9]{64}$/).test(d.source_sha256))throw Error("Invalid DPI schema");
+  const seen=new Set();
+  for(const x of d.rows){
+   if(!Number.isInteger(x.year)||x.year<1975||x.year>2023||seen.has(x.year)||x.raw?.countryname?.toLowerCase()!=="greece"||x.raw?.year!==String(x.year)+"-01-01"||Object.keys(x.raw).length!==d.fields.length||d.fields.some(k=>typeof x.raw[k]!=="string"))throw Error("Invalid DPI row");
+   seen.add(x.year);
+   const detail=d.fields.filter(k=>!["countryname","year"].includes(k)).map(k=>k+": "+(x.raw[k]||"κενό")).join(" · ");
+   add(x.year,"Ελλάδα — DPI πολιτικοί θεσμοί "+x.year,"Αρχικοί κωδικοί πηγής (όχι ερμηνευμένες τιμές) · "+detail,d.source,{year:x.year,attribution:d.attribution,rights:d.license,terms:d.terms,status:"source_local_country_year",keywords:["DPI","political institutions","κυβέρνηση","εκλογές","πολιτικοί θεσμοί","κόμματα",...d.fields]});
+  }
+ }break;
  case "democracy":for(const x of d.observations)add(x.year,"Ελλάδα · Εκλογική δημοκρατία "+x.year,"v2x_polyarchy: "+(x.value??"μη διαθέσιμο"),d.source,{year:x.year,attribution:d.attribution,rights:d.license,keywords:["V-Dem πολιτεία democracy"]});break;
  case "wdi":for(const s of d.series)for(const x of s.observations){const titles={"NE.GDI.TOTL.CD":"Επενδύσεις","NV.IND.MANF.ZS":"Μεταποίηση","FS.AST.PRVT.GD.ZS":"Ιδιωτική πίστωση"};add(s.indicator+":"+x.year,(titles[s.indicator]||s.indicator)+" · "+x.year,(x.value??"μη διαθέσιμο")+" "+s.unit,s.source,{year:x.year,attribution:s.attribution,keywords:[s.indicator,"World Bank οικονομία"]})}break;
  case "sealit":for(const [i,x] of d.relations.entries())add(i,x.predicate.split("#").at(-1),x.subject+" — "+x.object,d.source,{attribution:d.attribution,rights:d.license,keywords:[x.member,x.graph,"ναυτιλία πλοίο SeaLiT"]});break;
