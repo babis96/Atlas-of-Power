@@ -78,6 +78,15 @@ function adapt(c,d){
  }
  if(seen.size!==c.count)throw Error("BLUE_DB count mismatch");
 }break;
+ case "partyfacts_parlgov_source_links":{
+ if(d.schema!==1||d.kind!=="partyfacts_parlgov_source_links"||d.country!=="GRC"||d.license!=="CC0-1.0"||!Array.isArray(d.items)||d.items.length!==c.count)throw Error("Invalid Party Facts schema");
+ const seen=new Set(),pids=new Set();
+ for(const r of d.items){
+  if([r.parlgov_party_id,r.partyfacts_id,r.external_id].some(v=>typeof v!=="string"||!/^\d+$/.test(v))||r.id!==[r.parlgov_party_id,r.partyfacts_id,r.external_id].join(":")||seen.has(r.id)||pids.has(r.parlgov_party_id)||!r.linked_as_reported)throw Error("Invalid Party Facts link");
+  seen.add(r.id);pids.add(r.parlgov_party_id);
+  add(r.id,"Party Facts ↔ ParlGov · "+(r.parlgov_name_short||r.parlgov_name||r.parlgov_party_id),"Αντιστοίχιση της πηγής: ParlGov "+r.parlgov_party_id+" ↔ Party Facts "+r.partyfacts_id+" · external_id "+r.external_id,d.source,{attribution:d.attribution,rights:d.license,terms:d.terms,status:"provider_attested_source_id_link",keywords:["Party Facts","ParlGov","Ελλάδα",r.parlgov_name,r.partyfacts_name,r.partyfacts_name_short]});
+ }
+}break;
  case "democracy":for(const x of d.observations)add(x.year,"Ελλάδα · Εκλογική δημοκρατία "+x.year,"v2x_polyarchy: "+(x.value??"μη διαθέσιμο"),d.source,{year:x.year,attribution:d.attribution,rights:d.license,keywords:["V-Dem πολιτεία democracy"]});break;
  case "wdi":for(const s of d.series)for(const x of s.observations){const titles={"NE.GDI.TOTL.CD":"Επενδύσεις","NV.IND.MANF.ZS":"Μεταποίηση","FS.AST.PRVT.GD.ZS":"Ιδιωτική πίστωση"};add(s.indicator+":"+x.year,(titles[s.indicator]||s.indicator)+" · "+x.year,(x.value??"μη διαθέσιμο")+" "+s.unit,s.source,{year:x.year,attribution:s.attribution,keywords:[s.indicator,"World Bank οικονομία"]})}break;
  case "sealit":for(const [i,x] of d.relations.entries())add(i,x.predicate.split("#").at(-1),x.subject+" — "+x.object,d.source,{attribution:d.attribution,rights:d.license,keywords:[x.member,x.graph,"ναυτιλία πλοίο SeaLiT"]});break;
