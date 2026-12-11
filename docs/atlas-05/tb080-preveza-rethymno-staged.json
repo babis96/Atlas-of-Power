@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "batch": "ATLAS-MASTER-TB-080",
-  "state": "primary_numeric_review_staged_not_indexed",
+  "state": "second_visual_review_numeric_ready",
   "source": {
     "artifact": 16039074910,
     "pdf_sha256": "caff7c2cb72542429d8c014f1e1daabe6b44c52668ddd64609d87c9c0cf93ab8",
@@ -385,7 +385,7 @@
           "kind": "community",
           "rows": [
             [
-              "Βολιώνες",
+              "Βολιόνες",
               7,
               1,
               8
@@ -851,11 +851,11 @@
           "page": 63,
           "printed_page": 42,
           "number": 17,
-          "heading": "Ρουσσοσπήτι",
+          "heading": "Ρουσοσπήτι",
           "kind": "community",
           "rows": [
             [
-              "Ρουσσοσπήτι",
+              "Ρουσοσπήτι",
               6,
               14,
               20
@@ -1017,5 +1017,34 @@
     "total_rows": 11,
     "production_switch": false
   },
-  "policy": "Names provisional monotonic visual readings; second visual name review required before production. Distinct province/municipality/community source-local IDs; no modern identity inference. Printed dash remains null; sex and total not additive. No reproduction of scans."
+  "policy": "Source-local historical observations; names transcribed in monotonic Greek, not modern identity assertions. Printed dashes remain null; sex and total not additive. Municipality and community numbers have separate namespaces. Complete printed prefectures only. No reproduction of scans.",
+  "name_review": {
+    "state": "second_assistant_visual_review_not_independent_human",
+    "resolution_dpi": 350,
+    "edits": [
+      {
+        "code": "AMA",
+        "num": 3,
+        "row": 1,
+        "previous": "Βολιώνες",
+        "value": "Βολιόνες"
+      },
+      {
+        "code": "RET",
+        "num": 17,
+        "row": 0,
+        "previous": "Ρουσσοσπήτι",
+        "value": "Ρουσοσπήτι"
+      },
+      {
+        "code": "RET",
+        "num": 17,
+        "row": 1,
+        "previous": "Ρουσσοσπήτι",
+        "value": "Ρουσοσπήτι"
+      }
+    ],
+    "uncertain_leaf_readings": [],
+    "policy": "Monotonic rendering after two visual passes. No legal identity or modern geographic link asserted. Historical administrative headings transcribed as printed."
+  }
 }
