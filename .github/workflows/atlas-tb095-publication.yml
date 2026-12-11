@@ -1,0 +1,143 @@
+name: TB095 provider catalogue and ALTO QA
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-tb095-publication.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  publish:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb095-primary-source-results
+          run-id: 48721241862
+          github-token: ${{ github.token }}
+          path: /tmp/tb095-evidence
+      - name: Normalize exact provider catalogue supplement
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          python -m py_compile tools/atlas_05_tb095_publication.py
+          python tools/atlas_05_tb095_publication.py normalize
+          node --check docs/atlas-02/search-core.js
+          git add docs/atlas-05/press_onb_greek_supplement_095.json docs/atlas-05/tb095-source-reconciliation.json docs/atlas-02/search-core.js
+          git commit -m 'MASTER TB-095: reconcile 2648 ONB objects and preserve 66 nonoverlapping records'
+          python tools/atlas_05_tb095_publication.py register
+          node tools/atlas_04_tb019_prefilter.cjs
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json docs/atlas-02/search-prefilter.json
+          git commit -m 'MASTER TB-095: integrate provider supplement and regenerate search index'
+      - name: Search, adapter and exact source QA
+        run: |
+          set -euo pipefail
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          node tools/test_atlas_05_tb059_press_verified_adapter.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),a=require('./docs/atlas-02/search-core.js');
+          const r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json')),c=r.collections.find(x=>x.id==='press_onb_greek_supplement_095'),d=JSON.parse(fs.readFileSync('docs/'+c.path)),rows=a.adapt(c,d);
+          assert.equal(rows.length,66);assert.equal(new Set(rows.map(x=>x.id)).size,66);
+          assert.equal(d.items.filter(x=>x.kind==='index').length,60);
+          assert.equal(d.items.filter(x=>x.kind==='issue_catalogue').length,6);
+          assert.equal(d.items.reduce((s,x)=>s+x.page_count,0),904);
+          const bad=structuredClone(d);bad.items[0].fulltext_stored=true;assert.throws(()=>a.adapt(c,bad));
+          assert.equal(r.collections.reduce((s,x)=>s+x.count,0),535213);
+          assert.equal(r.collections.filter(x=>x.domain==='press').reduce((s,x)=>s+x.count,0),30441);
+          console.log('TB095_TARGETED_ADAPTER_PASS');
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          python -m unittest -v tools/test_atlas_02_intake.py tools/test_atlas_03_geopolitics.py tools/test_atlas_03_wdi_collect.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-05/ocr_reference_exclusion_registry_015.json
+      - name: Browser QA
+        run: |
+          set -euo pipefail
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only verified fast-forward
+        run: |
+          set -euo pipefail
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git fetch --no-tags origin atlas-0.2-integration
+          test "$(git rev-parse origin/atlas-0.2-integration)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$GITHUB_SHA" HEAD
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+          git rev-parse HEAD
+          echo TB095_PUBLISHED_PASS
+  alto:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb095-primary-source-results
+          run-id: 48721241862
+          github-token: ${{ github.token }}
+          path: /tmp/tb095-evidence
+      - name: Acquire explicitly linked public-domain ALTO XML
+        run: |
+          python - <<'PY'
+          import sys, re, json, hashlib, time, collections, xml.etree.ElementTree as ET
+          from pathlib import Path
+          sys.path.insert(0,'tools')
+          from atlas_05_tb094_acquisition import get
+          p=Path('/tmp/tb095-evidence');out=Path('tb095-alto');out.mkdir()
+          targets=[]
+          for f in sorted(p.glob('*-manifest.json')):
+              m=json.loads(f.read_text())
+              assert m['rights']=='https://creativecommons.org/publicdomain/mark/1.0/'
+              aid=f.name.removesuffix('-manifest.json')
+              candidates=[]
+              for c in m['items']:
+                  for x in c.get('seeAlso',[]):
+                      if x.get('format')=='application/xml+alto':
+                          assert re.fullmatch(r'https://api.onb.ac.at/rest/v1/ie/[^/]+/file/[A-Za-z0-9]+',x['id'])
+                          candidates.append((aid,c['id'],x['id']))
+              targets.extend(candidates[:2])
+          assert len(targets)<=20
+          rows=[]
+          for n,(aid,canvas,url) in enumerate(targets):
+              r,b=get('alto-'+str(n),url,3_000_000,'application/xml')
+              r.pop('final_url',None);r.update(aid=aid,canvas=canvas,rights='https://creativecommons.org/publicdomain/mark/1.0/')
+              if b:
+                  try:
+                      x=ET.fromstring(b);assert x.tag.split('}')[-1].lower()=='alto'
+                      words=[v.get('CONTENT') for v in x.iter() if v.tag.split('}')[-1]=='String' and v.get('CONTENT')]
+                      r['words']=len(words);r['characters']=sum(map(len,words));r['file']=f'{n:02d}-{aid}.alto.xml'
+                      (out/r['file']).write_bytes(b)
+                      assert hashlib.sha256(b).hexdigest()==r['sha256']
+                  except Exception as e:r['parse_error']=str(e)
+              rows.append(r);time.sleep(.4)
+          assert len({r['url'] for r in rows})==len(rows)
+          report={'schema':1,'artifact_source':16490247712,'targets':len(rows),'valid_alto':sum('file' in x for x in rows),'nonempty_alto':sum(x.get('words',0)>0 for x in rows),'rows':rows,'policy':'Provider OCR only; not visual ground truth; no production OCR registry change.'}
+          (out/'report.json').write_text(json.dumps(report,indent=2,ensure_ascii=False)+'\n')
+          print('TB095_LINKED_ALTO_RESULT',json.dumps({k:v for k,v in report.items() if k!='rows'}))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb095-linked-alto
+          path: tb095-alto/
+          retention-days: 7
+          if-no-files-found: warn
