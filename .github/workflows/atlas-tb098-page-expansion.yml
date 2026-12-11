@@ -1,0 +1,110 @@
+name: TB098 bounded ONB page expansion
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-tb098-page-expansion.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  collect:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover certified TB097 evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/babis96/Atlas-of-Power/actions/artifacts/16510117182/zip > source.zip
+          echo '22d67f582156c49927178ff62f3e08f30a67e54bdca7ab03b351957eeaed5cad  source.zip' | sha256sum -c
+      - name: Reconcile catalogue, preserve seven successes, acquire unseen pages
+        run: |
+          python - <<'PY'
+          import collections, hashlib, json, time, urllib.error, urllib.parse, urllib.request, xml.etree.ElementTree as ET, zipfile
+          from pathlib import Path
+          out=Path('tb098-results');out.mkdir()
+          def save(name,obj):
+              (out/name).write_text(json.dumps(obj,ensure_ascii=False,indent=2,allow_nan=False)+'\n')
+          collections_data=json.loads(Path('docs/atlas-02/collections.json').read_text())['collections']
+          assert len(collections_data)==342 and sum(x['count'] for x in collections_data)==535213
+          catalogue=json.loads(Path('docs/atlas-05/press_europeana_greek_issues_094.json').read_text())['items']
+          index={x['id']:x for x in catalogue}
+          assert len(index)==len(catalogue)==2582
+          with zipfile.ZipFile('source.zip') as z:
+              assert z.testzip() is None
+              rows=json.loads(z.read('manifest-page-links.json'))
+              previous=json.loads(z.read('report.json'))
+          assert len(rows)==len({r['alto_url'] for r in rows})==len({r['canvas_id'] for r in rows})==84
+          prior={s['url']:s for s in previous['samples']}
+          assert len(prior)==10 and sum(s['status']=='alto_xml_verified' for s in prior.values())==7
+          assert set(prior)<= {r['alto_url'] for r in rows}
+          grouped=collections.defaultdict(list)
+          for r in rows:
+              p=urllib.parse.urlsplit(r['alto_url'])
+              assert p.scheme=='https' and p.netloc=='api.onb.ac.at' and p.path.startswith('/rest/v1/ie/')
+              assert r['rights']=='https://creativecommons.org/publicdomain/mark/1.0/'
+              assert r['europeana_issue'] in index
+              grouped[r['aid']].append(r)
+          assert len(grouped)==10
+          for aid,group in grouped.items():
+              assert len({r['europeana_issue'] for r in group})==1
+              assert len(group)==index[group[0]['europeana_issue']]['page_records']
+              assert sorted(r['ordinal'] for r in group)==list(range(1,len(group)+1))
+          # Round-robin across issues; never request any previously attempted URL.
+          queues=[collections.deque(sorted((r for r in g if r['alto_url'] not in prior),key=lambda r:r['ordinal'])) for _,g in sorted(grouped.items())]
+          pending=[]
+          while any(queues):
+              for q in queues:
+                  if q:pending.append(q.popleft())
+          assert len(pending)==74 and not set(prior)&{r['alto_url'] for r in pending}
+          batch=pending[:24]
+          save('previous-certified-report.json',previous)
+          save('manifest-page-links.json',rows)
+          save('selected-unseen-pages.json',batch)
+          results=[];failures=0;started=time.monotonic();stop='batch_complete'
+          for r in batch:
+              if time.monotonic()-started>330:
+                  stop='time_budget';break
+              d={**r,'status':'not_verified'}
+              try:
+                  request=urllib.request.Request(r['alto_url'],headers={'User-Agent':'Atlas-of-Power research; bounded sequential OCR metadata verification','Accept':'application/xml, application/xml+alto, */*'})
+                  with urllib.request.urlopen(request,timeout=15) as res:
+                      assert urllib.parse.urlsplit(res.geturl()).hostname=='api.onb.ac.at'
+                      d['http']=res.status
+                      b=res.read(5_000_001)
+                      assert 0<len(b)<=5_000_000
+                  root=ET.fromstring(b)
+                  assert root.tag.split('}')[-1].lower()=='alto'
+                  words=[x.get('CONTENT') for x in root.iter() if x.tag.split('}')[-1]=='String' and x.get('CONTENT')]
+                  d.update(status='alto_xml_verified',bytes=len(b),sha256=hashlib.sha256(b).hexdigest(),words=len(words),characters=sum(map(len,words)))
+                  failures=0
+              except urllib.error.HTTPError as e:
+                  d.update(http=e.code,error=str(e))
+                  failures+=1
+                  if e.code in (401,403,429,503):
+                      results.append(d);stop='provider_access_or_rate_limit';break
+              except Exception as e:
+                  d['error']=repr(e);failures+=1
+              results.append(d)
+              if failures>=2:
+                  stop='two_consecutive_failures';break
+              time.sleep(3)
+          assert len(results)<=24 and len({r['alto_url'] for r in results})==len(results)
+          assert not set(prior)&{r['alto_url'] for r in results}
+          successes=[r for r in results if r['status']=='alto_xml_verified']
+          for r in successes:
+              assert r['http']==200 and len(r['sha256'])==64 and r['words']>=0 and r['characters']>=0
+          report={'batch':'ATLAS-MASTER-TB-098','prior_artifact_id':16510117182,'prior_artifact_sha256':'22d67f582156c49927178ff62f3e08f30a67e54bdca7ab03b351957eeaed5cad','catalogue_issues_verified':10,'unique_declared_pages':84,'prior_attempted':10,'prior_successful':7,'new_attempted':len(results),'new_successful':len(successes),'cumulative_successful':7+len(successes),'unattempted':74-len(results),'stop_reason':stop,'new_words':sum(r['words'] for r in successes),'new_characters':sum(r['characters'] for r in successes),'policy':'Only factual measurements, URLs and hashes. No OCR text, images, independent transcription accuracy or new searchable record counts. No production publication. No retry of previously attempted pages.'}
+          save('attempts.json',results);save('report.json',report)
+          print('TB098_PAGE_EXPANSION_QA_PASS',json.dumps(report,ensure_ascii=False))
+          PY
+          git diff --exit-code -- docs data
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb098-onb-page-expansion
+          path: tb098-results/
+          retention-days: 7
+          if-no-files-found: warn
