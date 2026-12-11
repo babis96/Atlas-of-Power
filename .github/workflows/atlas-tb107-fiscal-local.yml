@@ -1,0 +1,268 @@
+name: TB107 fiscal source and local election QA
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-tb107-fiscal-local.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: atlas-tb107-fiscal-local
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Preflight and immutable provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor 3a74c99132a1c51ea3594941feb64e3b3b83b152 HEAD
+          gh api repos/babis96/Atlas-of-Power/actions/artifacts/16528570850/zip > /tmp/tb105.zip
+          echo 'fbfc588d30eaf2e7b8edcb9170a86c1c62fe055e0bf9c57b13922ce2b9463163  /tmp/tb105.zip' | sha256sum -c
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          command -v pdftotext
+      - name: Cycle 1 — COW actual codebook, licensing and provenance
+        run: |
+          python - <<'PY'
+          import json,hashlib,zipfile,io,urllib.request,subprocess,re,csv,collections
+          from pathlib import Path
+          o=Path('docs/atlas-05');d=json.loads((o/'tb106c-cow-fiscal-staging.json').read_text())
+          def get(u,n):
+              with urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'Atlas-of-Power bounded noncommercial research'}),timeout=40) as f:b=f.read(n+1)
+              assert 0<len(b)<=n
+              return b
+          raw=get(d['source'],12_000_000);assert hashlib.sha256(raw).hexdigest()==d['archive_sha256']
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              pdf=z.read('NMCv7/NMC_Documentation_v7.pdf');assert hashlib.sha256(pdf).hexdigest()==d['documentation_sha256']
+              Path('/tmp/cow-v7.pdf').write_bytes(pdf)
+              nested=z.read(d['nested_archive']);assert hashlib.sha256(nested).hexdigest()==d['nested_sha256']
+              supplement=z.read('NMCv7/NMC-v7-supplemental.zip')
+          with zipfile.ZipFile(io.BytesIO(nested)) as z:
+              data=z.read(d['file']);assert hashlib.sha256(data).hexdigest()==d['file_sha256']
+              rows=[{k:r[k] for k in ('ccode','year','milex')} for r in csv.DictReader(io.StringIO(data.decode('utf-8-sig'))) if r['ccode']=='350']
+              assert rows==d['rows']
+          txt=subprocess.check_output(['pdftotext','-layout','/tmp/cow-v7.pdf','-'],text=True)
+          flat=' '.join(txt.split()).lower()
+          lines=[]
+          for i,page in enumerate(txt.split('\f'),1):
+              pl=page.splitlines()
+              for j,line in enumerate(pl):
+                  if 'milex' in line.lower() or ('1913' in line and ('pound' in line.lower() or '1816' in line)):
+                      lines.append({'page':i,'context':' '.join(' '.join(pl[max(0,j-1):j+4]).split())[:500]})
+          # Gate publication on the actual v7 documentation, not older editions.
+          split_units=bool(re.search(r'1816.{0,30}1913.{0,150}(?:pounds|sterling)',flat) and re.search(r'1914.{0,120}(?:u\.?s\.?|us|united states).{0,35}dollars',flat))
+          thousand='thousand' in flat
+          missing_codes=sorted({r['milex'] for r in rows if float(r['milex'])<0})
+          faq=get(d['terms'],1_000_000).decode('utf-8',errors='replace')
+          clean=' '.join(re.sub('<[^>]+>',' ',faq).split()).lower()
+          rights='properly cited' in clean and 'cannot charge for access' in clean
+          with zipfile.ZipFile(io.BytesIO(supplement)) as z:
+              inventory=[{'path':x.filename,'bytes':x.file_size} for x in z.infolist() if not x.filename.startswith('__MACOSX')]
+          report={'schema':1,'batch':'TB107','source':d['source'],'codebook_sha256':d['documentation_sha256'],'codebook_relevant_context':lines[:20],'split_units_verified':split_units and thousand,'missing_source_codes':missing_codes,'rights_verified':rights,'rights_url':d['terms'],'supplement_sha256':hashlib.sha256(supplement).hexdigest(),'supplement_inventory':inventory,'raw_rows':len(rows),'nonmissing':sum(float(r['milex'])>=0 for r in rows),'policy':'No interpolation; original source values; estimates and quality flags not independently verified. Do not equate with national-currency SEEMHN defense expenditures or claim independence.'}
+          (o/'tb107-cow-codebook-audit.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
+          print('TB107_COW_CODEBOOK_RESULT',split_units,thousand,rights,missing_codes,len(rows))
+          PY
+          git add docs/atlas-05/tb107-cow-codebook-audit.json
+          git commit -m 'TB107 independently verify COW v7 codebook archive and provider rights'
+      - name: Cycle 2 — stage only eligible numeric observations with separate currency series
+        run: |
+          python - <<'PY'
+          import json,collections
+          from pathlib import Path
+          from decimal import Decimal
+          o=Path('docs/atlas-05');a=json.loads((o/'tb107-cow-codebook-audit.json').read_text());d=json.loads((o/'tb106c-cow-fiscal-staging.json').read_text())
+          rights='Correlates of War: cite dataset and provide access without charge; source-local observations, no commercial access charges'
+          series=[]
+          if a['split_units_verified'] and a['rights_verified'] and a['missing_source_codes']==['-9']:
+              for suffix,unit,low,high in [('GBP','thousand current-year British pounds',1816,1913),('USD','thousand current-year US dollars',1914,2022)]:
+                  rows=[r for r in d['rows'] if low<=int(r['year'])<=high and Decimal(r['milex'])>=0]
+                  obs=[{'year':int(r['year']),'period':r['year'],'value':int(Decimal(r['milex'])) if Decimal(r['milex'])==Decimal(r['milex']).to_integral_value() else float(Decimal(r['milex'])),'raw':r['milex'],'state':'source_record','flag':'source-reported, possibly estimated; nominal; do not aggregate with other currency series'} for r in rows]
+                  assert len(obs)==len({r['year'] for r in obs}) and all(Decimal(str(r['value']))==Decimal(r['raw']) for r in obs)
+                  series.append({'indicator':'COW:NMC7:GRC:MILEX:'+suffix,'title':'COW v7 Greek military expenditure '+suffix,'title_el':'COW v7 — στρατιωτικές δαπάνες Ελλάδας ('+suffix+')','unit':unit,'frequency':'annual','source':d['landing'],'attribution':d['citation'],'rights':rights,'terms':d['terms'],'observations':obs})
+              assert sum(len(s['observations']) for s in series)==177
+          out={'schema':1,'country':'GRC','source_archive_sha256':d['archive_sha256'],'codebook_sha256':d['documentation_sha256'],'series':series,'excluded_source_missing':16,'status':'eligible' if series else 'codebook_gate_not_met','policy':'Source-local nominal military expenditure. No currency conversion; no estimates added; provider series may overlap SIPRI or SEEMHN conceptually.'}
+          (o/'cow_greece_milex_tb107.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n')
+          print('TB107_COW_ELIGIBILITY',out['status'],[len(s['observations']) for s in series])
+          PY
+          git add docs/atlas-05/cow_greece_milex_tb107.json
+          git commit -m 'TB107 segregate COW currency regimes and exclude missing source markers'
+      - name: Cycle 3 — investigate actual local differences and possible alternate code candidates
+        run: |
+          python - <<'PY'
+          import json,csv,io,urllib.request,hashlib,zipfile,collections,re,unicodedata
+          from decimal import Decimal
+          from pathlib import Path
+          o=Path('docs/atlas-05');events={x['event']:x for x in json.loads((o/'tb105-blue-db-withheld-evidence.json').read_text())['events']}
+          prior=json.loads((o/'tb106c-local-audit.json').read_text());tables={}
+          for k,(name,sha) in prior['sources'].items():
+              url='https://raw.githubusercontent.com/iMEdD-Lab/open-data/'+prior['source_commit']+'/VOTING_ABSTENTION/'+name
+              with urllib.request.urlopen(url,timeout=40) as f:b=f.read(2_000_001)
+              assert 0<len(b)<=2_000_000 and hashlib.sha1(('blob '+str(len(b))+'\0').encode()+b).hexdigest()==sha
+              tables[k]=list(csv.DictReader(io.StringIO(b.decode('utf-8-sig'))))
+          def integer(v):
+              try:
+                  d=Decimal(str(v));return int(d) if d.is_finite() and d==d.to_integral_value() else None
+              except Exception:return None
+          def norm(s):
+              s=''.join(c for c in unicodedata.normalize('NFD',s.casefold()) if not unicodedata.combining(c));s=re.sub(r'^δημοσ\s+|^δημος\s+','',s);return re.sub(r'[^\w]+','',s)
+          columns=['Registration (number of people)','Total Vote  (number of people)','Null votes (number of people)','Blank votes (number of people)']
+          results=[]
+          for event,table,year in [('EU_2019_05','eu',2019),('EU_2024_06','eu',2024),('2023_06','national',2023)]:
+              bycode=collections.defaultdict(list);bytuple=collections.defaultdict(list)
+              for r in tables[table]:
+                  if integer(r['Year'])!=year:continue
+                  code=integer(r['Geographical Code']);nums=tuple(integer(r.get(c)) for c in columns)
+                  if code is not None and 0<code<10000:bycode[f'{code:04d}'].append(r)
+                  if None not in nums:bytuple[nums].append(r)
+              diffs=[]
+              for row in events[event]['rows']:
+                  if not re.fullmatch(r'EL_\d{4}',row[0]):continue
+                  k=row[0][3:];candidates=bycode.get(k,[])
+                  if len(candidates)!=1:continue
+                  b=candidates[0];nums=(int(row[2]),int(row[3])+int(row[5]),int(row[4]),int(row[5]));other=tuple(integer(b.get(c)) for c in columns)
+                  if None in other or nums==other:continue
+                  alt=bytuple.get(nums,[]);nm=norm(row[1]);matching=[x for x in alt if norm(x.get('Municipality (name)','') or '')==nm]
+                  diffs.append({'gisco_id':row[0],'blue_name':row[1],'deltas':dict(zip(('registered','turnout_plus_blank','invalid','blank'),[a-b for a,b in zip(nums,other)])),'same_name_at_code':nm==norm(b.get('Municipality (name)','') or ''),'exact_tuple_candidate_count':len(alt),'exact_tuple_and_name_candidate_count':len(matching),'alternative_code_candidates':[integer(x.get('Geographical Code')) for x in matching]})
+              results.append({'event':event,'differences':diffs,'unique_tuple_name_candidates':sum(x['exact_tuple_and_name_candidate_count']==1 for x in diffs),'all_tuple_candidates':sum(x['exact_tuple_candidate_count']>0 for x in diffs)})
+          assert sum(len(x['differences']) for x in results)==84
+          (o/'tb107-local-difference-audit.json').write_text(json.dumps({'schema':1,'source':prior['source_commit'],'source_urls':prior['sources'],'items':results,'policy':'Diagnostic differences and candidate identifiers only. No raw iMEdD rows republished; no automatic identity reassignment.'},ensure_ascii=False,indent=2)+'\n')
+          print('TB107_LOCAL_DIFFERENCES',[(x['event'],len(x['differences']),x['unique_tuple_name_candidates'],x['all_tuple_candidates']) for x in results])
+          PY
+          git add docs/atlas-05/tb107-local-difference-audit.json
+          git commit -m 'TB107 diagnose 84 local mismatches and test alternate municipality candidates'
+      - name: Cycle 4 — bounded SAGE municipal archive for missing election periods
+        run: |
+          python - <<'PY'
+          import urllib.request,zipfile,io,csv,json,hashlib,collections
+          from pathlib import Path
+          o=Path('docs/atlas-05');url='https://storage.googleapis.com/sage-archive/admin_csv/Greece/SAGE_Greece_gadm3_csv.zip'
+          report={'schema':1,'source':url,'citation':'Noah Dasanaike, The Small-Area Global Elections (SAGE) Dataset, Scientific Data (2026), https://doi.org/10.7910/DVN/YGJR1L','landing':'https://sage-elections.com/greece/','status':'not_retrieved','policy':'Schema and aggregate diagnostics only. Municipality polygons may differ from electoral municipality IDs; no unverified join and no new search rows.'}
+          try:
+              with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'Atlas-of-Power bounded research'}),timeout=35) as f:b=f.read(8_000_001)
+              assert 0<len(b)<=8_000_000
+              report['sha256']=hashlib.sha256(b).hexdigest()
+              with zipfile.ZipFile(io.BytesIO(b)) as z:
+                  assert sum(x.file_size for x in z.infolist())<100_000_000 and z.testzip() is None
+                  report['inventory']=[x.filename for x in z.infolist()]
+                  datasets=[]
+                  for x in z.infolist():
+                      if not x.filename.lower().endswith('.csv') or x.filename.startswith('__MACOSX'):continue
+                      raw=z.read(x.filename);reader=csv.DictReader(io.StringIO(raw.decode('utf-8-sig')))
+                      rows=0;counts=collections.Counter();dates=collections.Counter();fields=reader.fieldnames or []
+                      keys=[k for k in fields if k.lower() in ('year','election_year','election_date','date','contest','election_type','election_id','round')]
+                      for row in reader:
+                          rows+=1
+                          if keys:counts[tuple(row.get(k,'') for k in keys)]+=1
+                      datasets.append({'path':x.filename,'sha256':hashlib.sha256(raw).hexdigest(),'fields':fields,'rows':rows,'event_dimensions':keys,'event_counts':[{'key':list(k),'rows':n} for k,n in counts.most_common(100)]})
+                  report.update(status='retrieved_schema_audit',datasets=datasets)
+          except (OSError,ValueError,AssertionError,zipfile.BadZipFile,UnicodeError) as e:report.update(status='access_or_schema_gate_failed',diagnostic=str(e)[:300])
+          (o/'tb107-sage-municipal-intake.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
+          print('TB107_SAGE_RESULT',report['status'],[(d['path'],d['rows'],d['fields']) for d in report.get('datasets',[])])
+          PY
+          git add docs/atlas-05/tb107-sage-municipal-intake.json
+          git commit -m 'TB107 acquire bounded SAGE municipal source and audit election dimensions'
+      - name: Cycle 5 — harvest CC0 National Library fiscal catalogue through published OAI protocol
+        run: |
+          python - <<'PY'
+          import urllib.request,urllib.parse,xml.etree.ElementTree as ET,json,hashlib,re
+          from pathlib import Path
+          o=Path('docs/atlas-05')
+          base='https://digitalcollections.nlg.gr/nlg-repo/'
+          ns={'o':'http://www.openarchives.org/OAI/2.0/','d':'http://purl.org/dc/elements/1.1/'}
+          def get(url):
+              with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'Atlas-of-Power OAI-PMH metadata harvester'}),timeout=20) as f:b=f.read(5_000_001)
+              assert 0<len(b)<=5_000_000
+              return b
+          report={'schema':1,'collection_page':base+'dl/el/browse/2104346/info','terms':base+'dl/el/terms.html','metadata_rights':'CC0 1.0; item-specific content rights not transferred','status':'not_retrieved','diagnostics':[],'records':[]}
+          endpoint=None
+          for u in (base+'oai-pmh',base+'dl/oai-pmh','https://digitalcollections.nlg.gr/oai-pmh'):
+              try:
+                  raw=get(u+'?verb=Identify');t=ET.fromstring(raw)
+                  if t.find('o:Identify',ns) is not None:endpoint=u;break
+                  report['diagnostics'].append({'url':u,'error':'not OAI Identify response'})
+              except (OSError,ValueError,AssertionError,ET.ParseError) as e:report['diagnostics'].append({'url':u,'error':str(e)[:250]})
+          if endpoint:
+              report['endpoint']=endpoint
+              try:
+                  sets=[];token=None
+                  for i in range(10):
+                      q={'verb':'ListSets'} if token is None else {'verb':'ListSets','resumptionToken':token}
+                      raw=get(endpoint+'?'+urllib.parse.urlencode(q));t=ET.fromstring(raw)
+                      for s in t.findall('.//o:set',ns):sets.append({'spec':s.findtext('o:setSpec','',ns),'name':s.findtext('o:setName','',ns)})
+                      token=t.findtext('.//o:resumptionToken','',ns)
+                      if not token:break
+                  report['set_candidates']=[s for s in sets if '2104346' in s['spec'] or 'λογιστ' in s['name'].lower() or 'accounting' in s['name'].lower() or 'accountant' in s['name'].lower()]
+                  candidates=report['set_candidates']
+                  if len(candidates)==1:
+                      token=None;seen=set()
+                      for i in range(30):
+                          q={'verb':'ListRecords','metadataPrefix':'oai_dc','set':candidates[0]['spec']} if token is None else {'verb':'ListRecords','resumptionToken':token}
+                          raw=get(endpoint+'?'+urllib.parse.urlencode(q));t=ET.fromstring(raw)
+                          assert t.find('o:error',ns) is None
+                          for rec in t.findall('.//o:record',ns):
+                              header=rec.find('o:header',ns)
+                              if header.get('status')=='deleted':continue
+                              ident=header.findtext('o:identifier','',ns);assert ident and ident not in seen;seen.add(ident)
+                              dc={k:[x.text or '' for x in rec.findall('.//d:'+k,ns)] for k in ('title','date','identifier','rights','type','creator','publisher','relation','subject')}
+                              assert dc['title']
+                              report['records'].append({'id':ident,'metadata':dc})
+                          token=t.findtext('.//o:resumptionToken','',ns)
+                          if not token:break
+                      report['status']='complete_metadata_harvest' if not token else 'bounded_partial_metadata_harvest'
+                  else:report['status']='set_identity_unresolved'
+              except (OSError,ValueError,AssertionError,ET.ParseError) as e:report['status']='harvest_gate_failed';report['diagnostics'].append({'error':str(e)[:250]})
+          else:report['status']='oai_endpoint_unavailable'
+          report['count']=len(report['records'])
+          (o/'tb107-nlg-fiscal-catalogue.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
+          print('TB107_NLG_RESULT',report['status'],report['count'],report.get('set_candidates'))
+          PY
+          git add docs/atlas-05/tb107-nlg-fiscal-catalogue.json
+          git commit -m 'TB107 harvest bounded CC0 fiscal catalogue metadata without copying scans'
+      - name: Register only verified COW observations and certify integration
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json,subprocess
+          from pathlib import Path
+          root=Path('docs/atlas-02');p=Path('docs/atlas-05/cow_greece_milex_tb107.json')
+          def read(p):return json.loads(p.read_text())
+          def write(p,d):p.write_text(json.dumps(d,ensure_ascii=False,indent=2,allow_nan=False)+'\n')
+          def git(*args):return subprocess.check_output(['git',*args],text=True).strip()
+          c,s,i=[read(root/x) for x in ('collections.json','sources.json','research-intake.json')]
+          assert (sum(x['count'] for x in c['collections']),len(c['collections']),len(s['entries']),len(i['entries']),sum(x['count'] for x in c['collections'] if x['domain']=='press'))==(541492,348,30144,259,30441)
+          d=read(p)
+          if d['status']=='eligible':
+              cid=p.stem;ref=git('rev-parse','HEAD');n=sum(len(x['observations']) for x in d['series']);assert n==177 and len(d['series'])==2
+              assert not any(x['id']==cid or 'cow_greece_milex' in x['id'] for x in c['collections'])
+              rights=d['series'][0]['rights'];url=d['series'][0]['source'];label='Correlates of War v7 — στρατιωτικές δαπάνες Ελλάδας'
+              c['collections'].append(dict(id=cid,label=label,path=str(p).removeprefix('docs/'),adapter='external_economics',domain='economic',commit=ref,blob=git('rev-parse',ref+':'+str(p)),rights=rights,count=n,unit='source-local annual numeric observations',origin_path=str(p)))
+              for x in d['series']:s['entries'].append(dict(id=cid+':'+x['indicator'],collection=cid,url=x['source'],rights=x['rights'],terms=x['terms'],kind='source_local_series'))
+              s['counts'][cid]=2
+              i['entries'].append(dict(id='cow-greece-milex-tb107',title=label,url=url,domain='economic',coverage='1828–2022 source coverage, nonmissing observations only',status='integrated',rights=rights,scope=d['policy'],collection=cid,provenance=dict(type='pinned_source_archive',batch='ATLAS-MASTER-TB-107'),retrieval='Source archive and actual v7 codebook verified',evidence=dict(rows=n,data_commit=ref,codebook_sha256=d['codebook_sha256'])))
+              for name,obj in zip(('collections.json','sources.json','research-intake.json'),(c,s,i)):write(root/name,obj)
+          print('TB107_BASELINE',sum(x['count'] for x in c['collections']),len(c['collections']),len(s['entries']),len(i['entries']),30441)
+          PY
+          if ! git diff --quiet -- docs/atlas-02; then
+            node tools/atlas_04_tb019_prefilter.cjs
+            git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json docs/atlas-02/search-prefilter.json
+            git commit -m 'TB107 integrate verified COW source-local observations with distinct currency regimes'
+          fi
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs > /tmp/tb107-search.log
+          tail -n 4 /tmp/tb107-search.log
+          python tools/atlas_research_intake.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- docs/atlas-05/tb105-blue-db-withheld-evidence.json docs/atlas-05/blue_db_greece_reconciled_tb104.json docs/atlas-05/tb106c-cow-fiscal-staging.json
+          git fetch --no-tags origin atlas-0.2-integration
+          test "$(git rev-parse origin/atlas-0.2-integration)" = "$GITHUB_SHA"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+          echo TB107_PUBLISHED_PASS
