@@ -105,3 +105,55 @@ class IntakeQA(unittest.TestCase):
                 total += n
         self.assertEqual(total, 339)
         print("TB115_FISCAL_339_BLOB_AND_RAW_PASS")
+
+
+    def test_tb116_maddison_staged_integrity(self):
+        import hashlib
+        import re
+        from decimal import Decimal
+        path = pathlib.Path("docs/atlas-05/tb115-maddison-grc-source.json")
+        payload = path.read_bytes()
+        blob = hashlib.sha1(("blob %d" % len(payload)).encode("ascii") + b"\0" + payload).hexdigest()
+        self.assertEqual(blob, "b327cd012ca79ffec276752c944e02f58581a715")
+        doc = json.loads(payload)
+        self.assertEqual(doc["country"], "GRC")
+        self.assertEqual(doc["source"]["doi"], "https://doi.org/10.34894/INZBF2")
+        self.assertEqual(doc["rights"]["license"], "CC BY 4.0")
+        self.assertTrue(doc["rights"]["attribution"])
+        self.assertEqual({r["cell"] for r in doc["rights"]["greek_source_sheet"]}, {"C82", "C83"})
+        rows = doc["rows"]
+        years = [r["year"] for r in rows]
+        self.assertEqual(len(years), 208)
+        self.assertEqual(years, sorted(set(years)))
+        self.assertEqual((years[0], years[-1]), (1, 2022))
+        keys = set()
+        counts = {"gdp_per_capita_raw": 0, "population_thousands_raw": 0}
+        modern = dict.fromkeys(counts, 0)
+        for row in rows:
+            self.assertIsInstance(row["year"], int)
+            self.assertRegex(row["year_cell"], r"^D[1-9][0-9]*$")
+            suffix = row["year_cell"][1:]
+            for key, column, cell_key in (
+                ("gdp_per_capita_raw", "E", "gdp_per_capita_cell"),
+                ("population_thousands_raw", "F", "population_cell"),
+            ):
+                self.assertEqual(row[cell_key], column + suffix)
+                raw = row[key]
+                if raw is None:
+                    continue
+                self.assertIsInstance(raw, str)
+                value = Decimal(raw)
+                self.assertTrue(value.is_finite() and value > 0)
+                identity = (row["year"], key)
+                self.assertNotIn(identity, keys)
+                keys.add(identity)
+                counts[key] += 1
+                modern[key] += int(row["year"] >= 1821)
+        self.assertEqual(counts, {"gdp_per_capita_raw": 191, "population_thousands_raw": 208})
+        self.assertEqual(modern, {"gdp_per_capita_raw": 190, "population_thousands_raw": 202})
+        self.assertEqual(len(keys), 399)
+        self.assertEqual(sum(r["year"] >= 1821 for r in rows), 202)
+        self.assertEqual(doc["qa"]["production_rows_published"], 0)
+        self.assertEqual(doc["qa"]["comparison_differences_after_documented_rounding"], 0)
+        self.assertEqual(doc["status"], "retrieved_verified_source_values_staged_not_indexed")
+        print("TB116_MADDISON_399_STAGED_RAW_AND_COORDINATES_PASS")
