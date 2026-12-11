@@ -1,0 +1,3 @@
+# TB119 research and analytical expansion
+
+This work extends the 0.6 pilot with a distinct institutional graph, source-local evidence list, explicit undated/lower-bound filter, geopolitical relationship-type filtering, and a two-record NATO research sidecar. Institutional names are not merged across namespaces. NATO's military command structure and treaty membership are distinct. The new events are research-sidecar records, not new indexed collections. Fiscal audit records unresolved rights and nonadditive measures; no production data changed. Existing QA extended for both Node and mobile browser. This is a staged candidate until CI and the integration branch head confirm publication.

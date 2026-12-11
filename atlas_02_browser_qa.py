@@ -164,5 +164,25 @@ class Atlas02Browser(unittest.TestCase):
         self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
         print("TB118_ATLAS06_MOBILE_ANALYSIS_PASS",flush=True)
 
+
+    def test_tb119_institution_geo(self):
+        self.page.locator('a[href="../atlas-06/"]').click()
+        self.page.wait_for_function("!document.querySelector('#run').disabled")
+        self.page.locator("#a").fill("1821")
+        self.page.locator("#b").fill("2026")
+        self.page.locator("#run").click()
+        self.assertIn("1928",self.page.locator("#institution-edges").inner_text())
+        self.page.locator("#institution").select_option("development_finance:ate")
+        self.assertEqual(self.page.locator("#institution-edges article").count(),0)
+        self.page.locator("#undated").check()
+        self.assertEqual(self.page.locator("#institution-edges article").count(),2)
+        self.page.locator("#geo-predicate").select_option("military_command_reintegration")
+        self.assertEqual(self.page.locator("#geo article").count(),1)
+        self.assertIn("1980-10-20",self.page.locator("#geo").inner_text())
+        self.assertIn("research_sidecar_not_indexed",self.page.locator("#geo").inner_text())
+        self.assertEqual(self.page.locator("#geo a").count(),3)
+        self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+        print("TB119_INSTITUTION_GEO_MOBILE_PASS",flush=True)
+
 if __name__=="__main__":
     unittest.main()

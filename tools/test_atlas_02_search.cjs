@@ -271,3 +271,15 @@ if(fs.existsSync(path.join(root,"atlas-02/search-prefilter.json"))){
  assert.ok(a.press(p,1821,1821).length>0);assert.equal(a.press(p,1941,1974).length,0);
  console.log("TB118_ATLAS06_ANALYSIS_CORE_PASS");
 }
+
+{
+ const a=require("../docs/atlas-06/analysis-core.js"),read=p=>JSON.parse(fs.readFileSync(path.join(root,p),"utf8")),i=read("institutional-relation-graph.json"),g=read("atlas-03/geopolitics.json"),x=read("atlas-06/tb119-nato-context.json");
+ assert.equal(i.nodes.length,31);assert.equal(i.edges.length,19);
+ const n=a.institutional(i,"finance_maritime:nbg",1821,2026);assert.equal(n.rows.length,5);assert.ok(n.rows.some(r=>r.year===1928&&r.object==="finance_maritime:bog"));assert.ok(n.rows.every(r=>r.sources.length));
+ const u=a.institutional(i,"development_finance:ate",1821,2026);assert.equal(u.rows.length,0);assert.equal(u.excluded.undated,2);
+ assert.equal(a.institutional(i,"development_finance:ate",1821,2026,true).rows.length,2);
+ assert.equal(a.geoEvidence(g,x,1974,1974,"military_command_withdrawal")[0].start,"1974-08-14");
+ assert.equal(a.geoEvidence(g,x,1980,1980,"military_command_reintegration")[0].publication,"research_sidecar_not_indexed");
+ assert.equal(g.records.length,75);
+ console.log("TB119_INSTITUTION_GEO_EVIDENCE_PASS");
+}

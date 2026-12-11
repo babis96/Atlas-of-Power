@@ -7,5 +7,20 @@
  function geo(doc,a,b){validYears(a,b);return doc.records.flatMap(c=>{const w=windowOf(c);if(!w||w.range[1]<a||w.range[0]>b)return [];if(!doc.sources[c.source])throw Error("Broken geo evidence");return [{...c,sourceUrl:doc.sources[c.source],basis:w.basis,range:w.range}]}).sort((a,b)=>a.range[0]-b.range[0]||a.id.localeCompare(b.id))}
  function compare(series,a,b){validYears(a,b);if(!Array.isArray(series)||series.length<1||series.length>2||series.some(s=>!s.unit||!s.source)||new Set(series.map(s=>s.unit)).size!==1)throw Error("Choose compatible units");const maps=series.map(s=>{const m=new Map();for(const o of s.observations){if(!Number.isInteger(o.year)||m.has(o.year)||o.period&&o.period!==String(o.year))throw Error("Not unique annual observations");m.set(o.year,{value:typeof o.value==="number"&&Number.isFinite(o.value)?o.value:null,state:o.state??"unspecified",flag:o.flag??null,raw:o.raw??null})}return m});const years=[...new Set(maps.flatMap(m=>[...m.keys()]))].filter(y=>y>=a&&y<=b).sort((a,b)=>a-b);return {unit:series[0].unit,years,rows:years.map(year=>({year,values:maps.map(m=>m.get(year)??{value:null,state:"absent",flag:null,raw:null})})),series:series.map(s=>({indicator:s.indicator,title:s.title,source:s.source,unit:s.unit}))}}
  function press(doc,a,b){validYears(a,b);return doc.items.filter(x=>{const w=yearRange(x.date_as_catalogued);return w&&w[0]>=a&&w[0]<=b}).map(x=>({id:x.id,title:x.title_el??x.title_as_catalogued,date:x.date_as_catalogued,url:x.url,verified:x.whole_issue_verified===true})).sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id))}
- return {yearRange,windowOf,historical,geo,compare,press};
+
+ function institutional(doc,id,a,b,includeUndated=false){
+  validYears(a,b);const ns=new Map(doc.nodes.map(n=>[n.id,n]));if(ns.size!==doc.nodes.length||!ns.has(id))throw Error("Unknown institutional identifier");
+  const rows=[],excluded={undated:0,outside:0};const seen=new Set();
+  for(const e of doc.edges){if(seen.has(e.id)||!ns.has(e.subject)||!ns.has(e.object)||!e.sources?.length||e.sources.some(x=>!/^https?:\/\//.test(x)))throw Error("Invalid institutional evidence");seen.add(e.id);
+   if(e.subject!==id&&e.object!==id)continue;
+   if(e.year==null){if(!includeUndated){excluded.undated++;continue}}else if(!Number.isInteger(e.year)||e.year<a||e.year>b){excluded.outside++;continue}
+   rows.push({...e,subjectLabel:ns.get(e.subject).label,objectLabel:ns.get(e.object).label,temporalBasis:e.year!=null?"source_year":e.not_before!=null?"lower_bound_only":"undated",status:"source_local_relation_not_identity_join"});
+  }
+  return {rows,excluded};
+ }
+ function geoEvidence(base,supplement,a,b,predicate=""){
+  const old=new Set(base.records.map(r=>r.id));if(old.size!==base.records.length||supplement.records.some(r=>old.has(r.id)))throw Error("Duplicate geopolitical identifier");
+  return [...geo(base,a,b).map(r=>({...r,publication:"indexed"})),...geo(supplement,a,b).map(r=>({...r,publication:"research_sidecar_not_indexed"}))].filter(r=>!predicate||r.predicate===predicate).sort((a,b)=>a.range[0]-b.range[0]||a.id.localeCompare(b.id));
+ }
+ return {yearRange,windowOf,historical,geo,compare,press,institutional,geoEvidence};
 });

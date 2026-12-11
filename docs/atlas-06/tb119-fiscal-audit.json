@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "batch": "TB119",
+  "policy": "Research audit only; no numeric production registration. No source prose or raw third-party data republished.",
+  "oecd": {
+    "source_local_rows": 1173,
+    "semantic_exact_key_candidates": 0,
+    "comparison_scope": "Seven pinned Greek source tables; code or total, sector, exact unit string, year, without unit conversion. No claim of semantic equivalence; rights of contributing providers remain unresolved.",
+    "rights": [
+      "https://www.oecd.org/en/about/oecd-open-by-default-policy.html",
+      "https://www.oecd.org/en/publications/revenue-statistics-2026_a8a96038-en/full-report.html"
+    ],
+    "decision": "withheld pending contributor-specific terms and unit-normalized semantic overlap"
+  },
+  "sdds": {
+    "rows": 53,
+    "groups": {
+      "GG_FIN": 18,
+      "CG_ANNUAL": 20,
+      "STATE_DEBT": 12,
+      "CG_MONTHLY": 3
+    },
+    "producer_metadata": [
+      "https://www.statistics.gr/sdds/",
+      "https://dsbb.imf.org/sdds/dqaf-base/country/GRC/category/CGD00",
+      "https://minfin.gov.gr/en/fiscal-policy/budget/sdds/",
+      "https://www.bankofgreece.gr/en/statistics/sdds"
+    ],
+    "decision": "Multiple producers; central debt accounting PDMA and Bank of Greece; guarantees Ministry of Finance. No blanket redistribution; per-series mapping and rights required."
+  },
+  "bocboe": {
+    "source": "https://www.bankofcanada.ca/valet/observations/group/DEBT_2026/csv",
+    "sha256": "7b6e696aa9b943a6a1fec17847843980fc5fd169e0ecec84d0fffb2cde5912e3",
+    "rows": 66,
+    "nonblank_cells": 45,
+    "nonblank_years": 21,
+    "fields": {
+      "DEBT_TOTAL_2026": 10,
+      "DEBT_TOTAL_DEBT_2026": 10,
+      "DEBT_IMF_2026": 1,
+      "DEBT_OTHER_OFFICIAL_CREDITORS_2026": 2,
+      "DEBT_FC_BONDS_2026": 7,
+      "DEBT_FISCAL_ARREARS_2026": 15
+    },
+    "candidate_nonduplicate_cells": 35,
+    "terms": "https://www.bankofcanada.ca/terms/",
+    "methodology": "https://www.bankofcanada.ca/2023/07/technical-report-124/",
+    "decision": "Source compilation and its official terms verified; ten total/total-debt paired values require exact raw equality audit; do not aggregate totals, components or arrears. Third-party exception retained; no blank-to-zero or new indexed numeric values."
+  }
+}
