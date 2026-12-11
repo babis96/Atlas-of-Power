@@ -1,0 +1,193 @@
+name: TB104 BLUE_DB gated integration and Party Facts archive repair
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-tb104-blue-partyfacts.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  blue:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Recover pinned source artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/babis96/Atlas-of-Power/actions/artifacts/16512465732/zip > /tmp/tb104.zip
+          echo 'c20dfebd381bd45e680daf1f2415d429b4acf1f562c9fde00a2a86c68be7a99a  /tmp/tb104.zip' | sha256sum -c
+      - name: Preserve exact reconciled election files with attribution and explicit exclusion audit
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          python - <<'PY'
+          import json,hashlib,csv,io,zipfile,re
+          from pathlib import Path
+          o=Path('docs/atlas-05');root=Path('docs/atlas-02')
+          def read(p):return json.loads(p.read_text())
+          def write(p,x):p.write_text(json.dumps(x,ensure_ascii=False,indent=2,allow_nan=False)+'\n')
+          c,s,i=[read(root/x) for x in ('collections.json','sources.json','research-intake.json')]
+          assert (sum(x['count'] for x in c['collections']),len(c['collections']),len(s['entries']),len(i['entries']))==(535695,346,24347,257)
+          assert not any('blue_db' in x['id'] for x in c['collections'])
+          with zipfile.ZipFile('/tmp/tb104.zip') as z:
+              assert z.testzip() is None
+              q=json.loads(z.read('report.json'))['sources']['blue_db']
+              assert q['status']=='archive_verified' and q['provider_checksum_pass'] and q['license']=='cc-by-4.0' and q['version']=='v2026.2'
+              assert q['sha256']=='5e76e0c33343ecde3fad96497aacdd1a7a490d8be70514b04c8123eb6749eebf'
+              attr=z.read('blue-db-ATTRIBUTION.md')
+              assert hashlib.sha256(attr).hexdigest()==q['attribution_sha256']=='3aa7168089ddf83b6305ea5592e0a0097e6b208db10cad54054751902a2466e6'
+              assert 'Greece' in attr.decode()
+              events=[];audit=[];codes=set();headers=set()
+              for f in q['greek_path_candidates']:
+                  b=z.read(f['artifact_name']);assert hashlib.sha256(b).hexdigest()==f['sha256']
+                  event=f['name'].split('/')[-1].removesuffix('.csv')
+                  assert re.fullmatch(r'(EU_)?20\d{2}_\d{2}',event)
+                  reader=csv.reader(io.StringIO(b.decode('utf-8-sig')));fields=next(reader);rows=list(reader)
+                  assert fields[:6]==['gisco_id','name','registered','turnout','invalid','blank'] and len(fields)==len(set(fields))
+                  assert len(rows)==len({r[0] for r in rows})
+                  assert all(len(r)==len(fields) and r[0].startswith('EL_') and r[1] and all(re.fullmatch(r'[0-9]+',v) for v in r[2:]) for r in rows)
+                  deltas=[int(r[3])-sum(int(v) for v in r[4:]) for r in rows]
+                  mismatch=sum(d!=0 for d in deltas)
+                  audit.append(dict(event=event,rows=len(rows),reconciled=len(rows)-mismatch,unreconciled=mismatch,delta_min=min(deltas),delta_max=max(deltas),sha256=f['sha256'],source_path=f['name'],published=mismatch==0))
+                  codes.update(r[0] for r in rows);headers.update(fields[6:])
+                  if mismatch==0:events.append(dict(event=event,fields=fields,rows=rows,source_path=f['name'],sha256=f['sha256']))
+          assert len(audit)==15 and sum(x['rows'] for x in audit)==8501 and sum(x['reconciled'] for x in audit)==5789 and len(codes)==1406 and len(headers)==141
+          assert len(events)==9 and sum(len(x['rows']) for x in events)==5753
+          assert len({(e['event'],r[0]) for e in events for r in e['rows']})==5753
+          attr_path=o/'blue_db_v2026_2_ATTRIBUTION.md';attr_path.write_bytes(attr)
+          attribution='Data: BLUE_DB (Hublet & Chiecchio 2026), https://doi.org/10.5281/zenodo.21434111, CC BY 4.0, modified from official sources listed in ATTRIBUTION.md. Contains Parliamentary information licensed under the Open Parliament Licence v3.0 and public sector information licensed under the Open Government Licence.'
+          write(o/'blue_db_greece_reconciled_tb104.json',dict(schema=1,kind='blue_db_local_election',version='v2026.2',source='https://doi.org/10.5281/zenodo.23675575',license='CC BY 4.0',terms='https://creativecommons.org/licenses/by/4.0/',attribution=attribution,attribution_path='docs/atlas-05/blue_db_v2026_2_ATTRIBUTION.md',source_sha256=q['sha256'],artifact_id=16512465732,events=events,policy='Exact source CSV strings, grouped by source election and geographic code; no canonical municipality or party identity, no geometry, no national totals, no inference of turnout formula beyond explicit arithmetic check. Six event files withheld pending source codebook review. Distinct from ParlGov national results.'))
+          write(o/'tb104-blue-db-audit.json',dict(schema=1,artifact_id=16512465732,artifact_sha256='c20dfebd381bd45e680daf1f2415d429b4acf1f562c9fde00a2a86c68be7a99a',events=audit,total_rows=8501,reconciled_rows=5789,staged_for_publication=5753,withheld_rows=2748,policy='Unreconciled is an arithmetic diagnostic, not a finding of erroneous source data; withhold whole affected files. Shared geographic and party catalogues not present in artifact.'))
+          core=root/'search-core.js';old=core.read_text();marker=' case "democracy":';assert old.count(marker)==1
+          adapter=r''' case "blue_db_local_election":{
+           if(d.schema!==1||d.kind!=="blue_db_local_election"||d.version!=="v2026.2"||d.license!=="CC BY 4.0"||!Array.isArray(d.events))throw Error("Invalid BLUE_DB schema");
+           const seen=new Set(),events=new Set();
+           for(const e of d.events){
+            if(!/^(EU_)?20\d{2}_\d{2}$/.test(e.event)||events.has(e.event)||!Array.isArray(e.fields)||e.fields.slice(0,6).join(",")!=="gisco_id,name,registered,turnout,invalid,blank"||new Set(e.fields).size!==e.fields.length||!Array.isArray(e.rows)||!/^[a-f0-9]{64}$/.test(e.sha256))throw Error("Invalid BLUE_DB event");
+            events.add(e.event);
+            for(const r of e.rows){
+             if(!Array.isArray(r)||r.length!==e.fields.length||typeof r[0]!=="string"||!r[0].startsWith("EL_")||typeof r[1]!=="string"||!r[1]||r.slice(2).some(v=>typeof v!=="string"||!/^\d+$/.test(v)||!Number.isSafeInteger(Number(v)))||Number(r[3])!==r.slice(4).reduce((s,v)=>s+Number(v),0))throw Error("Invalid BLUE_DB row");
+             const id=e.event+":"+r[0];if(seen.has(id))throw Error("Duplicate BLUE_DB row");seen.add(id);
+             const date=e.event.replace(/^EU_/,"").replace("_","-");
+             add(id,"BLUE_DB · "+(e.event.startsWith("EU_")?"Ευρωεκλογές":"Βουλευτικές εκλογές")+" · "+date+" · "+r[1],e.fields.slice(2).map((k,i)=>k+": "+r[i+2]).join(" · "),d.source,{year:date.slice(0,4),attribution:d.attribution,rights:d.license,terms:d.terms,status:"source_local_geographic_election",keywords:["BLUE_DB","Ελλάδα",r[0],r[1],...e.fields.slice(6)]});
+            }
+           }
+           if(seen.size!==c.count)throw Error("BLUE_DB count mismatch");
+          }break;
+          '''
+          core.write_text(old.replace(marker,adapter+marker))
+          print('TB104_BLUE_SOURCE_QA_PASS',5753,2748)
+          PY
+          node --check docs/atlas-02/search-core.js
+          git add docs/atlas-05/blue_db_greece_reconciled_tb104.json docs/atlas-05/blue_db_v2026_2_ATTRIBUTION.md docs/atlas-05/tb104-blue-db-audit.json docs/atlas-02/search-core.js
+          git commit -m 'TB104 preserve nine reconciled Greek BLUE_DB election files and exclusion audit'
+          python - <<'PY'
+          import json,subprocess
+          from pathlib import Path
+          root=Path('docs/atlas-02');p=Path('docs/atlas-05/blue_db_greece_reconciled_tb104.json')
+          def read(p):return json.loads(p.read_text())
+          def write(p,x):p.write_text(json.dumps(x,ensure_ascii=False,indent=2,allow_nan=False)+'\n')
+          def git(*args):return subprocess.check_output(['git',*args],text=True).strip()
+          c,s,i=[read(root/x) for x in ('collections.json','sources.json','research-intake.json')]
+          d=read(p);ref=git('rev-parse','HEAD');cid=p.stem;n=5753;label='BLUE_DB v2026.2 — Ελλάδα: εκλογικά αποτελέσματα ανά γεωγραφική μονάδα'
+          c['collections'].append(dict(id=cid,label=label,path=str(p).removeprefix('docs/'),adapter='blue_db_local_election',domain='political',commit=ref,blob=git('rev-parse',ref+':'+str(p)),rights=d['license'],count=n,unit='source-local election-geographic-unit rows',origin_path=str(p)))
+          for e in d['events']:
+              for r in e['rows']:s['entries'].append(dict(id=cid+':'+e['event']+':'+r[0],collection=cid,url=d['source'],rights=d['license'],terms=d['terms'],kind='source_local_geographic_election'))
+          s['counts'][cid]=n
+          i['entries'].append(dict(id='blue-db-greece-reconciled-tb104',title=label,url=d['source'],domain='political',coverage='2004–2015, nine selected events',status='integrated',rights=d['license'],scope=d['policy'],collection=cid,provenance=dict(type='pinned_zenodo_archive',batch='ATLAS-MASTER-TB-104'),retrieval='Official archive checksum and Greek CSV hashes verified; exact source strings; full attribution retained',evidence=dict(rows=n,data_commit=ref,artifact_id=16512465732,source_sha256=d['source_sha256'])))
+          assert (len(c['collections']),sum(x['count'] for x in c['collections']),len(s['entries']),len({x['id'] for x in s['entries']}),len(i['entries']))==(347,541448,30100,30100,258)
+          for name,obj in zip(('collections.json','sources.json','research-intake.json'),(c,s,i)):write(root/name,obj)
+          PY
+          node tools/atlas_04_tb019_prefilter.cjs
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json docs/atlas-02/search-prefilter.json
+          git commit -m 'TB104 index 5753 source-local geographic election rows'
+      - name: Full adapter and browser QA
+        run: |
+          set -euo pipefail
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          node tools/test_atlas_05_tb059_press_verified_adapter.cjs
+          node - <<'JS'
+          const fs=require('fs'),assert=require('assert/strict'),a=require('./docs/atlas-02/search-core.js'),r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json')),c=r.collections.find(x=>x.id==='blue_db_greece_reconciled_tb104'),d=JSON.parse(fs.readFileSync('docs/'+c.path)),rows=a.adapt(c,d);
+          assert.equal(rows.length,5753);assert.equal(new Set(rows.map(x=>x.id)).size,5753);
+          const bad=structuredClone(d);bad.events[0].rows[0][3]="0";assert.throws(()=>a.adapt(c,bad));
+          assert.equal(r.collections.reduce((s,x)=>s+x.count,0),541448);assert.equal(r.collections.filter(x=>x.domain==='press').reduce((s,x)=>s+x.count,0),30441);
+          console.log('TB104_BLUE_ADAPTER_PASS');
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          python -m unittest -v tools/test_atlas_02_intake.py tools/test_atlas_03_geopolitics.py tools/test_atlas_03_wdi_collect.py
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-05/parlgov_greece_party_tb102.json docs/atlas-05/parlgov_greece_election_tb102.json docs/atlas-05/parlgov_greece_cabinet_tb102.json
+      - name: Publish only QA-certified fast-forward
+        run: |
+          set -euo pipefail
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git fetch --no-tags origin atlas-0.2-integration
+          test "$(git rev-parse origin/atlas-0.2-integration)" = "$GITHUB_SHA"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+          echo TB104_BLUE_PUBLISHED_PASS
+  partyfacts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - name: Acquire alternate archived original CSV bundle and audit source IDs
+        run: |
+          python - <<'PY'
+          import json,hashlib,csv,io,zipfile,urllib.request,collections
+          from pathlib import Path,PurePosixPath
+          out=Path('tb104-partyfacts');out.mkdir()
+          def save(n,x):(out/n).write_text(json.dumps(x,ensure_ascii=False,indent=2,allow_nan=False)+'\n')
+          r={'batch':'ATLAS-MASTER-TB-104','doi':'10.7910/DVN/TJINLQ','version':'1.1','license':'CC0-1.0','source_file_id':7675614,'url':'https://dataverse.harvard.edu/api/access/datafile/7675614','policy':'Alternate official archived bundle, not failed ingested TAB. Exact source ID links only; no external dataset rows published.'}
+          try:
+              with urllib.request.urlopen(urllib.request.Request(r['url'],headers={'User-Agent':'Atlas-of-Power research source verification'}),timeout=60) as f:
+                  b=f.read(20_000_001);assert f.status==200
+              r.update(bytes=len(b),sha256=hashlib.sha256(b).hexdigest(),md5=hashlib.md5(b).hexdigest())
+              assert len(b)==7786795 and r['md5']=='fa1f8360c63615f40dc516cf5f23198b'
+              with zipfile.ZipFile(io.BytesIO(b)) as z:
+                  inv=[{'name':x.filename,'bytes':x.file_size} for x in z.infolist() if not x.is_dir()]
+                  save('inventory.json',inv)
+                  sets={}
+                  for k in ('core','external'):
+                      candidates=[x for x in inv if PurePosixPath(x['name']).name==k+'-parties.csv']
+                      r[k+'_candidates']=candidates
+                      assert len(candidates)==1 and candidates[0]['bytes']<=40_000_000
+                      b=z.read(candidates[0]['name']);reader=csv.DictReader(io.StringIO(b.decode('utf-8-sig')))
+                      r[k+'_fields']=reader.fieldnames;r[k+'_sha256']=hashlib.sha256(b).hexdigest()
+                      assert {'country','partyfacts_id'}<=set(reader.fieldnames)
+                      rows=[x for x in reader if x['country']=='GRC']
+                      assert rows and all(None not in x for x in rows)
+                      sets[k]=rows
+                      save(k+'-greece.json',rows)
+              pg=json.loads(Path('docs/atlas-05/parlgov_greece_party_tb102.json').read_text())
+              ids={str(x['raw']['party_id']) for x in pg['items']};assert len(ids)==48
+              core={x['partyfacts_id']:x for x in sets['core'] if x['partyfacts_id'].isdigit()}
+              assert len(core)==len(sets['core'])
+              ext=[x for x in sets['external'] if x['dataset_key']=='parlgov']
+              links=[{'parlgov_party_id':x['dataset_party_id'],'partyfacts_id':x['partyfacts_id'],'external_id':x['external_id'],'parlgov_name':x['name'],'core_name':core[x['partyfacts_id']]['name']} for x in ext if x['dataset_party_id'] in ids and x['partyfacts_id'] in core]
+              assert links and len({(x['parlgov_party_id'],x['partyfacts_id'],x['external_id']) for x in links})==len(links)
+              ambiguous={k:v for k,v in collections.Counter(x['parlgov_party_id'] for x in links).items() if v>1}
+              save('exact-links.json',links)
+              r.update(status='parsed',core_rows=len(core),external_rows=len(sets['external']),parlgov_rows=len(ext),exact_links=len(links),ambiguous_source_ids=ambiguous,matched_ids=len({x['parlgov_party_id'] for x in links}),unmatched=sorted(ids-{x['parlgov_party_id'] for x in links}))
+          except Exception as e:r.update(status='not_certified',error=repr(e))
+          save('report.json',r)
+          print('TB104_PARTYFACTS_RESULT',json.dumps(r,ensure_ascii=False))
+          assert r['status']=='parsed'
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb104-partyfacts-archive
+          path: tb104-partyfacts/
+          retention-days: 7
