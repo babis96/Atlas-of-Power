@@ -38,15 +38,24 @@ def catalogue(cid,family,expected):
         link=ROOT+cid+('?offset='+str(offset) if offset else '')
         raw=get(link,2*1024*1024)
         page=soup(raw); new={}
-        for a in page.find_all('a',href=True):
+        # The item-list table identifies the objects even when a title omits a
+        # year or uses an unexpected volume/issue notation. Never infer fields
+        # from adjacent items or from the numeric handle.
+        for tr in page.find_all('tr'):
+            cells=tr.find_all('td',recursive=False)
+            if not cells: continue
+            a=cells[0].find('a',href=True)
+            if not a: continue
             href=url(a['href']); match=re.fullmatch(re.escape(ROOT)+r'(\d+)',href)
+            if not match or match[1]==cid: continue
             title=' '.join(a.get_text(' ',strip=True).split())
-            if not match or match[1]==cid or not norm(title).startswith(norm(family)): continue
-            number=re.search(r'(?:τεύχος|αρ\.)\s*(\d+)',title,re.I)
+            if not title: continue
+            number=re.search(r'(?:τεύχος|αρ\.|αριθ\.|τχ\.)\s*(\d+)',title,re.I)
             year=re.search(r'(18\d{2}|19\d{2})\s*\)\s*$',title)
-            if not (number and year): continue
             ident=match[1]
-            new[ident]=dict(id=ident,family=family,issue_as_catalogued=int(number[1]),year_as_catalogued=int(year[1]),catalogue=href,collection=ROOT+cid,whole_issue_verified=False,fulltext_stored=False)
+            new[ident]=dict(id=ident,family=family,issue_as_catalogued=int(number[1]) if number else None,year_as_catalogued=int(year[1]) if year else None,catalogue=href,collection=ROOT+cid,whole_issue_verified=False,fulltext_stored=False,parse_status='number_and_year_parsed' if number and year else 'bibliographic_fields_unresolved')
+        if len(new)!=min(20,expected-offset):
+            save('catalogue_partial.json',dict(collection=cid,offset=offset,items=list(found.values())+list(new.values()),listing_pages=pages+[dict(url=link,sha256=digest(raw),items=len(new))]))
         assert len(new)==min(20,expected-offset), (cid,offset,len(new))
         assert not set(found)&set(new)
         found.update(new); pages.append(dict(url=link,sha256=digest(raw),items=len(new)))
@@ -68,7 +77,7 @@ def acquire(item):
     info=call('pdfinfo',str(file)); pages=int(re.search(r'^Pages:\s+(\d+)',info,re.M)[1]);assert 0<pages<2000
     return dict(**item,source=links[0],bytes=len(data),pages=pages,sha256=digest(data),sha1=digest(data,'sha1'),rights_links=rights,item_html_sha256=digest(raw),original_retained=False),file
 # Deterministic spread across catalogue; do not download the three previous calibration PDFs.
-eligible=sorted([x for x in rampagas if x['id'] not in {'32701','32797','32810'}],key=lambda x:(x['year_as_catalogued'],x['issue_as_catalogued'],x['id']))
+eligible=sorted([x for x in rampagas if x['id'] not in {'32701','32797','32810'}],key=lambda x:(x['year_as_catalogued'] or 0,x['issue_as_catalogued'] or 0,x['id']))
 sample=[eligible[i*(len(eligible)-1)//11] for i in range(12)]
 # Two independently titled held-out issues. Ground truth and geometric fields frozen before OCR.
 holdout={'39974':{'pages':24,'fields':{'year':([.49,.18,.57,.215],'1930'),'issue':([.79,.235,.84,.265],'12')}},'39973':{'pages':24,'fields':{'year':([.50,.13,.58,.16],'1930'),'issue':([.80,.17,.85,.20],'11')}}}
