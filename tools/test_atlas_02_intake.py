@@ -157,3 +157,39 @@ class IntakeQA(unittest.TestCase):
         self.assertEqual(doc["qa"]["comparison_differences_after_documented_rounding"], 0)
         self.assertEqual(doc["status"], "retrieved_verified_source_values_staged_not_indexed")
         print("TB116_MADDISON_399_STAGED_RAW_AND_COORDINATES_PASS")
+
+
+    def test_tb118_temporal_evidence_pilot(self):
+        from tools.atlas_06_temporal_evidence import query, evidence_window, bounds
+        from datetime import date
+        doc = json.loads(pathlib.Path("docs/military-political-1941-1974.json").read_text())
+        self.assertEqual(len(doc["nodes"]), 2495)
+        self.assertEqual(len(doc["claims"]), 5068)
+        self.assertEqual(len(doc["sources"]), 442)
+        out = query(doc, "bog2006:bank", 1967, 1967)
+        subjects = {r["subject"] for r in out["claims"] if r["predicate"] == "director_of"}
+        self.assertTrue({"bog2006:zolotas", "bog2006:galanis"} <= subjects)
+        for r in out["claims"]:
+            original = doc["claims"][r["claim_index"]]
+            self.assertEqual(r["status"], "documented")
+            self.assertEqual(r["source_url"], doc["sources"][original["source"]]["url"])
+            self.assertEqual(r["subject"], original["subject"])
+            self.assertEqual(r["object"], original["object"])
+        self.assertEqual(bounds("1944-02"), (date(1944, 2, 1), date(1944, 2, 29)))
+        self.assertIsNone(bounds("1944-02-30"))
+        self.assertIsNone(bounds("circa 1944"))
+        self.assertEqual(evidence_window({"start":"1944","end":None})[0], "start_date_only")
+        self.assertEqual(evidence_window({"start":"1944","end":"invalid"})[0], "unresolved_date")
+        self.assertEqual(evidence_window({"start":"1945","end":"1944"})[0], "unresolved_date")
+        self.assertEqual(evidence_window({"event_date":"1944-10-12","start":"1944","end":None})[0], "dated_event")
+        sample = {"nodes":[{"id":"a","label":"A"},{"id":"b","label":"B"}],
+                  "sources":{"s":{"url":"https://example.org","rights":"test"}},
+                  "claims":[{"subject":"a","object":"b","predicate":"listed_member","start":"1944","end":None,"source":"s","status":"reported"}]}
+        self.assertEqual(query(sample, "a", 1945, 1945, True)["claims"], [])
+        self.assertEqual(query(sample, "a", 1944, 1944)["claims"], [])
+        self.assertEqual(len(query(sample, "a", 1944, 1944, True)["claims"]), 1)
+        with self.assertRaises(ValueError):
+            query(doc, "bog2006:bank", 1974, 1941)
+        with self.assertRaises(ValueError):
+            query(doc, "unverified-name", 1941, 1974)
+        print("TB118_TEMPORAL_EVIDENCE_PILOT_PASS")
