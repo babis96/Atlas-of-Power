@@ -1,0 +1,130 @@
+{
+  "schema": 1,
+  "batch": "TB109",
+  "source_commit": "77b0e4fc78c61e0ff6f6eb170013bcf150b6f2b2",
+  "checks": {
+    "unique_oecd_series": true,
+    "unique_oecd_observations": true,
+    "source_raw_value_roundtrip": true,
+    "unique_nlg_new_ids": true,
+    "unique_nlg_new_collections": true,
+    "nlg_enriched_existing_ids": true,
+    "eurostat_two_values": true,
+    "all_nominal_tax_heading_residuals_within_rounding": true
+  },
+  "files": [
+    {
+      "path": "tb109-nlg-1884-1990.json",
+      "blob": "77a4324334329db7008caa46989dcc25b2c7b33b"
+    },
+    {
+      "path": "tb109-nlg-date-authority.json",
+      "blob": "533387382ca30cf31ef83eb741be0730f17196a2"
+    },
+    {
+      "path": "tb109-oecd-revenue-2026-detailed.json",
+      "blob": "a3aef6151c5eea21ee9d0142b492ae1de9f5c397"
+    },
+    {
+      "path": "tb109-oecd-revenue-2026-gdp.json",
+      "blob": "10a84c70879b0893ae95f30d388e2ab6ddd2dc5c"
+    },
+    {
+      "path": "tb109-oecd-revenue-2026-government-sectors.json",
+      "blob": "6d755fdb4d03ee86c6f95665fdc4443f556f91b4"
+    },
+    {
+      "path": "tb109-eurostat-taxag-published-evidence.json",
+      "blob": "a7bf6e3a5a78e60e6f4116a2e9e93980452c3836"
+    }
+  ],
+  "oecd": {
+    "source_rows": 801,
+    "series": 116,
+    "selected_years_only": true,
+    "nominal_total_component_diagnostics": [
+      {
+        "year": 1965,
+        "total": 116,
+        "component_sum": 117,
+        "rounding_residual": -1
+      },
+      {
+        "year": 1980,
+        "total": 1475,
+        "component_sum": 1475,
+        "rounding_residual": 0
+      },
+      {
+        "year": 1990,
+        "total": 11472,
+        "component_sum": 11472,
+        "rounding_residual": 0
+      },
+      {
+        "year": 2000,
+        "total": 47211,
+        "component_sum": 47211,
+        "rounding_residual": 0
+      },
+      {
+        "year": 2007,
+        "total": 73990,
+        "component_sum": 73990,
+        "rounding_residual": 0
+      },
+      {
+        "year": 2010,
+        "total": 72414,
+        "component_sum": 72414,
+        "rounding_residual": 0
+      },
+      {
+        "year": 2015,
+        "total": 65162,
+        "component_sum": 65162,
+        "rounding_residual": 0
+      },
+      {
+        "year": 2022,
+        "total": 84659,
+        "component_sum": 84659,
+        "rounding_residual": 0
+      },
+      {
+        "year": 2023,
+        "total": 87201,
+        "component_sum": 87201,
+        "rounding_residual": 0
+      },
+      {
+        "year": 2024,
+        "total": 94805,
+        "component_sum": 94805,
+        "rounding_residual": 0
+      }
+    ],
+    "source_values_unchanged": true,
+    "overlap_notes": [
+      "WDI GC.TAX.TOTL.GD.ZS excludes most social contributions and may differ in government scope. Do not equate to OECD TOTAL.",
+      "WDI GC.TAX.GSRV and GC.TAX.YPKG families and OECD headings overlap conceptually; differing sector and denominator.",
+      "SEEMHN GR4A_A–GR4D_A historical national-currency fiscal concepts differ from current EUR OECD data, do not splice.",
+      "OECD national accounts bridge rows and detailed categories are linked, not independent observations. OECD and Eurostat share Greek Ministry of Finance/ELSTAT upstream reporting."
+    ]
+  },
+  "nlg": {
+    "known_document_count": 53,
+    "known_year_collection_count": 30,
+    "metadata_only": true,
+    "unindexed": true
+  },
+  "baseline": {
+    "records": 541669,
+    "collections": 349,
+    "sources": 30146,
+    "intake": 260,
+    "press": 30441
+  },
+  "policy": "Direct data sidecars only; no new workflow or production index change. Manual transcription structural and arithmetic QA does not establish independent cell-by-cell verification; review before indexing. Prior workflow denial respected.",
+  "status": "structural_and_arithmetic_pass"
+}
