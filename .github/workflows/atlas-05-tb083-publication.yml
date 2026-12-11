@@ -1,0 +1,107 @@
+name: Atlas TB083 serial Olympias catalogue publication
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb083-publication.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: atlas-04-tb024-refugees
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb082-olympias-factual-results
+          run-id: 48681245196
+          github-token: ${{ github.token }}
+          path: /tmp/tb083
+      - name: Validate artifact and normalize catalogue, adapter and exclusion registry
+        run: |
+          python -m py_compile tools/atlas_05_tb083_publication.py
+          python tools/atlas_05_tb083_publication.py normalize /tmp/tb083
+          node --check docs/atlas-02/search-core.js
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-05/press_olympias_catalogue_083.json docs/atlas-05/tb083-olympias-acquisition.json docs/atlas-05/ocr_reference_exclusion_registry_013.json docs/atlas-02/search-core.js
+          git commit -m 'MASTER TB-083: normalize 156 provider catalogue records and preserve OCR exclusions'
+      - name: Register new searchable collection
+        run: |
+          python tools/atlas_05_tb083_publication.py register
+          node tools/atlas_04_tb019_prefilter.cjs
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json docs/atlas-02/search-prefilter.json
+          git commit -m 'MASTER TB-083: register 156 Olympias catalogue attestations'
+      - name: Search and strict semantic QA
+        run: |
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),a=require('./docs/atlas-02/search-core.js');
+          const r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json')),c=r.collections.find(x=>x.id==="press_olympias_catalogue_083"),d=JSON.parse(fs.readFileSync('docs/'+c.path)),rows=a.adapt(c,d);
+          assert.equal(rows.length,156);assert.equal(new Set(rows.map(x=>x.id)).size,156);
+          assert.equal(rows.filter(x=>x.year===null).length,21);
+          assert.equal(rows.filter(x=>x.detail.includes('ανάκτηση επιβεβαιωμένη')).length,17);
+          assert.equal(rows.filter(x=>x.detail.includes('Πλήρες φύλλο μη πιστοποιημένο')).length,156);
+          assert.equal(rows.filter(x=>x.detail.includes('OCR μη διαθέσιμο')).length,156);
+          assert.equal(rows.filter(x=>x.label.includes('Ραμπαγάς')).length,147);
+          assert.equal(rows.filter(x=>x.label.includes('Νέαι Χώραι')).length,9);
+          assert.equal(a.search(rows,"32701").length,1);
+          const invalid=structuredClone(d);invalid.items[0].catalogue="https://example.org/";assert.throws(()=>a.adapt(c,invalid));
+          const duplicate=structuredClone(d);duplicate.items[1]=duplicate.items[0];assert.throws(()=>a.adapt(c,duplicate));
+          const claimed=structuredClone(d);claimed.items[0].whole_issue_verified=true;assert.throws(()=>a.adapt(c,claimed));
+          const counts={rows:r.collections.reduce((n,x)=>n+x.count,0),collections:r.collections.length,sources:JSON.parse(fs.readFileSync('docs/atlas-02/sources.json')).entries.length,research:JSON.parse(fs.readFileSync('docs/atlas-02/research-intake.json')).entries.length,press:r.collections.filter(x=>x.domain==="press").reduce((n,x)=>n+x.count,0)};
+          assert.deepEqual(counts,{rows:531030,collections:326,sources:19682,research:237,press:27610});
+          console.log('TB083_COUNTS',JSON.stringify(counts));
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-04/release-0.4.json
+      - name: Real browser QA including new collection
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+          python - <<'PY'
+          import unittest
+          from atlas_02_browser_qa import Atlas02Browser
+          class OlympiasBrowser(Atlas02Browser):
+              def test_olympias(self):
+                  self.query("32701","press_olympias_catalogue_083")
+                  self.assertEqual(self.page.locator("#results article").count(),1)
+                  result=self.page.locator("#results article").inner_text()
+                  self.assertIn("Ραμπαγάς",result)
+                  self.assertIn("Πλήρες φύλλο μη πιστοποιημένο",result)
+                  self.assertIn("OCR μη διαθέσιμο",result)
+                  self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+                  self.query("Νέαι Χώραι","press_olympias_catalogue_083")
+                  self.assertEqual(self.page.locator("#results article").count(),9)
+          result=unittest.TextTestRunner(verbosity=2).run(unittest.TestSuite([OlympiasBrowser("test_olympias")]))
+          assert result.wasSuccessful()
+          PY
+      - name: Publish only independently verified fast-forward
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb083-publication-factual
+          path: |
+            docs/atlas-05/press_olympias_catalogue_083.json
+            docs/atlas-05/tb083-olympias-acquisition.json
+            docs/atlas-05/ocr_reference_exclusion_registry_013.json
+          retention-days: 7
