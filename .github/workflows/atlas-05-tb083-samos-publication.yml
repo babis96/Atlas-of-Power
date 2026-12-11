@@ -1,0 +1,168 @@
+name: Atlas TB083 serial Samos and Ikaria publication
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb083-samos-publication.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: atlas-04-tb024-refugees
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb009-refugees-education-history
+          run-id: 47776400018
+          github-token: ${{ github.token }}
+          path: /tmp/refugees
+      - name: Normalize complete Samos and Ikaria settlement rows
+        run: |
+          PYTHONPATH=tools python - <<'PY'
+          from atlas_05_tb047_publication import obs,read,write,digest,A,R
+          from atlas_05_staged_overlap_audit import fold
+          from pathlib import Path
+          from collections import defaultdict
+          e=read(A/'tb083-samos-staged.json');src=e['source']
+          assert digest('/tmp/refugees/refugees.pdf')==src['pdf_sha256']=='caff7c2cb72542429d8c014f1e1daabe6b44c52668ddd64609d87c9c0cf93ab8'
+          assert Path('/tmp/refugees/refugees.pdf').stat().st_size==41709067
+          p=Path('docs/atlas-04/elstat_refugees_1923_table_iv_p65_66_samos.json');assert not p.exists()
+          registry=read(R/'collections.json')['collections'];assert len(registry)==326
+          existing=set()
+          for c in registry:
+              origin=Path(c.get('origin_path') or ('docs/'+c['path']))
+              if not origin.name.startswith('elstat_refugees_1923_table_iv_'):continue
+              for s in read(origin)['series']:
+                  existing.add(s['indicator']);d=s['dimensions']
+                  assert fold(d.get('prefecture',''))!=fold('Σάμου')
+          assert e['name_review']['state']=='second_assistant_visual_review_not_independent_human'
+          uncertain={(x['code'],x['kind'],x['number'],x['row']) for x in e['name_review']['uncertain_leaf_readings']};assert len(uncertain)==2
+          rows=[];excluded=[];seen=set();leaves=set();subchecks=0;disputed=[];district_totals={};group_count=0
+          for district in e['districts']:
+              code=district['code'];province=district['name'];totals=[0,0,0];groups=set()
+              for g in district['groups']:
+                  num=g['number'];kind=g['kind'];page=g['page']
+                  assert (kind,num) not in groups and page in (65,66);groups.add((kind,num));group_count+=1
+                  if g['printed_subtotal'] is not None:
+                      actual=[sum((r[i] or 0) for r in g['rows']) for i in (1,2,3)]
+                      if actual==g['printed_subtotal']:subchecks+=1
+                      else:
+                          assert (code,kind,num,page)==('IKA','community',1,65)
+                          assert actual==g['computed_subtotal']==[166,243,409] and g['printed_subtotal']==[66,243,409]
+                          disputed.append(dict(code=code,kind=kind,number=num,printed=g['printed_subtotal'],computed=actual))
+                  for ri,(name,m,f,t) in enumerate(g['rows'],1):
+                      key=(code,kind,num,ri);assert key not in leaves;leaves.add(key)
+                      assert (m or 0)+(f or 0)==t
+                      status='provisional_transcription' if key in uncertain else 'visually_reviewed_monotonic_transcription'
+                      label=name+(' [προσωρινή ανάγνωση]' if key in uncertain else '')
+                      for col,(measure,v) in enumerate(zip(('Άρρενες','Θήλεις','Σύνολο'),(m,f,t)),1):
+                          d=dict(table='IV',pdf_page=page,printed_page=page-21,prefecture='Σάμου',province=province,province_kind='subdistrict',community_number=num,printed_number=num,administrative_heading=g['heading'],administrative_kind=kind,settlement=name,settlement_name_status=status,level='settlement',measure=measure,row_in_community=ri,column=col)
+                          if v is None:
+                              assert code=='IKA' and col==2;excluded.append(dict(d,raw='—',value=None));continue
+                          assert type(v) is int and v>=0
+                          ind=f'ELSTAT:REF1923:IV:SAMOS:{code}:{kind}:{num}:{ri}:{col}'
+                          assert ind not in existing and ind not in seen;seen.add(ind);totals[col-1]+=v
+                          s=obs(ind,f'{measure} πρόσφυγες — {label}, {province} (1923)','persons',1923,v,str(v),src['url']+f'#page={page}','ELSTAT factual statistical data with attribution; no reproduced page images','https://www.statistics.gr/en/web/guest/european-statistics-terms',f'ΕΛΣΤΑΤ, Απογραφή Προσφύγων Απριλίου 1923, πίνακας IV, PDF σελ. {page}','Source-local historical leaf; uncertain names explicitly labelled; no inferred modern identity; sex and total measures not additive; disputed printed subtotal is not a leaf observation.',d)
+                          s['frequency']='census';rows.append(s)
+              assert totals==district['total'];district_totals[province]=totals
+          assert len(rows)==len(seen)==204 and len(leaves)==69 and len(excluded)==3 and subchecks==8 and len(disputed)==1 and group_count==51
+          assert district_totals=={'Ικαρίας':[679,865,1544],'Σάμου':[8515,11316,19831]}
+          assert [sum(v[i] for v in district_totals.values()) for i in range(3)]==e['printed_prefecture_total']==[9194,12181,21375]
+          assert len(e['source_discrepancies'])==1 and e['source_discrepancies'][0]['delta']==100
+          write(p,dict(schema=1,acquisition=dict(artifact=16039074910,sha256=src['pdf_sha256'],pdf_pages=[65,66],visual_review=src['visual_review'],name_review=e['name_review']),series=rows,excluded=excluded,counts=dict(rows=204,series=204,settlements=69,excluded_cells=3),district_totals=district_totals,printed_prefecture_total=e['printed_prefecture_total'],source_discrepancies=e['source_discrepancies'],scope='Complete printed Samos and Ikaria subdistricts; historical settlement rows only; disputed subtotal recorded separately, never indexed; two provisional names; no modern geographic links.',policy=e['policy']))
+          PY
+      - name: Independent arithmetic and semantic QA
+        run: |
+          python - <<'PY'
+          import json,collections
+          j=json.load(open('docs/atlas-04/elstat_refugees_1923_table_iv_p65_66_samos.json'));leaf=collections.defaultdict(dict);sums=collections.defaultdict(lambda:[0,0,0]);ids=set();provisional=set()
+          for s in j['series']:
+              d=s['dimensions'];o=s['observations'][0];k=(d['province'],d['administrative_kind'],d['community_number'],d['row_in_community']);col=d['column']
+              assert s['indicator'] not in ids and col not in leaf[k];ids.add(s['indicator']);leaf[k][col]=o['value'];sums[d['province']][col-1]+=o['value']
+              assert d['prefecture']=='Σάμου' and d['level']=='settlement' and o['year']==1923 and o['raw']==str(o['value'])
+              if d['settlement_name_status']=='provisional_transcription':
+                  assert 'προσωρινή ανάγνωση' in s['title'];provisional.add(k)
+          assert len(ids)==204 and len(leaf)==69 and len(provisional)==2
+          assert dict(sums)=={'Ικαρίας':[679,865,1544],'Σάμου':[8515,11316,19831]}
+          assert len(j['excluded'])==3 and all(x['value'] is None for x in j['excluded'])
+          assert all(v.get(1,0)+v.get(2,0)==v[3] for v in leaf.values())
+          assert sum(3-len(v) for v in leaf.values())==3
+          assert sum(leaf[('Ικαρίας','community',1,r)][1] for r in range(1,6))==166
+          q=j['source_discrepancies'];assert len(q)==1 and q[0]['printed_subtotal']==66 and q[0]['computed_from_leaf_rows']==166
+          assert j['printed_prefecture_total']==[9194,12181,21375]
+          print('TB083_SAMOS_LEAF_NUMERIC_PASS_WITH_DOCUMENTED_SUBTOTAL_DISCREPANCY')
+          PY
+      - name: Commit and register verified collection locally
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-04/elstat_refugees_1923_table_iv_p65_66_samos.json
+          git commit -m 'MASTER TB-083: normalize 204 reviewed Samos and Ikaria settlement observations'
+          PYTHONPATH=tools python - <<'PY'
+          from atlas_05_tb047_publication import read,write,git,R
+          from pathlib import Path
+          ref=git('rev-parse','HEAD');c,s,i=[read(R/p) for p in ('collections.json','sources.json','research-intake.json')]
+          def counts():return (len(c['collections']),sum(x['count'] for x in c['collections']),len(s['entries']),len(i['entries']))
+          assert counts()==(326,531030,19682,237)
+          p=Path('docs/atlas-04/elstat_refugees_1923_table_iv_p65_66_samos.json');d=read(p);k=p.stem;rows=d['series'];n=204
+          assert len(rows)==n and k not in {x['id'] for x in c['collections']}
+          blob=git('rev-parse',ref+':'+str(p));assert git('hash-object',str(p))==blob
+          rights=rows[0]['rights'];kind='official_statistical_source';label='ΕΛΣΤΑΤ — πρόσφυγες 1923: Σάμος και Ικαρία'
+          c['collections'].append(dict(id=k,label=label,path=str(p).removeprefix('docs/'),adapter='external_economics',domain='social',commit=ref,blob=blob,rights=rights,count=n,unit='observations',origin_path=str(p)))
+          s['entries'].extend(dict(id=k+':'+x['indicator'],collection=k,url=x['source'],rights=x['rights'],terms=x['terms'],kind=kind) for x in rows);s['counts'][k]=n
+          i['entries'].append(dict(id=k.replace('_','-'),title=label,url=rows[0]['source'],domain='social',coverage='1923',scope=d['scope'],status='integrated',rights=rights,collection=k,provenance={'type':kind,'batch':'ATLAS-MASTER-TB-083'},retrieval='Pinned artifact and separate visual review',evidence=dict(d['acquisition'],data_commit=ref,rows=n)))
+          assert counts()==(327,531234,19886,238) and len({x['id'] for x in s['entries']})==len(s['entries'])
+          for n,v in zip(('collections.json','sources.json','research-intake.json'),(c,s,i)):write(R/n,v)
+          PY
+          node tools/atlas_04_tb019_prefilter.cjs
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json docs/atlas-02/search-prefilter.json
+          git commit -m 'MASTER TB-083: register 204 reviewed Samos and Ikaria observations'
+      - name: Search and integration QA
+        run: |
+          node --check docs/atlas-02/search-core.js
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),a=require('./docs/atlas-02/search-core.js');
+          const r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          for(const [id,n] of [["elstat_refugees_1923_table_iv_p65_66_samos",204]]){
+            const c=r.collections.find(x=>x.id===id),d=JSON.parse(fs.readFileSync('docs/'+c.path)),rows=a.adapt(c,d);
+            assert.equal(rows.length,n);assert.equal(new Set(rows.map(x=>x.id)).size,n);
+          }
+          const counts={rows:r.collections.reduce((n,x)=>n+x.count,0),collections:r.collections.length,sources:JSON.parse(fs.readFileSync('docs/atlas-02/sources.json')).entries.length,research:JSON.parse(fs.readFileSync('docs/atlas-02/research-intake.json')).entries.length};
+          assert.deepEqual(counts,{rows:531234,collections:327,sources:19886,research:238});
+          console.log('TB083_COUNTS',JSON.stringify(counts));
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-04/release-0.4.json
+      - name: Real browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only independently verified fast-forward
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb083-samos-publication-normalized
+          path: |
+            docs/atlas-04/elstat_refugees_1923_table_iv_p65_66_samos.json
+          retention-days: 7
