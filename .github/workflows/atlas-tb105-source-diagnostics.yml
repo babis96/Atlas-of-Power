@@ -1,0 +1,149 @@
+name: TB105 exact-version codebook catalogues and original Party Facts exports
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-tb105-source-diagnostics.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  collect:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover pinned prior artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/babis96/Atlas-of-Power/actions/artifacts/16512465732/zip > /tmp/tb103.zip
+          echo 'c20dfebd381bd45e680daf1f2415d429b4acf1f562c9fde00a2a86c68be7a99a  /tmp/tb103.zip' | sha256sum -c
+      - name: Verify published baseline and source diagnostics, recover missing catalogues
+        run: |
+          python - <<'PY'
+          import json,hashlib,csv,io,zipfile,urllib.request,collections,re,subprocess
+          from pathlib import Path
+          o=Path('tb105-results');o.mkdir()
+          def save(n,v):(o/n).write_text(json.dumps(v,ensure_ascii=False,indent=2,allow_nan=False)+'\n')
+          def get(u,limit):
+              req=urllib.request.Request(u,headers={'User-Agent':'Atlas-of-Power source verification; bounded research download'})
+              with urllib.request.urlopen(req,timeout=60) as f:
+                  assert f.status==200
+                  b=f.read(limit+1)
+              assert 0<len(b)<=limit
+              return b
+          def sha(b):return hashlib.sha256(b).hexdigest()
+          root=Path('docs/atlas-02')
+          c,s,i=[json.loads((root/x).read_text()) for x in ('collections.json','sources.json','research-intake.json')]
+          assert (sum(x['count'] for x in c['collections']),len(c['collections']),len(s['entries']),len(i['entries']),sum(x['count'] for x in c['collections'] if x['domain']=='press'))==(541448,347,30100,258,30441)
+          audit=json.loads(Path('docs/atlas-05/tb105-blue-reconciliation-diagnostics.json').read_text())
+          report={'batch':'ATLAS-MASTER-TB-105','policy':'Staging only; no source corrections or publication; no geometry downloaded; original fields retained.','sources':{}}
+          with zipfile.ZipFile('/tmp/tb103.zip') as z:
+              assert z.testzip() is None
+              prior=json.loads(z.read('report.json'))['sources']['blue_db']
+              meta=json.loads(z.read('partyfacts-metadata.json'))
+              observed=[];keys=set();headers=set()
+              for f in prior['greek_path_candidates']:
+                  b=z.read(f['artifact_name']);assert sha(b)==f['sha256']
+                  e=f['name'].split('/')[-1][:-4]
+                  reader=csv.reader(io.StringIO(b.decode('utf-8-sig')));fields=next(reader);rows=list(reader)
+                  d=[int(r[3])-sum(map(int,r[4:])) for r in rows];v=[int(r[3])-int(r[4])-sum(map(int,r[6:])) for r in rows]
+                  observed.append(dict(event=e,rows=len(rows),all_ballots_equal=sum(x==0 for x in d),without_blank_equal=sum(x==0 for x in v),delta_sum=sum(d),blank_sum=sum(int(r[5]) for r in rows)))
+                  keys.update((e,r[0]) for r in rows);headers.update(fields[6:])
+              assert sorted(observed,key=lambda x:x['event'])==sorted(audit['events'],key=lambda x:x['event'])
+              assert len(keys)==8501 and len(headers)==141
+          print('TB105_INDEPENDENT_AUDIT_PASS')
+          q={'doi':'10.5281/zenodo.23675575'};report['sources']['blue_db']=q
+          try:
+              b=get('https://zenodo.org/api/records/23675575',5_000_000);m=json.loads(b)
+              assert m['doi']==q['doi'] and m['metadata']['version']=='v2026.2' and m['metadata']['license']['id']=='cc-by-4.0'
+              f=next(x for x in m['files'] if x['key']=='BLUE_DB.zip')
+              b=get(f['links']['self'],70_000_000)
+              assert len(b)==f['size']==55025413 and 'md5:'+hashlib.md5(b).hexdigest()==f['checksum']
+              assert sha(b)==prior['sha256']=='5e76e0c33343ecde3fad96497aacdd1a7a490d8be70514b04c8123eb6749eebf'
+              q['archive_sha256']=sha(b)
+              with zipfile.ZipFile(io.BytesIO(b)) as z:
+                  paths=['BLUE_DB/codebook.pdf','BLUE_DB/dist/README.md','BLUE_DB/ATTRIBUTION.md']
+                  for p in paths:
+                      data=z.read(p);(o/Path(p).name).write_bytes(data)
+                  q['codebook_sha256']=sha((o/'codebook.pdf').read_bytes())
+                  assert (o/'codebook.pdf').read_bytes().startswith(b'%PDF')
+                  assert sha((o/'ATTRIBUTION.md').read_bytes())==prior['attribution_sha256']
+                  inventory={v.filename:v for v in z.infolist()}
+                  q['catalogues']={};geo=set();lookup=set()
+                  for p in ['geo/laus.csv','geo/nuts.csv','geo/special.csv','geo/geo_lookup.csv','parties/parties.csv','parties/eu_parties.csv','parties/ep_groups.csv','elections/index.csv']:
+                      path='BLUE_DB/dist/'+p
+                      if path not in inventory:
+                          q['catalogues'][p]={'status':'missing'};continue
+                      assert inventory[path].file_size<=100_000_000
+                      raw=z.read(path);reader=csv.DictReader(io.StringIO(raw.decode('utf-8-sig')))
+                      fields=reader.fieldnames;assert fields and len(fields)==len(set(fields))
+                      rows=[];total=0
+                      for r in reader:
+                          total+=1
+                          assert None not in r and all(v is not None for v in r.values())
+                          if p=='geo/geo_lookup.csv':
+                              keep=r.get('country')=='EL'
+                          elif p.startswith('geo/'):
+                              keep=r.get('gisco_id','').startswith('EL_')
+                          elif p=='parties/parties.csv':
+                              # Candidate exact literal labels only. Not a canonical identity crosswalk.
+                              keep=any(r.get(k) in headers for k in ('party_id','abbreviation','name_native','name_english'))
+                          elif p=='elections/index.csv':
+                              keep=r.get('country')=='EL'
+                          else:keep=True
+                          if keep:rows.append(r)
+                      if p.startswith('geo/') and p!='geo/geo_lookup.csv':
+                          geo.update(r['gisco_id'] for r in rows)
+                      if p=='geo/geo_lookup.csv':
+                          lookup.update((Path(r['file']).stem,r['gisco_id']) for r in rows)
+                      save(p.replace('/','-')+'.json',rows)
+                      q['catalogues'][p]={'status':'parsed','sha256':sha(raw),'fields':fields,'total_rows':total,'selected_rows':len(rows)}
+                  q.update(status='parsed',event_geography_keys=len(keys),keys_with_geography_id=sum(k[1] in geo for k in keys),keys_with_exact_lookup=len(keys&lookup),unmatched_lookup_count=len(keys-lookup))
+              if subprocess.run(['which','pdftotext'],capture_output=True).returncode==0:
+                  subprocess.run(['pdftotext','-layout',str(o/'codebook.pdf'),str(o/'codebook.txt')],check=True)
+                  lines=(o/'codebook.txt').read_text().splitlines()
+                  excerpts=[{'line':i+1,'text':l.strip()} for i,l in enumerate(lines) if re.search(r'Greece|Greek|blank votes|invalid votes|turnout',l,re.I)]
+                  save('codebook-diagnostic-lines.json',excerpts)
+          except Exception as e:q.update(status='not_certified',error=repr(e))
+          p={'doi':'10.7910/DVN/TJINLQ','version':'1.1','policy':'Use official original-format CSV, not repository input files. Keep only exact provider IDs; no names used for merging.'};report['sources']['partyfacts']=p
+          try:
+              assert meta['version']==[1,1] and meta['license']['rightsIdentifier']=='CC0-1.0'
+              files={f['id']:f for f in meta['files']}
+              sets={}
+              for kind,fid in [('core',7675615),('external',7675616)]:
+                  f=files[fid];u='https://dataverse.harvard.edu/api/access/datafile/'+str(fid)+('?format=original' if kind=='core' else '')
+                  b=get(u,20_000_000);md5=hashlib.md5(b).hexdigest()
+                  p[kind]={'file_id':fid,'url':u,'bytes':len(b),'sha256':sha(b),'md5':md5,'provider_md5':f['checksum']['value']}
+                  assert len(b)==(f['originalFileSize'] if kind=='core' else f['filesize'])
+                  assert md5==f['checksum']['value'], 'original bytes checksum not verified'
+                  reader=csv.DictReader(io.StringIO(b.decode('utf-8-sig')))
+                  p[kind]['fields']=reader.fieldnames
+                  assert {'country','partyfacts_id'}<=set(reader.fieldnames)
+                  rows=[r for r in reader if r['country']=='GRC']
+                  assert rows and all(None not in r and all(v is not None for v in r.values()) for r in rows)
+                  sets[kind]=rows;save('partyfacts-'+kind+'-greece.json',rows)
+                  p[kind]['rows']=len(rows)
+              core={r['partyfacts_id']:r for r in sets['core'] if r['partyfacts_id'].isdigit()}
+              assert len(core)==len(sets['core'])
+              pg=json.loads(Path('docs/atlas-05/parlgov_greece_party_tb102.json').read_text())
+              ids={str(x['raw']['party_id']) for x in pg['items']};assert len(ids)==48
+              ext=[x for x in sets['external'] if x['dataset_key'].casefold()=='parlgov']
+              links=[{k:x[k] for k in ('dataset_key','dataset_party_id','partyfacts_id','external_id')} for x in ext if x['dataset_party_id'] in ids and x['partyfacts_id'] in core]
+              assert links and len({tuple(x.values()) for x in links})==len(links)
+              save('partyfacts-exact-links.json',links)
+              p.update(status='parsed',matched=len({x['dataset_party_id'] for x in links}),links=len(links),ambiguous={k:v for k,v in collections.Counter(x['dataset_party_id'] for x in links).items() if v>1},unmatched=sorted(ids-{x['dataset_party_id'] for x in links}))
+          except Exception as e:p.update(status='not_certified',error=repr(e))
+          save('report.json',report)
+          print('TB105_SOURCE_RESULT',json.dumps(report,ensure_ascii=False))
+          assert q['status']=='parsed' or p['status']=='parsed'
+          PY
+          git diff --exit-code -- docs data
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb105-source-diagnostics
+          path: tb105-results/
+          retention-days: 7
+          if-no-files-found: warn
