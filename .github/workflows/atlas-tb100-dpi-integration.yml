@@ -1,0 +1,175 @@
+name: TB100 DPI date normalization and gated integration
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-tb100-dpi-integration.yml']
+permissions:
+  contents: read
+jobs:
+  collect:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.ref == 'refs/heads/atlas-0.2-integration'
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify permanent ONB evidence and acquire DPI CSV
+        run: |
+          python - <<'PY'
+          import csv, hashlib, io, json, re, urllib.request, collections, datetime
+          from pathlib import Path
+          out=Path('tb100-results');out.mkdir()
+          def save(name,obj):
+              (out/name).write_text(json.dumps(obj,ensure_ascii=False,indent=2,allow_nan=False)+'\n')
+          e=json.loads(Path('docs/atlas-05/tb099-onb-alto-evidence.json').read_text())
+          a=e['attempts'];g=[r for r in a if r['status']=='alto_xml_verified']
+          assert len(a)==len({r['alto_url'] for r in a})==len({r['canvas_id'] for r in a})==20
+          assert len(g)==13 and all(r['http']==200 and re.fullmatch('[a-f0-9]{64}',r['sha256']) for r in g)
+          assert [sum(r[k] for r in g) for k in ('bytes','words','characters')]==[734973,4546,21945]
+          c=json.loads(Path('docs/atlas-02/collections.json').read_text())['collections']
+          assert len(c)==342 and sum(r['count'] for r in c)==535213
+          print('TB099_PERMANENT_EVIDENCE_QA_PASS')
+          url='https://data.iadb.org/files/download/30f45628-8608-4c0c-ad55-bc4c870dd62d'
+          report={'batch':'ATLAS-MASTER-TB-100','source':'https://data.iadb.org/dataset/the-database-of-political-institutions-dpi-2023','url':url,'doi':'10.60966/8tx1xs4i','rights':'CC BY 4.0','attribution':'Cruz, Cesi; Keefer, Philip; Scartascini, Carlos; Simpser, Alberto (2026). The Database of Political Institutions (DPI): 2023. IDB Open Data. https://doi.org/10.60966/8tx1xs4i','policy':'Source-local country-year data, preserve raw missing markers; no auto-publication or inferred entities. Greek extract only; no full panel redistribution at this stage.'}
+          try:
+              req=urllib.request.Request(url,headers={'User-Agent':'Atlas-of-Power research source acquisition','Accept':'text/csv,application/octet-stream,*/*'})
+              with urllib.request.urlopen(req,timeout=60) as res:
+                  report.update(http=res.status,final_url=res.geturl(),content_type=res.headers.get('Content-Type'))
+                  b=res.read(40_000_001)
+              assert 0<len(b)<=40_000_000
+              report.update(bytes=len(b),sha256=hashlib.sha256(b).hexdigest())
+              assert report['sha256']=='5b5b047b88bdb659fefc73a36764de0fc8ca9f74cbeb20a8d06d74445881d1a2', 'source changed; review before publication'
+              try:t=b.decode('utf-8-sig')
+              except UnicodeDecodeError:t=b.decode('cp1252')
+              dialect=csv.Sniffer().sniff(t[:65536],delimiters=',;\t')
+              reader=csv.DictReader(io.StringIO(t),dialect=dialect)
+              fields=reader.fieldnames or []
+              assert len(fields)>50 and len(fields)==len(set(fields))
+              report['fields']=fields
+              normal={k.strip().lower():k for k in fields}
+              country=next(k for k in ('countryname','country_name','country','country_name_en','name') if k in normal)
+              year=normal['year'];country=normal[country]
+              rows=[];n=0;names=collections.Counter();years=set()
+              for r in reader:
+                  n+=1
+                  assert None not in r and all(v is not None for v in r.values())
+                  name=r[country].strip()
+                  names[name]+=1
+                  if name.casefold()=='greece':
+                      raw=r[year].strip()
+                      assert re.fullmatch(r'\d{4}-01-01',raw)
+                      y=datetime.date.fromisoformat(raw).year;assert 1975<=y<=2023 and y not in years
+                      years.add(y);rows.append(r)
+              assert n>1000 and len(names)>100 and len(rows)==49 and years==set(range(1975,2024))
+              report.update(status='parsed',source_rows=n,source_country_labels=len(names),greek_country_years=len(rows),greek_years=sorted(years),complete_greek_year_range=years==set(range(1975,2024)),greek_nonblank_cells=sum(v.strip()!='' for r in rows for v in r.values()),greek_explicit_missing_markers=sum(v.strip().upper() in ('-999','-999.0','NA') for r in rows for v in r.values()))
+              save('dpi-greece-source-rows.json',rows)
+              save('dpi-source-schema.json',{'fields':fields,'country_field':country,'year_field':year,'country_label_counts':dict(names)})
+          except Exception as ex:
+              report.update(status='not_certified',error=repr(ex))
+          save('report.json',report)
+          print('TB100_DPI_SOURCE_RESULT',json.dumps({k:v for k,v in report.items() if k!='fields'},ensure_ascii=False))
+          assert report['status']=='parsed'
+          PY
+          git diff --exit-code -- docs data
+      - name: Stage source-local country-year data and adapter
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          python - <<'PY'
+          import json,re
+          from pathlib import Path
+          o=Path('tb100-results');p=Path('docs/atlas-05/dpi_greece_2023_tb100.json');core=Path('docs/atlas-02/search-core.js')
+          def read(p):return json.loads(p.read_text())
+          def write(p,x):p.write_text(json.dumps(x,ensure_ascii=False,indent=2,allow_nan=False)+'\n')
+          r=read(o/'report.json');s=read(o/'dpi-source-schema.json');raw=read(o/'dpi-greece-source-rows.json')
+          assert r['status']=='parsed' and r['complete_greek_year_range'] and len(raw)==49
+          assert s['country_field']=='countryname' and s['year_field']=='year'
+          rows=[{'year':int(x['year'][:4]),'raw':x} for x in raw]
+          rows.sort(key=lambda x:x['year'])
+          assert [x['year'] for x in rows]==list(range(1975,2024))
+          assert all(x['raw']['countryname'].casefold()=='greece' and set(x['raw'])==set(s['fields']) for x in rows)
+          assert not p.exists()
+          write(p,{'schema':1,'kind':'dpi_country_year_raw','country':'Greece','source':r['source'],'download_url':r['url'],'doi':r['doi'],'license':'CC BY 4.0','terms':'https://creativecommons.org/licenses/by/4.0/','attribution':r['attribution'],'source_sha256':r['sha256'],'fields':s['fields'],'rows':rows,'policy':'One source-local country-year per record. Raw codes and missing markers preserved verbatim; no interpretation or identity links; overlapping measures from other datasets not additive.'})
+          marker=' case "democracy":'
+          old=core.read_text();assert old.count(marker)==1
+          adapter=r''' case "dpi_country_year_raw":{
+            if(d.schema!==1||d.kind!=="dpi_country_year_raw"||d.country!=="Greece"||d.license!=="CC BY 4.0"||!Array.isArray(d.rows)||d.rows.length!==c.count||!Array.isArray(d.fields)||new Set(d.fields).size!==d.fields.length||!(/^[a-f0-9]{64}$/).test(d.source_sha256))throw Error("Invalid DPI schema");
+            const seen=new Set();
+            for(const x of d.rows){
+             if(!Number.isInteger(x.year)||x.year<1975||x.year>2023||seen.has(x.year)||x.raw?.countryname?.toLowerCase()!=="greece"||x.raw?.year!==String(x.year)+"-01-01"||Object.keys(x.raw).length!==d.fields.length||d.fields.some(k=>typeof x.raw[k]!=="string"))throw Error("Invalid DPI row");
+             seen.add(x.year);
+             const detail=d.fields.filter(k=>!["countryname","year"].includes(k)).map(k=>k+": "+(x.raw[k]||"κενό")).join(" · ");
+             add(x.year,"Ελλάδα — DPI πολιτικοί θεσμοί "+x.year,"Αρχικοί κωδικοί πηγής (όχι ερμηνευμένες τιμές) · "+detail,d.source,{year:x.year,attribution:d.attribution,rights:d.license,terms:d.terms,status:"source_local_country_year",keywords:["DPI","political institutions","κυβέρνηση","εκλογές","πολιτικοί θεσμοί","κόμματα",...d.fields]});
+            }
+           }break;
+          '''
+          core.write_text(old.replace(marker,adapter+marker))
+          PY
+          node --check docs/atlas-02/search-core.js
+          git add docs/atlas-05/dpi_greece_2023_tb100.json docs/atlas-02/search-core.js
+          git commit -m 'MASTER TB-100: preserve pinned Greek DPI raw country-year rows and strict adapter'
+          python - <<'PY'
+          import json,subprocess
+          from pathlib import Path
+          root=Path('docs/atlas-02');p=Path('docs/atlas-05/dpi_greece_2023_tb100.json')
+          def read(p):return json.loads(p.read_text())
+          def write(p,x):p.write_text(json.dumps(x,ensure_ascii=False,indent=2,allow_nan=False)+'\n')
+          def git(*args):return subprocess.check_output(['git',*args],text=True).strip()
+          c,s,i=[read(root/x) for x in ('collections.json','sources.json','research-intake.json')]
+          assert (len(c['collections']),sum(x['count'] for x in c['collections']),len(s['entries']),len(i['entries']))==(342,535213,23865,253)
+          d=read(p);cid=p.stem;label='DPI 2023 — Ελλάδα: πολιτικοί θεσμοί 1975–2023';ref=git('rev-parse','HEAD')
+          assert not any('dpi_greece' in x['id'] for x in c['collections'])
+          n=len(d['rows']);assert n==49
+          c['collections'].append(dict(id=cid,label=label,path=str(p).removeprefix('docs/'),adapter='dpi_country_year_raw',domain='political',commit=ref,blob=git('rev-parse',ref+':'+str(p)),rights=d['license'],count=n,unit='source-local country-year rows',origin_path=str(p)))
+          for x in d['rows']:s['entries'].append(dict(id=cid+':'+str(x['year']),collection=cid,url=d['source'],rights=d['license'],terms=d['terms'],kind='country_year_source_record'))
+          s['counts'][cid]=n
+          i['entries'].append(dict(id='dpi-greece-2023-tb100',title=label,url=d['source'],domain='political',coverage='1975–2023',status='integrated',rights=d['license'],scope=d['policy'],collection=cid,provenance=dict(type='pinned_provider_csv',batch='ATLAS-MASTER-TB-100'),retrieval='Official CSV SHA-256 pinned to TB099; ISO dates normalized, raw values retained',evidence=dict(rows=n,data_commit=ref,source_sha256=d['source_sha256'])))
+          assert (len(c['collections']),sum(x['count'] for x in c['collections']),len(s['entries']),len({x['id'] for x in s['entries']}),len(i['entries']))==(343,535262,23914,23914,254)
+          for name,obj in zip(('collections.json','sources.json','research-intake.json'),(c,s,i)):write(root/name,obj)
+          PY
+          node tools/atlas_04_tb019_prefilter.cjs
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json docs/atlas-02/search-prefilter.json
+          git commit -m 'MASTER TB-100: register 49 DPI country-year rows and rebuild search index'
+      - name: Adapter, registry and browser QA
+        run: |
+          set -euo pipefail
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          node tools/test_atlas_05_tb059_press_verified_adapter.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),a=require('./docs/atlas-02/search-core.js');
+          const r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json')),c=r.collections.find(x=>x.id==='dpi_greece_2023_tb100'),d=JSON.parse(fs.readFileSync('docs/'+c.path)),rows=a.adapt(c,d);
+          assert.equal(rows.length,49);assert.equal(new Set(rows.map(x=>x.id)).size,49);
+          const bad=structuredClone(d);bad.rows[1].year=bad.rows[0].year;assert.throws(()=>a.adapt(c,bad));
+          assert.equal(r.collections.reduce((s,x)=>s+x.count,0),535262);
+          assert.equal(r.collections.filter(x=>x.domain==='press').reduce((s,x)=>s+x.count,0),30441);
+          console.log('TB100_TARGETED_ADAPTER_PASS');
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          python -m unittest -v tools/test_atlas_02_intake.py tools/test_atlas_03_geopolitics.py tools/test_atlas_03_wdi_collect.py
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-05/tb099-onb-alto-evidence.json
+      - name: Publish only QA-certified fast-forward
+        run: |
+          set -euo pipefail
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git fetch --no-tags origin atlas-0.2-integration
+          test "$(git rev-parse origin/atlas-0.2-integration)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$GITHUB_SHA" HEAD
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+          git rev-parse HEAD
+          echo TB100_PUBLISHED_PASS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb100-dpi-source
+          path: tb100-results/
+          retention-days: 7
+          if-no-files-found: warn
