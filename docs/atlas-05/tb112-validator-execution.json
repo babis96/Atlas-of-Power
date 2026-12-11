@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "batch": "TB112",
+  "source_commit": "d05a01c2c438e8cbe475f8d60b5471a6d099be1e",
+  "validator": {
+    "path": "tools/atlas_research_intake.py",
+    "git_blob": "35d39ce72443d8cb883d07e75f65b84528b72c30",
+    "local_git_hash_object": "35d39ce72443d8cb883d07e75f65b84528b72c30"
+  },
+  "candidate": {
+    "path": "docs/atlas-05/tb111-research-intake-candidate.json",
+    "git_blob": "e34b4bf85b28041db09cab70a812a7bdab2057b4",
+    "local_git_hash_object": "e34b4bf85b28041db09cab70a812a7bdab2057b4",
+    "bytes": 19237
+  },
+  "execution": {
+    "command": "python /tmp/tb112/validator.py --registry /tmp/tb112/candidate.json",
+    "exit_code": 0,
+    "stdout": {
+      "valid": true,
+      "entries": 19
+    },
+    "scope": "Exact original Python validator and byte-identical reconstructed candidate. Candidate validated standalone; original full registry not transferred into local runtime."
+  },
+  "registry": {
+    "git_blob": "00f27c5dc1dd55082cec46b7a0b01a120bfd179b",
+    "entries": 260,
+    "unique_ids": 260,
+    "candidate_id_conflicts": 0,
+    "prospective_count": 279,
+    "method": "Connector retrieved full actual registry; JavaScript identifier overlap audit, not Python merge"
+  },
+  "policy": "No production merge, no publication of candidate as production index. Local raw GitHub retrieval unavailable because DNS resolution failed."
+}
