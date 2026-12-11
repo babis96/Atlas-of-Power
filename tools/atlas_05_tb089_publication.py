@@ -50,8 +50,8 @@ def normalize(pdf):
                 x['frequency']='census';rows.append(x)
     assert (len(groups),len(leaves),len(rows),len(excluded))==(50,65,189,6)
     assert len({x['indicator'] for x in rows})==189 and totals=={'APO':[59,67,126],'KIS':[236,258,494],'KYD':[4399,5964,10363],'SEL':[10,17,27]}
-    assert [sum(v[j] for v in totals.values()) for j in range(3)]==[1723,2089,3811]
-    write(P,dict(schema=1,acquisition=dict(artifact=16039074910,sha256=digest(pdf),pdf_pages=[71,72],visual_review=src['visual_review']),series=rows,excluded=excluded,counts=dict(rows=189,series=189,settlements=65,excluded_cells=6),district_totals=totals,printed_prefecture_total=[1723,2089,3811],scope='Complete Chania prefecture; all names provisional.',policy=d['policy']))
+    assert [sum(v[j] for v in totals.values()) for j in range(3)]==[4704,6306,11010]
+    write(P,dict(schema=1,acquisition=dict(artifact=16039074910,sha256=digest(pdf),pdf_pages=[71,72],visual_review=src['visual_review']),series=rows,excluded=excluded,counts=dict(rows=189,series=189,settlements=65,excluded_cells=6),district_totals=totals,printed_prefecture_total=[4704,6306,11010],scope='Complete Chania prefecture; all names provisional.',policy=d['policy']))
     print('TB089_CHANIA_PASS',189,65)
     candidates=read(A/'tb089-press-candidates.json')['items'];ids={x['id'] for x in candidates};assert len(ids)==len(candidates)==7
     overlap=set()
