@@ -1,0 +1,265 @@
+name: TB106 continuation independent local and fiscal research
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-tb106-continuation.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: atlas-tb106-continuation
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Recover only required immutable catalogue evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor 4c0494ebd6554024a2cbee00cc98b5a547e18497 HEAD
+          gh api repos/babis96/Atlas-of-Power/actions/artifacts/16528570850/zip > /tmp/tb105.zip
+          echo 'fbfc588d30eaf2e7b8edcb9170a86c1c62fe055e0bf9c57b13922ce2b9463163  /tmp/tb105.zip' | sha256sum -c
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+      - name: Cycle 1 — geographic source hierarchy and extra-regio reference
+        run: |
+          python - <<'PY'
+          import json,zipfile,collections,re
+          from pathlib import Path
+          o=Path('docs/atlas-05')
+          load=lambda p:json.loads(p.read_text())
+          repair=load(o/'tb106-blue-catalogue-repair.json')
+          assert repair['unresolved_parent_ids']==['ELZZZ']
+          with zipfile.ZipFile('/tmp/tb105.zip') as z:
+              laus=json.loads(z.read('geo-laus.csv.json'))
+              lookup=json.loads(z.read('geo-geo_lookup.csv.json'))
+          children=[r for r in laus if r['parent']=='ELZZZ']
+          assert {r['id'] for r in children}=={'EL_9901','EL_990100'}
+          assert all('Όρος' in r['name_or'] or 'ΟΡΟΣ' in r['name_or'] for r in children)
+          evidence={'schema':1,'batch':'TB106-continuation','code':'ELZZZ','external_definition':'Extra-Regio NUTS 3','legal_reference':'https://eur-lex.europa.eu/legal-content/EN/ALL/?uri=CELEX%3A32014R0868','eurostat_reference':'https://ec.europa.eu/eurostat/documents/3859598/20625712/KS-GQ-23-010-EN-N.pdf/d3a2b361-4e86-93c6-044f-dacbe2e4643a','source_children':children,'source':'https://doi.org/10.5281/zenodo.23675575','license':'CC BY 4.0','attribution_path':'docs/atlas-05/blue_db_v2026_2_ATTRIBUTION.md','status':'externally_identified_not_in_blue_nuts_catalogue','policy':'External code meaning resolved; no fabricated BLUE_DB catalogue row or geographic polygon.'}
+          (o/'tb106c-extra-regio.json').write_text(json.dumps(evidence,ensure_ascii=False,indent=2)+'\n')
+          events=load(o/'tb105-blue-db-withheld-evidence.json')['events']
+          selected={'2019_07','2023_05','2023_06','EU_2019_05'}
+          summary={}
+          for e in events:
+              if e['event'] not in selected:continue
+              d={r['gisco_id']:r for r in lookup if r['file']==e['event']}
+              assert len(d)==len(e['rows']) and {r[0] for r in e['rows']}==set(d)
+              summary[e['event']]={'rows':len(d),'source_kinds':dict(collections.Counter(r['source_kind'] for r in d.values())),'municipality_rows':sum(r['source_kind']=='lauset' and bool(re.fullmatch(r'EL_\d{4}',r['gisco_id'])) for r in d.values())}
+          assert sum(x['rows'] for x in summary.values())==1402
+          assert sum(x['municipality_rows'] for x in summary.values())==1328
+          (o/'tb106c-municipality-scope.json').write_text(json.dumps({'schema':1,'items':summary,'policy':'Non-municipal rows must not be assigned to municipalities.'},indent=2)+'\n')
+          print('TB106C_GEO_SCOPE_PASS',1328,74,len(children))
+          PY
+          git add docs/atlas-05/tb106c-extra-regio.json docs/atlas-05/tb106c-municipality-scope.json
+          git commit -m 'TB106c resolve extra-regio externally and distinguish 1328 municipal rows from 74 special rows'
+      - name: Cycle 2 — independently compare three event files at local level
+        run: |
+          python - <<'PY'
+          import csv,io,json,hashlib,urllib.request,collections,re,unicodedata,zipfile
+          from decimal import Decimal
+          from pathlib import Path
+          o=Path('docs/atlas-05')
+          raw=json.loads((o/'tb105-blue-db-withheld-evidence.json').read_text())['events']
+          events={x['event']:x for x in raw}
+          base='https://raw.githubusercontent.com/iMEdD-Lab/open-data/a4e5cf987c15cf79d8741c0f51da01e9f519c169/VOTING_ABSTENTION/'
+          sources={'eu':('EU_elections_subdistrict_data_2024_2019_GR.csv','61e0368b5b511efa8e47bf3249c555f277c2e0f9'),'national':('parliamentary_elections_subdistrict_data_June_2023_GR.csv','251bbf9d1d2e9a13b2eeb27e13e055be5d9f505f')}
+          tables={}
+          for k,(name,sha) in sources.items():
+              with urllib.request.urlopen(base+name,timeout=45) as f:b=f.read(2_000_001)
+              assert 0<len(b)<=2_000_000 and hashlib.sha1(('blob '+str(len(b))+'\0').encode()+b).hexdigest()==sha
+              tables[k]=list(csv.DictReader(io.StringIO(b.decode('utf-8-sig'))))
+          def integer(v):
+              if v is None or not str(v).strip():return None
+              try:
+                  d=Decimal(str(v))
+                  return int(d) if d.is_finite() and d==d.to_integral_value() else None
+              except Exception:return None
+          def norm(s):
+              s=''.join(c for c in unicodedata.normalize('NFD',s.casefold()) if not unicodedata.combining(c))
+              s=re.sub(r'^δημοσ\s+|^δημος\s+','',s)
+              return re.sub(r'[^\w]+','',s)
+          def code(s):
+              i=integer(s);return f'{i:04d}' if i is not None and 0<i<10000 else None
+          with zipfile.ZipFile('/tmp/tb105.zip') as z:lookup=json.loads(z.read('geo-geo_lookup.csv.json'))
+          ref={(r['file'],r['gisco_id']):r for r in lookup}
+          columns=['Registration (number of people)','Total Vote  (number of people)','Null votes (number of people)','Blank votes (number of people)']
+          results=[]
+          for event,table,year in [('EU_2019_05','eu',2019),('EU_2024_06','eu',2024),('2023_06','national',2023)]:
+              a=events[event];bycode=collections.defaultdict(list)
+              allsrc=[r for r in tables[table] if integer(r['Year'])==year]
+              for r in allsrc:
+                  c=code(r['Geographical Code'])
+                  if c:bycode[c].append(r)
+              counts=collections.Counter();field_matches=collections.Counter();differences=collections.Counter();candidate_deltas=collections.Counter()
+              for row in a['rows']:
+                  gid=row[0];geo=ref[(event,gid)]
+                  if geo['source_kind']!='lauset' or not re.fullmatch(r'EL_\d{4}',gid):
+                      counts['non_municipal']+=1;continue
+                  candidates=bycode.get(gid[3:],[])
+                  if len(candidates)!=1:
+                      counts['missing_or_ambiguous_code']+=1;continue
+                  r=candidates[0];counts['unique_code_candidate']+=1
+                  candidate=[integer(r.get(c)) for c in columns]
+                  if any(v is None for v in candidate):
+                      counts['missing_numeric']+=1;continue
+                  vals=[int(row[2]),int(row[3])+int(row[5]),int(row[4]),int(row[5])]
+                  delta=[a-b for a,b in zip(vals,candidate)]
+                  nm=norm(row[1])==norm(r.get('Municipality (name)','') or '')
+                  # LAU identifiers can refer to a single unit or a set; do not infer identity from numeric equality.
+                  lau=integer(r.get('LAU Code'))
+                  lau_exact=lau is not None and geo['source_id']=='EL_'+f'{lau:08d}'
+                  for key,value in zip(('registered','turnout_plus_blank','invalid','blank'),delta):
+                      field_matches[key]+=value==0;candidate_deltas[key]+=value
+                  if nm or lau_exact:
+                      counts['code_plus_name_or_lau']+=1
+                      if all(v==0 for v in delta):counts['four_field_match_name_or_lau']+=1
+                  else:counts['code_only_not_identity_certified']+=1
+                  if all(v==0 for v in delta):counts['four_field_match_code_candidate']+=1
+                  else:counts['numeric_difference']+=1
+                  if nm and lau_exact:counts['both_name_and_lau']+=1
+              assert counts['non_municipal']+counts['missing_or_ambiguous_code']+counts['unique_code_candidate']==len(a['rows'])
+              assert counts['four_field_match_code_candidate']+counts['numeric_difference']+counts['missing_numeric']==counts['unique_code_candidate']
+              results.append({'event':event,'blue_rows':len(a['rows']),'imedd_rows':len(allsrc),'counts':dict(counts),'exact_field_counts':dict(field_matches),'sum_candidate_differences':dict(candidate_deltas)})
+          result={'schema':1,'source_commit':'a4e5cf987c15cf79d8741c0f51da01e9f519c169','sources':sources,'documentation':'https://lab.imedd.org/en/data-on-non-voting-in-greece/','attribution':'iMEdD Lab; Kelly Kiki, Chrysoula Marinou; The Non-Voter Time Bomb / EDJNet','items':results,'policy':'Only aggregate factual audit results, no redistribution of iMEdD rows. A match of four values does not certify party-level detail. May 2023 and July 2019 require separate official files.'}
+          (o/'tb106c-local-audit.json').write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n')
+          print('TB106C_LOCAL_AUDIT_PASS',json.dumps(results,ensure_ascii=False))
+          PY
+          git add docs/atlas-05/tb106c-local-audit.json
+          git commit -m 'TB106c audit municipality-level numerical agreement from pinned iMEdD CSVs'
+      - name: Cycle 3 — isolate EU 2004 and 2024 arithmetic and comparator defects
+        run: |
+          python - <<'PY'
+          import json,re,collections
+          from pathlib import Path
+          o=Path('docs/atlas-05')
+          e={x['event']:x for x in json.loads((o/'tb105-blue-db-withheld-evidence.json').read_text())['events']}
+          national={x['event']:x for x in json.loads((o/'tb106-national-election-audit.json').read_text())['items']}
+          a=e['EU_2004_06'];nd=a['fields'].index('Ν.Δ. (1974)');pasok=a['fields'].index('ΠΑ.Σ.Ο.Κ.')
+          rows=a['rows'];special=next(r for r in rows if r[0]=='EL_ELYY99')
+          delta=lambda r:int(r[3])-sum(map(int,r[4:]))
+          total_nd=sum(int(r[nd]) for r in rows);total_pasok=sum(int(r[pasok]) for r in rows)
+          assert total_nd==2633574 and total_pasok==2083327
+          assert national['EU_2004_06']['imedd_winner_votes']==total_pasok
+          assert sum(delta(r)>0 for r in rows)==997 and delta(special)==-2584501 and sum(map(delta,rows))==0
+          b=e['EU_2024_06'];outside=[r for r in b['rows'] if not re.fullmatch(r'EL_\d{4}',r[0])];municipal=[r for r in b['rows'] if re.fullmatch(r'EL_\d{4}',r[0])]
+          def sums(rs):return {'rows':len(rs),'registered':sum(int(r[2]) for r in rs),'turnout':sum(int(r[3]) for r in rs),'blank':sum(int(r[5]) for r in rs),'invalid':sum(int(r[4]) for r in rs)}
+          assert len(outside)==16 and len(municipal)==332
+          data={'schema':1,'EU_2004_06':{'positive_residual_rows':997,'negative_residual_rows':1,'residual_row_id':special[0],'residual_delta':delta(special),'nd_total':total_nd,'pasok_total':total_pasok,'nd_votes_on_residual_row':int(special[nd]),'nd_nonzero_rows':sum(int(r[nd])>0 for r in rows),'iMEdD_winner_votes_matches_pasok_not_nd':True,'independent_reference':'https://www.keele.ac.uk/media/keeleuniversity/group/kepru/KEPRU%20WP%2032.pdf','official_seat_reference':'https://results.elections.europa.eu/en/national-results/greece/2004-2009/constitutive-session/','status':'national_comparator_winner_vote_count_inconsistent; local allocation still unresolved'},'EU_2024_06':{'municipal':sums(municipal),'non_municipal':sums(outside),'national_deltas':national['EU_2024_06']['diagnostic_deltas'],'official_postal_vote_source':'https://www.ypes.gr/ekloges/ekloges-gia-to-europaiko-koinoboulio/lipsi-archeion-apotelesmaton-euroeklogwn','status':'postal_and_overseas_allocation_requires_official_crosscheck'},'policy':'No imputation or editing of original fields. National iMEdD error is not proof of local BLUE_DB correctness.'}
+          (o/'tb106c-eu-anomalies.json').write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n')
+          print('TB106C_EU_DIAGNOSTICS_PASS',json.dumps(data,ensure_ascii=False))
+          PY
+          git add docs/atlas-05/tb106c-eu-anomalies.json
+          git commit -m 'TB106c distinguish EU2004 comparator error and special residual from EU2024 scope differences'
+      - name: Cycle 4 — bounded source acquisition and fiscal rights audit
+        run: |
+          python - <<'PY'
+          import urllib.request,urllib.error,hashlib,json,re,html
+          from pathlib import Path
+          from html.parser import HTMLParser
+          from urllib.parse import urljoin,urlparse
+          o=Path('docs/atlas-05')
+          class Links(HTMLParser):
+              def __init__(self):super().__init__();self.links=[]
+              def handle_starttag(self,tag,attrs):
+                  if tag=='a':
+                      a=dict(attrs)
+                      if a.get('href'):self.links.append(a['href'])
+          def probe(url):
+              try:
+                  q=urllib.request.Request(url,headers={'User-Agent':'Atlas-of-Power bounded research; no login or access-control bypass'})
+                  with urllib.request.urlopen(q,timeout=20) as f:
+                      b=f.read(3_000_001)
+                      if len(b)>3_000_000:return {'status':'size_limit'}
+                      s={'status':f.status,'url':f.url,'sha256':hashlib.sha256(b).hexdigest(),'bytes':len(b)}
+                      p=Links();p.feed(b.decode('utf-8',errors='replace'))
+                      return s,p.links
+              except (OSError,ValueError) as e:
+                  return {'status':'unavailable','error':str(e)[:250]},[]
+          official={
+            '2019_07':'https://www.ypes.gr/lipsi-archeion-apotelesmaton-ethnikon-eklogon/arxeia-eklogon-07072019/',
+            '2023_05':'https://www.ypes.gr/lipsi-archeion-apotelesmaton-ethnikon-eklogon/archeia-apotelesmaton-ethnikon-eklogon-21is-maiou-2023/',
+            'EU_2024_06':'https://www.ypes.gr/ekloges/ekloges-gia-to-europaiko-koinoboulio/lipsi-archeion-apotelesmaton-euroeklogwn'}
+          inventory={}
+          for key,url in official.items():
+              stat,links=probe(url)
+              filelinks=sorted({urljoin(url,l) for l in links if urlparse(urljoin(url,l)).netloc in ('www.ypes.gr','ypes.gr') and re.search(r'\.(xlsx?|zip|csv|pdf)$',urlparse(l).path,re.I)})
+              inventory[key]={'page':url,'response':stat,'file_links':filelinks}
+          urls={'koutentakis_replication':'https://www.openicpsr.org/openicpsr/project/316731/version/V1/view','kakridis':'https://academic.oup.com/ereh/article/29/3/412/8114749','nlg_public_accounts':'https://digitalcollections.nlg.gr/nlg-repo/dl/en/search.html?p.collections=%2Flib%2Fdefault%2Fdata%2F2104346','kepe':'https://repository-kepe.ekt.gr/kepe/handle/20.500.12036/1460'}
+          fiscal={}
+          for key,url in urls.items():
+              stat,links=probe(url)
+              fiscal[key]={'url':url,'response':stat,'candidate_file_links':sorted({urljoin(url,l) for l in links if re.search(r'\.(csv|xlsx?|dta|zip|pdf)$',urlparse(l).path,re.I)})[:60]}
+          data={'schema':1,'official_election_file_inventory':inventory,'fiscal_access_diagnostics':fiscal,'rights':{'imf':'https://www.imf.org/en/about/copyright-and-terms — automated bulk download requires explicit permission; no acquisition attempted','nbg':'https://ha.nbg.gr/el/termsofuse — non-personal redistribution requires written permission; no bulk extraction','koutentakis':'openICPSR file-level rights not verified; no payload copied','kakridis':'supplementary data terms not verified; no payload copied','nlg':'historical primary fiscal records; item-level rights and existing coverage must be verified before digitisation','anderson_brambor':'https://www.icpsr.umich.edu/web/ICPSR/studies/38308/summary — Greece absent from 31-country v1 list'},'overlap':'Kakridis and SEEMHN revenue series draw on Prontzas et al.; Koutentakis and Kakridis use original fiscal outturns. Distinguish gross revenue with debt issues, primary revenue, fiscal/calendar year, old/new drachma and cash/accrual treatment.','policy':'Factual link inventory and HTTP diagnostics only; not numeric acquisition. No attempts to evade authentication or provider rights.'}
+          (o/'tb106c-fiscal-access.json').write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n')
+          print('TB106C_FISCAL_ACCESS_AUDIT_DONE',json.dumps({k:v['response'] for k,v in fiscal.items()}))
+          PY
+          git add docs/atlas-05/tb106c-fiscal-access.json
+          git commit -m 'TB106c record bounded source access, official election file inventory, and fiscal rights gate'
+      - name: Cycle 5 — retrieve COW historical military expenditure source for noncommercial research
+        run: |
+          python - <<'PY'
+          import urllib.request,urllib.error,zipfile,io,csv,json,hashlib,re
+          from pathlib import Path
+          from decimal import Decimal
+          o=Path('docs/atlas-05')
+          url='https://correlatesofwar.org/wp-content/uploads/NMCv7.zip'
+          report={'schema':1,'source':url,'landing':'https://correlatesofwar.org/data-sets/national-material-capabilities/','terms':'https://correlatesofwar.org/faq/','rights':'COW requires proper citation and no charge for data access; non-commercial free public research only.','citation':'Singer, J. David, Stuart Bremer, and John Stuckey (1972), Capability Distribution, Uncertainty, and Major Power War, 1820-1965; National Material Capabilities v7.0.','status':'not_retrieved','policy':'Source-local military expenditure is not total government spending. No currency conversions or missing-value imputation. Staging only; no new search rows.'}
+          try:
+              with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'Atlas-of-Power noncommercial research'}),timeout=45) as f:raw=f.read(12_000_001)
+              assert 0<len(raw)<=12_000_000
+              report['archive_sha256']=hashlib.sha256(raw).hexdigest()
+              with zipfile.ZipFile(io.BytesIO(raw)) as z:
+                  assert sum(x.file_size for x in z.infolist())<150_000_000
+                  assert z.testzip() is None
+                  report['archive_inventory']=[x.filename for x in z.infolist()]
+                  candidates=[]
+                  for x in z.infolist():
+                      if not x.filename.lower().endswith('.csv') or x.file_size>30_000_000:continue
+                      data=z.read(x.filename)
+                      try:reader=csv.DictReader(io.StringIO(data.decode('utf-8-sig')))
+                      except UnicodeDecodeError:continue
+                      if not reader.fieldnames:continue
+                      fields={k.strip().lower():k for k in reader.fieldnames}
+                      if not {'ccode','year','milex'}<=set(fields):continue
+                      rows=[{k:r[fields[k]] for k in ('ccode','year','milex')} for r in reader if r.get(fields['ccode'],'').strip()=='350']
+                      if rows and len({r['year'] for r in rows})==len(rows):candidates.append((x.filename,data,rows))
+                  assert len(candidates)==1,[(x[0],len(x[2])) for x in candidates]
+                  name,data,rows=candidates[0];years=[int(r['year']) for r in rows]
+                  assert min(years)<=1840 and max(years)==2022 and len(years)==len(set(years))
+                  assert all(Decimal(r['milex']).is_finite() for r in rows)
+                  report.update(status='retrieved_source_local',file=name,file_sha256=hashlib.sha256(data).hexdigest(),country_cow_code=350,year_span=[min(years),max(years)],rows=rows,nonmissing=sum(Decimal(r['milex'])>=0 for r in rows),historical_1833_1939_nonmissing=sum(1833<=int(r['year'])<=1939 and Decimal(r['milex'])>=0 for r in rows),overlap_note='SEEMHN fiscal totals are not the same measure. Koutentakis/Kakridis defense spending requires concept and unit reconciliation; COW historical currency basis varies by era; codebook review required before indexing.')
+          except (OSError,ValueError,AssertionError,zipfile.BadZipFile,KeyError) as e:
+              report['status']='retrieval_or_schema_gate_failed';report['diagnostic']=str(e)[:500]
+          (o/'tb106c-cow-fiscal-staging.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
+          print('TB106C_COW_RESULT',report['status'],len(report.get('rows',[])),report.get('historical_1833_1939_nonmissing'))
+          PY
+          git add docs/atlas-05/tb106c-cow-fiscal-staging.json
+          git commit -m 'TB106c acquire bounded historical defense expenditure source with rights and overlap gate'
+      - name: Final baseline QA and fast-forward publish
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root=Path('docs/atlas-02')
+          c,s,i=[json.loads((root/x).read_text()) for x in ('collections.json','sources.json','research-intake.json')]
+          assert (sum(x['count'] for x in c['collections']),len(c['collections']),len(s['entries']),len(i['entries']),sum(x['count'] for x in c['collections'] if x['domain']=='press'))==(541492,348,30144,259,30441)
+          for p in Path('docs/atlas-05').glob('tb106c-*.json'):json.loads(p.read_text())
+          PY
+          git diff --exit-code ${{ github.sha }} HEAD -- docs/atlas-02 docs/atlas-05/tb105-blue-db-withheld-evidence.json docs/atlas-05/blue_db_greece_reconciled_tb104.json
+          test "$(git rev-list --count ${{ github.sha }}..HEAD)" = 5
+          git fetch --no-tags origin atlas-0.2-integration
+          test "$(git rev-parse origin/atlas-0.2-integration)" = "$GITHUB_SHA"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+          echo TB106C_EVIDENCE_PUBLISHED_PASS
