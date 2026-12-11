@@ -52,3 +52,56 @@ class IntakeQA(unittest.TestCase):
                 payload = pathlib.Path(item["path"]).read_bytes()
                 blob = hashlib.sha1(("blob %d" % len(payload)).encode("ascii") + b"\0" + payload).hexdigest()
                 self.assertEqual(blob, item["blob"])
+
+    def test_tb114_actual_validator_cli(self):
+        import subprocess, sys, tempfile
+        registry = pathlib.Path("docs/atlas-02/research-intake.json")
+        candidate = pathlib.Path("docs/atlas-05/tb114-fiscal-intake-candidate.json")
+        doc = validate(json.loads(candidate.read_text()))
+        self.assertEqual(len(doc["entries"]), 7)
+        expected = merge(self.doc, doc)
+        self.assertEqual(len(expected["entries"]), 286)
+        self.assertEqual(merge(expected, doc), expected)
+        self.assertEqual(expected["entries"][:279], self.doc["entries"][:279])
+        with tempfile.TemporaryDirectory() as tmp:
+            out = pathlib.Path(tmp) / "merged.json"
+            proc = subprocess.run(
+                [sys.executable, "tools/atlas_research_intake.py",
+                 "--registry", str(registry), "--input", str(candidate),
+                 "--out", str(out)], check=True, capture_output=True, text=True)
+            self.assertEqual(json.loads(proc.stdout), {"valid": True, "entries": 286})
+            self.assertEqual(json.loads(out.read_text()), expected)
+            self.assertEqual(json.loads(registry.read_text()), self.doc)
+            print("TB115_TB114_VALIDATOR_MERGE_286_PASS")
+
+    def test_tb114_fiscal_evidence_integrity(self):
+        import hashlib
+        candidate = validate(json.loads(pathlib.Path(
+            "docs/atlas-05/tb114-fiscal-intake-candidate.json").read_text()))
+        total = 0
+        all_keys = set()
+        for item in candidate["qa"]["checks"]:
+            with self.subTest(path=item["path"]):
+                payload = pathlib.Path(item["path"]).read_bytes()
+                audit = pathlib.Path(item["audit_path"]).read_bytes()
+                def git_blob(data):
+                    return hashlib.sha1(("blob %d" % len(data)).encode("ascii") + b"\0" + data).hexdigest()
+                self.assertEqual(git_blob(payload), item["blob"])
+                self.assertEqual(git_blob(audit), item["audit_blob"])
+                source = json.loads(payload)
+                audit_doc = json.loads(audit)
+                self.assertEqual(audit_doc.get("source_blob", item["blob"]), item["blob"])
+                n = 0
+                for series in source["series"]:
+                    for obs in series["observations"]:
+                        key = (series["indicator"], str(obs.get("period", obs.get("year"))))
+                        self.assertNotIn(key, all_keys)
+                        all_keys.add(key)
+                        self.assertEqual(float(str(obs["raw"]).replace(",", "")), obs["value"])
+                        n += 1
+                self.assertEqual(n, item["rows"])
+                self.assertEqual(item["audit_reported_matches"], n)
+                self.assertEqual(item["audit_mismatches"], 0)
+                total += n
+        self.assertEqual(total, 339)
+        print("TB115_FISCAL_339_BLOB_AND_RAW_PASS")
