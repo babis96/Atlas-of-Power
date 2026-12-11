@@ -1,0 +1,148 @@
+name: Atlas TB081 serial Komotini publication
+on:
+  push:
+    branches: [atlas-0.2-integration]
+    paths: ['.github/workflows/atlas-05-tb081-publication.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.event.repository.private == false && github.ref == 'refs/heads/atlas-0.2-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: atlas-04-tb024-refugees
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tb009-refugees-education-history
+          run-id: 47776400018
+          github-token: ${{ github.token }}
+          path: /tmp/refugees
+      - name: Normalize complete Komotini district
+        run: |
+          PYTHONPATH=tools python - <<'PY'
+          from atlas_05_tb047_publication import obs,read,write,digest,A,R
+          from atlas_05_staged_overlap_audit import fold
+          from pathlib import Path
+          e=read(A/'tb081-komotini-staged.json');src=e['source']
+          assert digest('/tmp/refugees/refugees.pdf')==src['pdf_sha256']=='caff7c2cb72542429d8c014f1e1daabe6b44c52668ddd64609d87c9c0cf93ab8'
+          assert Path('/tmp/refugees/refugees.pdf').stat().st_size==41709067
+          p=Path('docs/atlas-04/elstat_refugees_1923_table_iv_p63_64_komotini.json');assert not p.exists()
+          registry=read(R/'collections.json')['collections'];assert len(registry)==323
+          existing=set()
+          for c in registry:
+              origin=Path(c.get('origin_path') or ('docs/'+c['path']))
+              if not origin.name.startswith('elstat_refugees_1923_table_iv_'):continue
+              for s in read(origin)['series']:
+                  existing.add(s['indicator']);d=s['dimensions']
+                  assert not (fold(d.get('prefecture'))==fold('Ροδόπης') and fold(d.get('province'))==fold('Κομοτηνής'))
+          assert e['name_review']['state']=='second_assistant_visual_review_not_independent_human'
+          uncertain={x['printed_number'] for x in e['name_review']['uncertain_leaf_readings']};assert len(uncertain)==6
+          rows=[];seen=set();totals=[0,0,0]
+          assert [x['printed_number'] for x in e['rows']]==list(range(1,110))
+          assert len({fold(x['name_candidate']) for x in e['rows']})==109
+          for row in e['rows']:
+              n=row['printed_number'];page=row['pdf_page'];name=row['name_candidate'];values=row['values']
+              assert page==(63 if n<=53 else 64)
+              assert len(values)==3 and values[0]+values[1]==values[2]
+              status='provisional_transcription' if n in uncertain else 'visually_reviewed_monotonic_transcription'
+              label=name+(' [προσωρινή ανάγνωση]' if n in uncertain else '')
+              for col,(measure,v) in enumerate(zip(('Άρρενες','Θήλεις','Σύνολο'),values),1):
+                  assert type(v) is int and v>=0
+                  ind=f'ELSTAT:REF1923:IV:ROD:KOM:row:{n}:{col}'
+                  assert ind not in existing and ind not in seen;seen.add(ind);totals[col-1]+=v
+                  d=dict(table='IV',pdf_page=page,printed_page=page-21,prefecture='Ροδόπης',province='Κομοτηνής',province_kind='subdistrict',printed_number=n,administrative_kind='unspecified_flat_listing',settlement=name,settlement_name_status=status,level='settlement',measure=measure,row_in_district=n,column=col)
+                  s=obs(ind,f'{measure} πρόσφυγες — {label}, Κομοτηνής (1923)','persons',1923,v,str(v),src['url']+f'#page={page}','ELSTAT factual statistical data with attribution; no reproduced page images','https://www.statistics.gr/en/web/guest/european-statistics-terms',f'ΕΛΣΤΑΤ, Απογραφή Προσφύγων Απριλίου 1923, πίνακας IV, PDF σελ. {page}','Source-local printed settlement row; administrative type not inferred; uncertain names explicitly labelled; no modern geographic links; sex and total measures not additive.',d)
+                  s['frequency']='census';rows.append(s)
+          assert len(rows)==len(seen)==327 and totals==e['printed_total']==[15683,16753,32436]
+          write(p,dict(schema=1,acquisition=dict(artifact=16039074910,sha256=src['pdf_sha256'],pdf_pages=[63,64],visual_review=src['visual_review'],name_review=e['name_review']),series=rows,excluded=[],counts=dict(rows=327,series=327,settlements=109,excluded_cells=0),printed_province_total=totals,scope='Complete printed Komotini subdistrict only; six provisional names explicitly marked; administrative kind unspecified; no modern identity links.',policy=e['policy']))
+          PY
+      - name: Independent arithmetic and semantic QA
+        run: |
+          python - <<'PY'
+          import json,collections
+          j=json.load(open('docs/atlas-04/elstat_refugees_1923_table_iv_p63_64_komotini.json'));leaf=collections.defaultdict(dict);sums=[0,0,0];ids=set();provisional=set()
+          for s in j['series']:
+              d=s['dimensions'];o=s['observations'][0];k=d['printed_number'];col=d['column']
+              assert s['indicator'] not in ids and col not in leaf[k];ids.add(s['indicator']);leaf[k][col]=o['value'];sums[col-1]+=o['value']
+              assert d['prefecture']=='Ροδόπης' and d['province']=='Κομοτηνής' and d['administrative_kind']=='unspecified_flat_listing'
+              assert o['year']==1923 and o['raw']==str(o['value'])
+              if d['settlement_name_status']=='provisional_transcription':
+                  assert 'προσωρινή ανάγνωση' in s['title'];provisional.add(k)
+          assert len(ids)==327 and sorted(leaf)==list(range(1,110)) and len(provisional)==6
+          assert sums==[15683,16753,32436] and not j['excluded']
+          assert all(set(v)=={1,2,3} and v[1]+v[2]==v[3] for v in leaf.values())
+          print('TB081_INDEPENDENT_NUMERIC_PASS')
+          PY
+      - name: Commit and register verified collection locally
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/atlas-04/elstat_refugees_1923_table_iv_p63_64_komotini.json
+          git commit -m 'MASTER TB-081: normalize 327 reviewed Komotini observations'
+          PYTHONPATH=tools python - <<'PY'
+          from atlas_05_tb047_publication import read,write,git,R
+          from pathlib import Path
+          ref=git('rev-parse','HEAD');c,s,i=[read(R/p) for p in ('collections.json','sources.json','research-intake.json')]
+          def counts():return (len(c['collections']),sum(x['count'] for x in c['collections']),len(s['entries']),len(i['entries']))
+          assert counts()==(323,530320,18972,234)
+          p=Path('docs/atlas-04/elstat_refugees_1923_table_iv_p63_64_komotini.json');d=read(p);k=p.stem;rows=d['series'];n=327
+          assert len(rows)==n and k not in {x['id'] for x in c['collections']}
+          blob=git('rev-parse',ref+':'+str(p));assert git('hash-object',str(p))==blob
+          rights=rows[0]['rights'];kind='official_statistical_source';label='ΕΛΣΤΑΤ — πρόσφυγες 1923: υποδιοίκηση Κομοτηνής'
+          c['collections'].append(dict(id=k,label=label,path=str(p).removeprefix('docs/'),adapter='external_economics',domain='social',commit=ref,blob=blob,rights=rights,count=n,unit='observations',origin_path=str(p)))
+          s['entries'].extend(dict(id=k+':'+x['indicator'],collection=k,url=x['source'],rights=x['rights'],terms=x['terms'],kind=kind) for x in rows);s['counts'][k]=n
+          i['entries'].append(dict(id=k.replace('_','-'),title=label,url=rows[0]['source'],domain='social',coverage='1923',scope=d['scope'],status='integrated',rights=rights,collection=k,provenance={'type':kind,'batch':'ATLAS-MASTER-TB-081'},retrieval='Pinned artifact and separate visual review',evidence=dict(d['acquisition'],data_commit=ref,rows=n)))
+          assert counts()==(324,530647,19299,235) and len({x['id'] for x in s['entries']})==len(s['entries'])
+          for n,v in zip(('collections.json','sources.json','research-intake.json'),(c,s,i)):write(R/n,v)
+          PY
+          node tools/atlas_04_tb019_prefilter.cjs
+          git add docs/atlas-02/collections.json docs/atlas-02/sources.json docs/atlas-02/research-intake.json docs/atlas-02/search-prefilter.json
+          git commit -m 'MASTER TB-081: register 327 reviewed observations'
+      - name: Search and integration QA
+        run: |
+          node --check docs/atlas-02/search-core.js
+          node --max-old-space-size=3072 tools/test_atlas_02_search.cjs
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),a=require('./docs/atlas-02/search-core.js');
+          const r=JSON.parse(fs.readFileSync('docs/atlas-02/collections.json'));
+          for(const [id,n] of [["elstat_refugees_1923_table_iv_p63_64_komotini",327]]){
+            const c=r.collections.find(x=>x.id===id),d=JSON.parse(fs.readFileSync('docs/'+c.path)),rows=a.adapt(c,d);
+            assert.equal(rows.length,n);assert.equal(new Set(rows.map(x=>x.id)).size,n);
+          }
+          const counts={rows:r.collections.reduce((n,x)=>n+x.count,0),collections:r.collections.length,sources:JSON.parse(fs.readFileSync('docs/atlas-02/sources.json')).entries.length,research:JSON.parse(fs.readFileSync('docs/atlas-02/research-intake.json')).entries.length};
+          assert.deepEqual(counts,{rows:530647,collections:324,sources:19299,research:235});
+          console.log('TB081_COUNTS',JSON.stringify(counts));
+          JS
+          git fetch --no-tags origin greek-press-archive
+          python tools/atlas_02_snapshot_sync.py --inventory
+          python tools/atlas_research_intake.py
+          git diff --exit-code "$GITHUB_SHA" HEAD -- data/atlas.sqlite docs/atlas-03/release-0.3.json docs/atlas-04/release-0.4.json
+      - name: Real browser QA
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas_02_browser_qa.py -v
+      - name: Publish only independently verified fast-forward
+        run: |
+          test "$GITHUB_REF" = refs/heads/atlas-0.2-integration
+          test "$(git ls-remote origin refs/heads/atlas-0.2-integration | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git push origin HEAD:refs/heads/atlas-0.2-integration
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tb081-publication-normalized
+          path: |
+            docs/atlas-04/elstat_refugees_1923_table_iv_p63_64_komotini.json
+          retention-days: 7
