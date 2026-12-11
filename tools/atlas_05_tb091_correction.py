@@ -53,7 +53,7 @@ def register():
         ident=k+':'+x['indicator'];assert ident not in ids
         s['entries'].append(dict(id=ident,collection=k,url=x['source'],rights=x['rights'],terms=x['terms'],kind='official_statistical_source'));ids.add(ident)
     s['counts'][k]=321
-    it=next(x for x in i['entries'] if x['collection']==k);it['scope']=d['policy'];it['evidence'].update(rows=321,data_commit=ref,visual_review_tb091=d['visual_review_tb091'])
+    it=next(x for x in i['entries'] if x.get('collection')==k);it['scope']=d['policy'];it['evidence'].update(rows=321,data_commit=ref,visual_review_tb091=d['visual_review_tb091'])
     assert len(s['entries'])==len(ids)==21204 and sum(x['count'] for x in c['collections'])==532552
     for p,v in zip(('collections.json','sources.json','research-intake.json'),(c,s,i)):write(R/p,v)
 def audit():

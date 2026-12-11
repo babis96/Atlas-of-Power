@@ -28,7 +28,7 @@ jobs:
           run-id: 47776400018
           github-token: ${{ github.token }}
           path: /tmp/refugees
-      - name: Validate visual evidence and restore only direct readings
+      - name: Validate visual evidence and restore direct readings with legacy registry compatibility
         run: |
           python -m py_compile tools/atlas_05_tb091_correction.py
           python tools/atlas_05_tb091_correction.py normalize /tmp/refugees/refugees.pdf
