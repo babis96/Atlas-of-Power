@@ -1,6 +1,7 @@
 "use strict";
 function parseDta(a){
  const d=new DataView(a.buffer,a.byteOffset,a.byteLength);const ascii=(i,n)=>String.fromCharCode(...a.subarray(i,i+n));const req=(b,m)=>{if(!b)throw Error(m)};
+ req(a.length>=300&&ascii(0,19)==="<stata_dta><header>","DTA header");
  const p=ascii(0,300);req(p.includes("<release>118</release>")&&p.includes("<byteorder>LSF</byteorder>"),"DTA format");const K=d.getUint16(p.indexOf("<K>")+3,true),N=Number(d.getBigUint64(p.indexOf("<N>")+3,true));req(K===51&&N===13690,"dimensions");
  const map=p.indexOf("<map>")+5,off=Array.from({length:14},(_,i)=>Number(d.getBigUint64(map+8*i,true)));req(off[13]===a.length&&off.every((o,i)=>i===0||o>off[i-1]),"offsets");
  const t=off[2]+16,v=off[3]+10;const names=Array.from({length:K},(_,i)=>ascii(v+i*129,129).split("\0")[0]),types=Array.from({length:K},(_,i)=>d.getUint16(t+i*2,true));
