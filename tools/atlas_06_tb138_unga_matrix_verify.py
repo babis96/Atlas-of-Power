@@ -54,7 +54,9 @@ def main():
     entities={}
     for i,name,code,v in zip(ids,names,codes,votes):
         assert i.is_integer() and v in (1,2,3) and i in index
-        cells=entities.setdefault((code,name),bytearray(b"0"*6203))
+        key=(code,name)
+        if key not in entities:entities[key]=bytearray(b"0"*6203)
+        cells=entities[key]
         j=index[i];assert cells[j]==48
         cells[j]=48+v
     seen=set();counts=Counter()

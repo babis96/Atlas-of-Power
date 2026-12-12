@@ -184,5 +184,23 @@ class Atlas02Browser(unittest.TestCase):
         self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
         print("TB119_INSTITUTION_GEO_MOBILE_PASS",flush=True)
 
+
+    def test_tb138_unga_mobile(self):
+        self.page.locator('a[href="../atlas-06/"]').click()
+        self.page.locator('a[href="unga.html"]').click()
+        self.page.wait_for_function("!document.querySelector('#run').disabled")
+        self.assertIn("6.053",self.page.locator("#metrics").inner_text())
+        self.assertEqual(self.page.locator("#evidence article").count(),25)
+        self.page.locator("#kind").select_option("opposite")
+        self.assertIn("1.591",self.page.locator("#evidence-status").inner_text())
+        self.page.locator("#more").click()
+        self.assertEqual(self.page.locator("#evidence article").count(),50)
+        self.page.locator("#topic").select_option("nu")
+        self.page.locator("#run").click()
+        self.assertIn("838",self.page.locator("#metrics").inner_text())
+        self.assertGreater(self.page.locator("#ranking button").count(),0)
+        self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+        print("TB138_UNGA_MOBILE_PASS",flush=True)
+
 if __name__=="__main__":
     unittest.main()
