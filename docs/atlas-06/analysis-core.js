@@ -101,5 +101,12 @@
    for(const r of d.records){if(!r.id||seen.has(r.id)||!Object.hasOwn(d.sources,r.source)||(r.additional_sources??[]).some(k=>!Object.hasOwn(d.sources,k)))throw Error("Invalid source-local sidecar record");seen.add(r.id);records.push(r);}
   }return {schema:1,sources,records};
  }
- return {yearRange,windowOf,historical,geo,compare,press,institutional,geoEvidence,institutionalPaths,eventContext,fiscalReconcile,fiscalRatios,institutionTrace,mergeGeoSidecars};
+
+ function geoChronology(base,supplement,a,b,predicate=""){
+  const rows=geoEvidence(base,supplement,a,b,predicate);
+  function precision(r){const raw=r.event_date??r.start??r.end;return typeof raw==="string"?(raw.length===10?"day":raw.length===7?"month":"year"):"unknown";}
+  // Full-year records go after dated records within the same year, not a fictional date.
+  return rows.map(r=>({...r,datePrecision:precision(r),dateDisplay:r.event_date??r.start??r.end??"",orderingPolicy:"partial_dates_grouped_not_imputed"})).sort((u,v)=>u.range[0]-v.range[0]||(u.datePrecision==="year")-(v.datePrecision==="year")||u.dateDisplay.localeCompare(v.dateDisplay)||u.id.localeCompare(v.id));
+ }
+ return {yearRange,windowOf,historical,geo,compare,press,institutional,geoEvidence,institutionalPaths,eventContext,fiscalReconcile,fiscalRatios,institutionTrace,mergeGeoSidecars,geoChronology};
 });
