@@ -22,8 +22,9 @@ module.exports=function(d,a,c,o,sc,core,prev){
  ok(rows.length===361&&new Set(rows.map(r=>r.id)).size===361,"index rows");
  ok(rows.every(r=>r.source&&r.rights&&r.origin),"indexed provenance");
  ok(sc.searchPage(rows,"PWT11:GRC:emp",{collection:c.id,from:2023,to:2023,limit:100}).results.length===1,"searchable employment");
- const cmp=core.compare([s.hc,s.emp],2020,2023);
- ok(cmp.rows.length===4&&cmp.rows.at(-1).values[0].value===3.24328017234802&&cmp.rows.at(-1).values[1].value===4.93057203292847,"analysis comparison");
+ const cmp=core.compare([s.rnna,prev.series.find(x=>x.original_code==="rgdpna")],2020,2023);
+ assert.throws(()=>core.compare([s.hc,s.emp],2020,2023),/compatible units/);
+ ok(cmp.rows.length===4&&cmp.rows.at(-1).values[0].value===2586717.5&&cmp.rows.at(-1).values[1].value===prev.series.find(x=>x.original_code==="rgdpna").observations.at(-1).value,"compatible analysis comparison");
  ok(o.entries.length===5&&o.entries.every(e=>d.series.some(x=>x.source===e.url&&e.id===c.id+":"+x.indicator)),"source coverage");
  ok(d.series.every(x=>!prev.series.some(t=>t.indicator===x.indicator)),"no duplication with TB135");
  return n;
