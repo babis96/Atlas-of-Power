@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "baseline": {
+    "head": "794ed81ebfba2dcc2d27ce6eb2bfdc441d65c5f5",
+    "checks": [
+      {
+        "file": "tb004-cabinet-roster.json",
+        "blob_match": true,
+        "rows": 40
+      },
+      {
+        "file": "tb004-military-claims.json",
+        "blob_match": true,
+        "rows": 14
+      },
+      {
+        "file": "tb004-cyprus-kyp-evidence.json",
+        "blob_match": true,
+        "rows": 6
+      },
+      {
+        "file": "tb004-archive-inventory.json",
+        "blob_match": true,
+        "rows": 9
+      },
+      {
+        "file": "tb004-office-economic-continuity.json",
+        "blob_match": true,
+        "rows": 27
+      }
+    ],
+    "total": 96
+  },
+  "worker": {
+    "inbox_blob": "0ebe3558a91af28ee301ea58a3de20ee600c1935",
+    "raw_bytes": 321724,
+    "compact_bytes": 229818,
+    "decoded_limit": 262144,
+    "api_response_limit": 524288,
+    "task_count": 16,
+    "compact_roundtrip": true,
+    "pending_ids": [
+      "dict-tb003-frus-audit-1",
+      "dict-tb003-frus-audit-2",
+      "dict-tb003-frus-audit-3",
+      "dict-tb003-frus-audit-4",
+      "dict-tb003-frus-audit-5",
+      "dict-tb003-gak-audit",
+      "dict-tb003-aski-audit",
+      "dict-tb003-cia-audit",
+      "dict-tb003-network-evidence-audit"
+    ],
+    "source": "https://github.com/babis96/Atlas-Worker-Control/blob/main/atlas_worker/transport.py",
+    "diagnosis": "Current repository implementation rejects raw inbox above decoded limit; tolerant sync logs warning and retains local queue. Running worker version not independently verified. Compaction preserves all tasks and fits both decoded and estimated base64 envelope size.",
+    "estimated_base64_bytes": 306424,
+    "repair": "Compact existing inbox with compare-and-swap on observed blob, preserving every task, only after explicit permission to write Worker main. Verify result envelopes after next sync.",
+    "main_modified": false
+  }
+}
