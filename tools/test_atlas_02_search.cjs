@@ -296,3 +296,5 @@ if(fs.existsSync(path.join(root,"atlas-02/search-prefilter.json"))){
 {const a=require("../docs/atlas-06/analysis-core.js"),read=p=>JSON.parse(fs.readFileSync(path.join(root,p),"utf8"));const n=require("./test_atlas_06_tb124.cjs")(a,read("institutional-relation-graph.json"),read("atlas-03/geopolitics.json"),read("atlas-06/tb119-nato-context.json"));assert.equal(n,9);console.log("TB124_INSTITUTION_TRACE_PASS "+n);}
 
 {const a=require("../docs/atlas-06/analysis-core.js"),read=p=>JSON.parse(fs.readFileSync(path.join(root,p),"utf8"));const n=require("./test_atlas_06_tb125.cjs")(a,read("atlas-03/geopolitics.json"),read("atlas-06/tb119-nato-context.json"),read("atlas-06/tb125-source-audit.json"));assert.equal(n,14);console.log("TB125_GEO_SOURCE_REVIEW_PASS "+n);}
+
+{const a=require("../docs/atlas-06/analysis-core.js"),read=p=>JSON.parse(fs.readFileSync(path.join(root,p),"utf8"));const n=require("./test_atlas_06_tb126.cjs")(a,read("atlas-03/geopolitics.json"),read("atlas-06/tb119-nato-context.json"),read("atlas-06/tb126-european-integration.json"),read("atlas-06/tb126-source-audit.json"));assert.equal(n,19);console.log("TB126_EU_INTEGRATION_PASS "+n);}

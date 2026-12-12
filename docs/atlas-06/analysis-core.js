@@ -94,5 +94,12 @@
   }
   return {found:false,nodes:[],edges:[],interpretation:"no_path_in_selected_source_graph_not_proof_of_absence"};
  }
- return {yearRange,windowOf,historical,geo,compare,press,institutional,geoEvidence,institutionalPaths,eventContext,fiscalReconcile,fiscalRatios,institutionTrace};
+
+ function mergeGeoSidecars(...docs){
+  const sources=Object.create(null),records=[],seen=new Set();
+  for(const d of docs){if(!d||!d.sources||!Array.isArray(d.records))throw Error("Invalid sidecar");for(const [k,v] of Object.entries(d.sources)){if(typeof v!=="string"||!/^https?:\/\//.test(v)||Object.hasOwn(sources,k)&&sources[k]!==v)throw Error("Conflicting sidecar source");sources[k]=v;}
+   for(const r of d.records){if(!r.id||seen.has(r.id)||!Object.hasOwn(d.sources,r.source)||(r.additional_sources??[]).some(k=>!Object.hasOwn(d.sources,k)))throw Error("Invalid source-local sidecar record");seen.add(r.id);records.push(r);}
+  }return {schema:1,sources,records};
+ }
+ return {yearRange,windowOf,historical,geo,compare,press,institutional,geoEvidence,institutionalPaths,eventContext,fiscalReconcile,fiscalRatios,institutionTrace,mergeGeoSidecars};
 });
