@@ -21,7 +21,7 @@
  }
  function geoEvidence(base,supplement,a,b,predicate=""){
   const seen=new Set();for(const doc of [base,supplement])for(const r of doc.records){if(typeof r.id!=="string"||!r.id||seen.has(r.id))throw Error("Duplicate or invalid geopolitical identifier");seen.add(r.id);if(!Object.hasOwn(doc.sources,r.source)||typeof doc.sources[r.source]!=="string"||!/^https?:\/\//.test(doc.sources[r.source]))throw Error("Broken geo evidence");for(const key of r.additional_sources??[]){if(!Object.hasOwn(doc.sources,key)||typeof doc.sources[key]!=="string"||!/^https?:\/\//.test(doc.sources[key]))throw Error("Broken additional geo evidence")}}
-  return [...geo(base,a,b).map(r=>({...r,publication:"indexed"})),...geo(supplement,a,b).map(r=>({...r,publication:"research_sidecar_not_indexed"}))].filter(r=>!predicate||r.predicate===predicate).sort((a,b)=>a.range[0]-b.range[0]||a.id.localeCompare(b.id));
+  return [...geo(base,a,b).map(r=>({...r,publication:"indexed",additionalSourceUrls:(r.additional_sources??[]).map(k=>base.sources[k])})),...geo(supplement,a,b).map(r=>({...r,publication:"research_sidecar_not_indexed",additionalSourceUrls:(r.additional_sources??[]).map(k=>supplement.sources[k])}))].filter(r=>!predicate||r.predicate===predicate).sort((a,b)=>a.range[0]-b.range[0]||a.id.localeCompare(b.id));
  }
  function institutionalPaths(doc,id,a,b,includeUndated=false,depth=2){
   if(![1,2,3].includes(depth))throw Error("Invalid network depth");

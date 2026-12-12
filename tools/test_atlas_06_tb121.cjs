@@ -26,6 +26,6 @@ ok(new Set(p.edges.map(e=>e.id)).size===p.edges.length,"no repeated edges");
 ok(a.institutionalPaths(inst,"development_finance:ate",1821,1928,true,3).edges.length===0,"lower bounds in traversal");
 throws(()=>a.institutionalPaths(inst,"finance_maritime:nbg",1821,2026,false,4),"invalid depth");
 ok(a.geoEvidence(base,extra,1974,1974,"reaccession").some(v=>v.id==="coe-reaccession-1974"&&v.publication==="research_sidecar_not_indexed"),"CoE separate event");
-ok(extra.records.length===3,"sidecar count");
+ok(["nato-military-withdrawal-1974","nato-military-return-1980","coe-reaccession-1974"].every(id=>extra.records.filter(r=>r.id===id).length===1),"original sidecar records preserved exactly once");
 return n;
 };

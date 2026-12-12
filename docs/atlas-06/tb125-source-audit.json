@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "batch": "TB125",
+  "checked": "2026-12-12",
+  "policy": "Source metadata only, not a rights clearance or raw publication.",
+  "oecd": {
+    "terms": "https://www.oecd.org/en/about/terms-conditions.html",
+    "section": "3 Data",
+    "country_table": "https://www.oecd.org/en/publications/revenue-statistics-2026_a8a96038-en/full-report/detailed-country-tables-1965-2024_8dc460e3.html",
+    "api_catalogue": "https://data-explorer.oecd.org/vis?df%5Bag%5D=OECD.CTP.TPS&df%5Bds%5D=dsDisseminateFinalDMZ&df%5Bid%5D=DSD_REV_OECD%40DF_REVGRC&df%5Bvs%5D=2.0",
+    "decision": "General data reuse permitted with attribution, but source ownership and specific restrictions must be verified; third-party permission if necessary. 1173 existing source-local cells remain withheld."
+  },
+  "sdds": {
+    "source": "https://www.statistics.gr/sdds/index.xhtml",
+    "terms": "https://www.statistics.gr/en/european-statistics-terms",
+    "decision": "ESS policy covers aggregated data with attribution and non-distortion; excludes third-party material. Four named providers on NSDP; specific provider unresolved for 53 fiscal cells. Retain source sector and frequency; do not identify state debt with Maastricht debt."
+  },
+  "bocboe": {
+    "csv": "https://www.bankofcanada.ca/valet/observations/group/DEBT_2026/csv",
+    "alternate_official_xlsx": "https://www.bankofengland.co.uk/-/media/boe/files/statistics/research-datasets/boc-boe-database.xlsx",
+    "alternate_catalogue": "https://www.bankofengland.co.uk/statistics/research-datasets",
+    "edition_notice": "https://www.publications.gc.ca/site/eng/9.966711/publication.html",
+    "methodology": "https://www.bankofcanada.ca/2023/07/technical-report-124/",
+    "retrieval": "Both official binary/CSV endpoints inaccessible via web tool; alternate official download discovered on BoE catalogue, not retrieved. Catalogue description has older coverage than 2026 edition; no edition equivalence assumed.",
+    "decision": "No numeric publication. Prior mirror not independently matched."
+  },
+  "qa": {
+    "prior_run": 48918803832,
+    "prior_failure": "TB121 sidecar count",
+    "repair": "Preserve all original IDs once and test expanded count separately",
+    "prior_success_run": 48918803843,
+    "targeted_counts": {
+      "TB121": 23,
+      "TB122": 13,
+      "TB123": 15,
+      "TB124": 9,
+      "TB125": 14,
+      "total": 74,
+      "engine": "V8 with actual repository snapshots"
+    }
+  },
+  "geopolitics": {
+    "added": [
+      {
+        "id": "coe-democratic-transition-1974",
+        "source": "https://pace.coe.int/en/files/15986/html",
+        "date": "1974-07-29"
+      },
+      {
+        "id": "coe-request-opinion-1974",
+        "source": "https://rm.coe.int/native/09000016804d125d",
+        "date": "1974-09-20"
+      },
+      {
+        "id": "coe-invitation-1974",
+        "source": "https://rm.coe.int/native/0900001680535d1b",
+        "date": "1974-11-28"
+      },
+      {
+        "id": "coe-credentials-1975",
+        "source": "https://pace.coe.int/en/files/27725/html",
+        "date": "1975-01"
+      }
+    ],
+    "corrected": {
+      "id": "coe-parliamentary-election-condition-1974",
+      "date": "1974-09-27"
+    },
+    "indexed": false
+  }
+}
