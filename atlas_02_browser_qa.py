@@ -202,5 +202,19 @@ class Atlas02Browser(unittest.TestCase):
         self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
         print("TB138_UNGA_MOBILE_PASS",flush=True)
 
+
+    def test_tb139_unga_context_mobile(self):
+        self.page.locator('a[href="../atlas-06/"]').click()
+        self.page.locator('a[href="unga.html"]').click()
+        self.page.wait_for_function("!document.querySelector('#run').disabled")
+        self.assertIn("5.735",self.page.locator("#shared-institutions").inner_text())
+        self.assertEqual(self.page.locator("#period-results tbody tr").count(),8)
+        self.page.locator("#period").select_option("early")
+        self.assertIn("297",self.page.locator("#period-results").inner_text())
+        self.assertIn("Δεν υπάρχει",self.page.locator("#shared-institutions").inner_text())
+        self.assertGreater(self.page.locator("#membership-edges a").count(),0)
+        self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+        print("TB139_UNGA_CONTEXT_MOBILE_PASS",flush=True)
+
 if __name__=="__main__":
     unittest.main()

@@ -42,6 +42,15 @@ function create(manifest,rollDoc,topicDoc,shards){
   for(const i of indices){const v=Number(x.votes[i]),w=Number(y.votes[i]),year=rolls[i].year;add(s,v,w);if(!annual.has(year))annual.set(year,blank());add(annual.get(year),v,w)}
   return {...finish(s),annual:[...annual].sort((a,b)=>a[0]-b[0]).map(([year,v])=>({year,...finish(v)}))};
  }
+ function compareDates(a,b,from,to,topic=""){
+  const valid=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
+  if(!valid(from)||!valid(to)||from<"1946-01-01"||to>"2021-01-01"||from>=to)throw Error("Invalid date range");
+  const x=get(a),y=get(b);if(a===b)throw Error("Choose distinct source entities");
+  if(topic!==""&&!topics.has(topic))throw Error("Unknown topic");
+  const t=topics.get(topic),s=blank();
+  for(let i=0;i<rolls.length;i++){const d=rolls[i].date;if(d>=from&&d<to&&(!t||t.indices.has(i)))add(s,Number(x.votes[i]),Number(y.votes[i]))}
+  return finish(s);
+ }
  function rank(a,from,to,topic="",minimum=30){
   const x=get(a);if(!Number.isInteger(minimum)||minimum<1)throw Error("Invalid minimum overlap");
   const indices=filter(from,to,topic),out=[];
@@ -54,7 +63,7 @@ function create(manifest,rollDoc,topicDoc,shards){
   for(const i of filter(from,to,topic)){const v=Number(x.votes[i]),w=Number(y.votes[i]);if(!v||!w)continue;const relation=v===w?"same":Math.abs(v-w)===2?"opposite":"partial";if(kind!=="all"&&kind!==relation)continue;if(total>=offset&&rows.length<limit)rows.push({...rolls[i],aVote:v,bVote:w,relation});total++}
   return {total,rows};
  }
- return {entities:[...entities.values()].map(({id,code,name,count})=>({id,code,name,count})),topics:[...topics.values()].map(({code,label,indices})=>({code,label,count:indices.size})),compare,rank,evidence};
+ return {entities:[...entities.values()].map(({id,code,name,count})=>({id,code,name,count})),topics:[...topics.values()].map(({code,label,indices})=>({code,label,count:indices.size})),compare,compareDates,rank,evidence};
 }
 return {create,key};
 });
