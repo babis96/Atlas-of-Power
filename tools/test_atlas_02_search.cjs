@@ -341,3 +341,5 @@ for(const [file,args] of [["atlas_06_tb148_supplements.cjs",["selftest"]],["test
 require("node:child_process").execFileSync(process.execPath,[path.join(__dirname,"test_atlas_06_tb149_institutions.cjs")],{stdio:"inherit"});
 
 require("node:child_process").execFileSync(process.execPath,[path.join(__dirname,"test_atlas_06_tb150_finance.cjs")],{stdio:"inherit"});
+
+require("node:child_process").execFileSync(process.execPath,[path.join(__dirname,"test_atlas_06_tb151_finance.cjs")],{stdio:"inherit"});
