@@ -12,14 +12,15 @@
   validYears(a,b);const ns=new Map(doc.nodes.map(n=>[n.id,n]));if(ns.size!==doc.nodes.length||!ns.has(id))throw Error("Unknown institutional identifier");
   const rows=[],excluded={undated:0,outside:0};const seen=new Set();
   for(const e of doc.edges){if(seen.has(e.id)||!ns.has(e.subject)||!ns.has(e.object)||!e.sources?.length||e.sources.some(x=>!/^https?:\/\//.test(x)))throw Error("Invalid institutional evidence");seen.add(e.id);
+   if(e.year!=null&&(!Number.isInteger(e.year)||e.year<1||e.year>9999)||e.not_before!=null&&(!Number.isInteger(e.not_before)||e.not_before<1||e.not_before>9999)||e.year!=null&&e.not_before!=null&&e.year<e.not_before)throw Error("Invalid institutional date");
    if(e.subject!==id&&e.object!==id)continue;
-   if(e.year==null){if(!includeUndated){excluded.undated++;continue}}else if(!Number.isInteger(e.year)||e.year<a||e.year>b){excluded.outside++;continue}
+   if(e.year==null){if(e.not_before!=null&&e.not_before>b){excluded.outside++;continue}if(!includeUndated){excluded.undated++;continue}}else if(e.year<a||e.year>b){excluded.outside++;continue}
    rows.push({...e,subjectLabel:ns.get(e.subject).label,objectLabel:ns.get(e.object).label,temporalBasis:e.year!=null?"source_year":e.not_before!=null?"lower_bound_only":"undated",status:"source_local_relation_not_identity_join"});
   }
   return {rows,excluded};
  }
  function geoEvidence(base,supplement,a,b,predicate=""){
-  const old=new Set(base.records.map(r=>r.id));if(old.size!==base.records.length||supplement.records.some(r=>old.has(r.id)))throw Error("Duplicate geopolitical identifier");
+  const seen=new Set();for(const doc of [base,supplement])for(const r of doc.records){if(typeof r.id!=="string"||!r.id||seen.has(r.id))throw Error("Duplicate or invalid geopolitical identifier");seen.add(r.id);if(!Object.hasOwn(doc.sources,r.source)||typeof doc.sources[r.source]!=="string"||!/^https?:\/\//.test(doc.sources[r.source]))throw Error("Broken geo evidence");for(const key of r.additional_sources??[]){if(!Object.hasOwn(doc.sources,key)||typeof doc.sources[key]!=="string"||!/^https?:\/\//.test(doc.sources[key]))throw Error("Broken additional geo evidence")}}
   return [...geo(base,a,b).map(r=>({...r,publication:"indexed"})),...geo(supplement,a,b).map(r=>({...r,publication:"research_sidecar_not_indexed"}))].filter(r=>!predicate||r.predicate===predicate).sort((a,b)=>a.range[0]-b.range[0]||a.id.localeCompare(b.id));
  }
  return {yearRange,windowOf,historical,geo,compare,press,institutional,geoEvidence};
