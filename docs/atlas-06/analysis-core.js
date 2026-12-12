@@ -23,5 +23,17 @@
   const seen=new Set();for(const doc of [base,supplement])for(const r of doc.records){if(typeof r.id!=="string"||!r.id||seen.has(r.id))throw Error("Duplicate or invalid geopolitical identifier");seen.add(r.id);if(!Object.hasOwn(doc.sources,r.source)||typeof doc.sources[r.source]!=="string"||!/^https?:\/\//.test(doc.sources[r.source]))throw Error("Broken geo evidence");for(const key of r.additional_sources??[]){if(!Object.hasOwn(doc.sources,key)||typeof doc.sources[key]!=="string"||!/^https?:\/\//.test(doc.sources[key]))throw Error("Broken additional geo evidence")}}
   return [...geo(base,a,b).map(r=>({...r,publication:"indexed"})),...geo(supplement,a,b).map(r=>({...r,publication:"research_sidecar_not_indexed"}))].filter(r=>!predicate||r.predicate===predicate).sort((a,b)=>a.range[0]-b.range[0]||a.id.localeCompare(b.id));
  }
- return {yearRange,windowOf,historical,geo,compare,press,institutional,geoEvidence};
+ function institutionalPaths(doc,id,a,b,includeUndated=false,depth=2){
+  if(![1,2,3].includes(depth))throw Error("Invalid network depth");
+  const direct=institutional(doc,id,a,b,includeUndated);
+  const seen=new Set([id]),dist=new Map([[id,0]]),queue=[id],edges=new Map();
+  for(let q=0;q<queue.length;q++){const node=queue[q],level=dist.get(node);if(level>=depth)continue;
+   for(const e of institutional(doc,node,a,b,includeUndated).rows){
+    const other=e.subject===node?e.object:e.subject;edges.set(e.id,e);
+    if(!seen.has(other)){seen.add(other);dist.set(other,level+1);queue.push(other);}
+   }
+  }
+  return {nodes:doc.nodes.filter(n=>seen.has(n.id)).map(n=>({...n,distance:dist.get(n.id)})),edges:[...edges.values()],direct:direct.rows.length,depth,interpretation:"source_local_paths_not_inferred_relations"};
+ }
+ return {yearRange,windowOf,historical,geo,compare,press,institutional,geoEvidence,institutionalPaths};
 });

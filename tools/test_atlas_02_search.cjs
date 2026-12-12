@@ -283,3 +283,8 @@ if(fs.existsSync(path.join(root,"atlas-02/search-prefilter.json"))){
  assert.equal(g.records.length,75);
  console.log("TB119_INSTITUTION_GEO_EVIDENCE_PASS");
 }
+
+{
+ const a=require("../docs/atlas-06/analysis-core.js"),read=p=>JSON.parse(fs.readFileSync(path.join(root,p),"utf8"));
+ const n=require("./test_atlas_06_tb121.cjs")(a,read("institutional-relation-graph.json"),read("atlas-03/geopolitics.json"),read("atlas-06/tb119-nato-context.json"));assert.equal(n,23);console.log("TB121_ATLAS06_NETWORK_REGRESSION_PASS "+n);
+}
