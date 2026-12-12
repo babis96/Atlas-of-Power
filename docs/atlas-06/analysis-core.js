@@ -58,5 +58,30 @@
    }
   }return out;
  }
- return {yearRange,windowOf,historical,geo,compare,press,institutional,geoEvidence,institutionalPaths,eventContext,fiscalReconcile};
+
+ function fiscalRatios(series,reference,a,b){
+  validYears(a,b);
+  const sm=new Map(series.map(s=>[s.indicator,s])),rm=new Map(reference.map(s=>[s.indicator,s]));
+  if(sm.size!==series.length||rm.size!==reference.length)throw Error("Duplicate series");
+  const prefix="ELSTAT:EDP:2026-10:",rules=[
+   ["debt_to_gdp","S13:GD","gov_10dd_edpt1:GD"],
+   ["balance_to_gdp","S13:B9","gov_10dd_edpt1:B9"],
+   ["primary_balance_to_gdp","S13:PRIMARY_B9",null],
+   ["revenue_to_gdp","S13:REV",null],
+   ["expenditure_to_gdp","S13:EXP",null],
+   ["interest_to_gdp","S13:D41",null],
+   ["investment_to_gdp","S13:P51G",null]
+  ];
+  function annual(s,unit){if(!s||s.unit!==unit||!s.source)throw Error("Invalid ratio input");const m=new Map();for(const o of s.observations){if(!Number.isInteger(o.year)||m.has(o.year)||o.period&&o.period!==String(o.year))throw Error("Invalid annual ratio observation");m.set(o.year,o)}return m}
+  const g=sm.get(prefix+"B1G"),gm=annual(g,"million EUR"),out=[];
+  for(const [id,k,ref] of rules){const n=sm.get(prefix+k),nm=annual(n,"million EUR"),r=ref?rm.get(ref):null,rr=ref?annual(r,"% GDP"):null;
+   for(const year of [...new Set([...gm.keys(),...nm.keys()])].sort((a,b)=>a-b)){if(year<a||year>b)continue;const no=nm.get(year)??null,go=gm.get(year)??null,ro=rr?.get(year)??null;
+    const valid=o=>o&&typeof o.value==="number"&&Number.isFinite(o.value);
+    const value=valid(no)&&valid(go)&&go.value>0?100*no.value/go.value:null;
+    const residual=value!==null&&valid(ro)?value-ro.value:null;
+    out.push({id,year,unit:"% GDP",value,referenceValue:valid(ro)?ro.value:null,residual,state:value===null?"missing":!ref?"derived_only":residual===null?"reference_missing":Math.abs(residual)<=0.05000000001?"within_reference_rounding":"difference",inputs:[{indicator:n.indicator,source:n.source,observation:no},{indicator:g.indicator,source:g.source,observation:go}],reference:r?{indicator:r.indicator,source:r.source,observation:ro}:null,interpretation:"derived_ratio_not_primary_observation"});
+   }
+  }return out;
+ }
+ return {yearRange,windowOf,historical,geo,compare,press,institutional,geoEvidence,institutionalPaths,eventContext,fiscalReconcile,fiscalRatios};
 });
