@@ -108,5 +108,14 @@
   // Full-year records go after dated records within the same year, not a fictional date.
   return rows.map(r=>({...r,datePrecision:precision(r),dateDisplay:r.event_date??r.start??r.end??"",orderingPolicy:"partial_dates_grouped_not_imputed"})).sort((u,v)=>u.range[0]-v.range[0]||(u.datePrecision==="year")-(v.datePrecision==="year")||u.dateDisplay.localeCompare(v.dateDisplay)||u.id.localeCompare(v.id));
  }
- return {yearRange,windowOf,historical,geo,compare,press,institutional,geoEvidence,institutionalPaths,eventContext,fiscalReconcile,fiscalRatios,institutionTrace,mergeGeoSidecars,geoChronology};
+
+ function integrateGeoCollections(base,published,...sidecars){
+  const merged=mergeGeoSidecars(base,published),supplement=mergeGeoSidecars(...sidecars),ids=new Map(merged.records.map(r=>[r.id,r]));
+  const retained=supplement.records.filter(r=>{const p=ids.get(r.id);if(!p)return true;
+   for(const k of ["subject","object","predicate","start","end","status"])if((p[k]??null)!==(r[k]??null))throw Error("Conflicting promoted record "+r.id);
+   return false;
+  });
+  return {base:merged,supplement:{...supplement,records:retained}};
+ }
+ return {yearRange,windowOf,historical,geo,compare,press,institutional,geoEvidence,institutionalPaths,eventContext,fiscalReconcile,fiscalRatios,institutionTrace,mergeGeoSidecars,geoChronology,integrateGeoCollections};
 });
