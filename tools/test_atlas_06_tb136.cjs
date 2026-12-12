@@ -1,0 +1,30 @@
+"use strict";
+const assert=require("node:assert/strict");
+module.exports=function(d,a,c,o,sc,core,prev){
+ let n=0;function ok(v,msg){assert.ok(v,msg);n++}
+ const s=Object.fromEntries(d.series.map(x=>[x.original_code,x]));
+ const obs=(code,y)=>s[code].observations.find(x=>x.year===y);
+ ok(d.count===361&&d.series.length===5,"source counts");
+ ok(Object.keys(s).sort().join(",")==="emp,hc,labsh,rnna,rtfpna","PWT codes");
+ ok(d.series.every(x=>x.observations.length===(x.original_code==="rtfpna"?69:73)),"source coverage");
+ ok(d.series.every(x=>x.observations.every((v,i)=>v.year===(x.original_code==="rtfpna"?1955:1951)+i&&v.period===String(v.year)&&v.value===Number(v.raw)&&Number.isFinite(v.value)&&v.value>0)),"numeric precision and dates");
+ ok(d.series.every(x=>x.rights==="CC BY 4.0"&&x.source.startsWith("https://fred.stlouisfed.org/data/")&&x.country==="GRC"),"source and rights");
+ ok(a.mirror.decoded_bytes===3052172&&a.mirror.greece_rows===74,"mirror provenance");
+ ok(a.mirror.review.reduce((n,r)=>n+r.within_half,0)===361&&a.mirror.review.every(r=>!r.greater_half.length),"rounding compatibility");
+ ok(a.mirror.review.every(r=>r.checks.every(v=>v.raw===obs(r.code,v.year).raw&&Number(v.mirror)-Number(v.raw)===v.difference&&Math.abs(v.difference)<=0.50000001)),"recompute differences");
+ ok(s.labsh.unit==="ratio"&&s.labsh.observations.every(v=>v.value<=1),"labour share ratio");
+ ok(s.rtfpna.unit==="index 2021=1"&&obs("rtfpna",2021).raw==="1.000000000000000"&&!obs("rtfpna",1954),"TFP base and missing years");
+ ok(obs("emp",1951).raw==="3.40477442741394"&&obs("emp",2023).raw==="4.93057203292847","employment endpoints");
+ ok(obs("hc",1951).raw==="1.53098547458649"&&obs("hc",2023).raw==="3.24328017234802","human capital endpoints");
+ ok(obs("rnna",1951).raw==="437614.59375"&&obs("rnna",2023).raw==="2586717.50000","capital endpoints");
+ ok(obs("labsh",1995).raw==="0.486407995223999"&&obs("labsh",2023).raw==="0.540112018585205","share endpoints");
+ const rows=sc.adapt(c,d);
+ ok(rows.length===361&&new Set(rows.map(r=>r.id)).size===361,"index rows");
+ ok(rows.every(r=>r.source&&r.rights&&r.origin),"indexed provenance");
+ ok(sc.searchPage(rows,"PWT11:GRC:emp",{collection:c.id,from:2023,to:2023,limit:100}).results.length===1,"searchable employment");
+ const cmp=core.compare([s.hc,s.emp],2020,2023);
+ ok(cmp.rows.length===4&&cmp.rows.at(-1).values[0].value===3.24328017234802&&cmp.rows.at(-1).values[1].value===4.93057203292847,"analysis comparison");
+ ok(o.entries.length===5&&o.entries.every(e=>d.series.some(x=>x.source===e.url&&e.id===c.id+":"+x.indicator)),"source coverage");
+ ok(d.series.every(x=>!prev.series.some(t=>t.indicator===x.indicator)),"no duplication with TB135");
+ return n;
+};
