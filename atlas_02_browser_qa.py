@@ -250,5 +250,20 @@ class Atlas02Browser(unittest.TestCase):
         self.assertEqual(self.page.locator("#rows tr").count(),0)
         print("TB147_PWT_WORLD_CHECKSUM_REJECTION_PASS",flush=True)
 
+
+    def test_tb148_trade_context_mobile(self):
+        self.page.goto(f"http://127.0.0.1:{self.server.server_port}/atlas-06/pwt-world.html")
+        self.page.wait_for_function("document.querySelector('#status').textContent.includes('επιτυχής')")
+        self.assertIn("GATT:GR",self.page.locator("#context").inner_text())
+        self.assertIn("WTO:GR",self.page.locator("#context").inner_text())
+        self.assertEqual(self.page.locator("#events a").count(),2)
+        self.page.locator("#second").select_option("CHN")
+        self.page.locator("#run").click()
+        self.page.wait_for_function("!document.querySelector('#run').disabled")
+        self.assertIn("WTO:CN",self.page.locator("#context").inner_text())
+        self.assertIn("WT/L/432",self.page.locator("#events").inner_text())
+        self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+        print("TB148_TRADE_CONTEXT_MOBILE_PASS",flush=True)
+
 if __name__=="__main__":
     unittest.main()
