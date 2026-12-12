@@ -324,3 +324,5 @@ if(fs.existsSync(path.join(root,"atlas-02/search-prefilter.json"))){
 {const n=require("./test_atlas_06_tb139_context.cjs")(root);assert.equal(n,30);console.log("TB139_UNGA_CONTEXT_PWT_AUDIT_PASS "+n);}
 
 {const read=p=>JSON.parse(fs.readFileSync(path.join(root,p),"utf8")),c=reg.collections.find(c=>c.id==="pwt11_greece_xlsx_tb139"),n=require("./test_atlas_06_tb139_pwt.cjs")(read(c.path),read("atlas-06/tb139-pwt-xlsx-audit.json"),read("../research/pwt/tb139-xlsx-greece-cells.json"),read("../research/pwt/tb139-alternate-greece.json"),[...read("atlas-06/tb135-pwt-fred-greece.json").series,...read("atlas-06/tb136-pwt-factors-greece.json").series,...read("atlas-06/tb137-pwt-greece.json").series,...read("atlas-06/tb138-pwt-consumption.json").series],c,read("atlas-02/sources-tb139.json"),require("../docs/atlas-02/search-core.js"));assert.equal(n,31);console.log("TB139_PWT_XLSX_INDEX_PASS "+n);}
+
+{const n=require("./test_atlas_06_tb141_pwt_history.cjs")(root);assert.equal(n,5167);console.log("TB141_PWT_HISTORY_REPLAY_PASS "+n);}
