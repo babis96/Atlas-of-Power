@@ -35,5 +35,28 @@
   }
   return {nodes:doc.nodes.filter(n=>seen.has(n.id)).map(n=>({...n,distance:dist.get(n.id)})),edges:[...edges.values()],direct:direct.rows.length,depth,interpretation:"source_local_paths_not_inferred_relations"};
  }
- return {yearRange,windowOf,historical,geo,compare,press,institutional,geoEvidence,institutionalPaths};
+ function eventContext(series,base,supplement,a,b,predicate=""){
+  const cmp=compare(series,a,b),events=geoEvidence(base,supplement,a,b,predicate);
+  const byYear=new Map(cmp.rows.map(r=>[r.year,r.values]));
+  return {unit:cmp.unit,series:cmp.series,events:events.map(e=>{
+   const year=e.range[0],values=byYear.get(year)??cmp.series.map(()=>({value:null,state:"absent",flag:null,raw:null}));
+   return {id:e.id,label:e.label,year,basis:e.basis,predicate:e.predicate,sourceUrl:e.sourceUrl,publication:e.publication,values,interpretation:"start_year_context_not_causation"};
+  })};
+ }
+ function fiscalReconcile(series,rules,a,b){
+  validYears(a,b);const sm=new Map(series.map(s=>[s.indicator,s]));
+  if(sm.size!==series.length)throw Error("Duplicate series");
+  const seen=new Set(),out=[];
+  for(const rule of rules){
+   if(seen.has(rule.id)||!rule.parts.length||new Set(rule.parts).size!==rule.parts.length||rule.parts.includes(rule.total))throw Error("Invalid reconciliation rule");seen.add(rule.id);
+   const ss=[rule.total,...rule.parts].map(k=>sm.get(k));if(ss.some(s=>!s||s.unit!=="million EUR"||!s.source))throw Error("Incompatible reconciliation series");
+   const mm=ss.map(s=>{const m=new Map();for(const o of s.observations){if(!Number.isInteger(o.year)||m.has(o.year)||o.period&&o.period!==String(o.year))throw Error("Invalid annual observation");m.set(o.year,o)}return m});
+   for(const year of [...new Set(mm.flatMap(m=>[...m.keys()]))].sort((a,b)=>a-b)){
+    if(year<a||year>b)continue;const values=mm.map(m=>m.get(year)??null),complete=values.every(v=>v&&typeof v.value==="number"&&Number.isFinite(v.value));
+    const residual=complete?values[0].value-values.slice(1).reduce((n,v)=>n+v.value,0):null;
+    out.push({rule:rule.id,year,unit:"million EUR",residual,state:!complete?"missing":residual===0?"exact":Math.abs(residual)<=1?"within_one_million":"difference",inputs:ss.map((s,i)=>({indicator:s.indicator,source:s.source,observation:values[i]}))});
+   }
+  }return out;
+ }
+ return {yearRange,windowOf,historical,geo,compare,press,institutional,geoEvidence,institutionalPaths,eventContext,fiscalReconcile};
 });
