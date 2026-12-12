@@ -330,3 +330,6 @@ if(fs.existsSync(path.join(root,"atlas-02/search-prefilter.json"))){
 {const n=require("./test_atlas_06_tb142_world.cjs")(root);assert.ok(n>165000);console.log("TB142_PWT_WORLD_CANDIDATE_PASS "+n);}
 
 {const n=require("./test_atlas_06_tb143_dta.cjs")(root);assert.ok(n>153000);console.log("TB143_PWT_FULL_PRECISION_REPLAY_PASS "+n);}
+
+{const {execFileSync}=require("node:child_process");const s=execFileSync(process.execPath,[path.join(__dirname,"atlas_06_tb145_pwt_access.cjs"),"verify"],{encoding:"utf8"});const d=JSON.parse(s);assert.equal(d.marker,"TB145_PWT_CANONICAL_ACCESS_PASS");assert.equal(d.n,418397);console.log(d.marker+" "+d.n);}
+{const d=require("./test_atlas_06_tb146_world.cjs")(root);assert.equal(d.net,415420);console.log("TB146_PWT_WORLD_MOBILE_DATA_PASS "+JSON.stringify(d));}

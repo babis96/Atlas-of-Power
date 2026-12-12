@@ -1,0 +1,1470 @@
+{
+  "schema": 1,
+  "batch": "TB146",
+  "source": {
+    "doi": "10.34894/FABVLR",
+    "sha256": "2a0d214958dd46ad6cb9966f5dfa2fc8ad546475c79ed70564caf7383777aaa1",
+    "rights": "CC BY 4.0; Feenstra, Inklaar and Timmer; PWT 11.0, Groningen Growth and Development Centre",
+    "status": "Pinned mirror; direct official checksum unresolved",
+    "manifest": "research/pwt/tb143-dta-manifest.json"
+  },
+  "policy": "Canonical PWT analytical collection; 2977 legacy Greece aliases already indexed; net 415420 unique additional observations relative to legacy PWT. Global search index counts are unchanged. Nulls are missing, no imputation. Stata flags retained as raw numeric codes. Treaty context selected and bounded through 2020; no negative membership inference.",
+  "counts": {
+    "present": 418397,
+    "missing": 156583,
+    "legacy_aliases": 2977,
+    "net_new": 415420,
+    "countries": 185,
+    "variables": 42
+  },
+  "row_layout": [
+    "year",
+    "currency_unit",
+    "rgdpe",
+    "rgdpo",
+    "pop",
+    "emp",
+    "avh",
+    "hc",
+    "ccon",
+    "cda",
+    "cgdpe",
+    "cgdpo",
+    "cn",
+    "ck",
+    "ctfp",
+    "cwtfp",
+    "rgdpna",
+    "rconna",
+    "rdana",
+    "rnna",
+    "rkna",
+    "rtfpna",
+    "rwtfpna",
+    "labsh",
+    "irr",
+    "delta",
+    "xr",
+    "pl_con",
+    "pl_da",
+    "pl_gdpo",
+    "cor_exp",
+    "csh_c",
+    "csh_i",
+    "csh_g",
+    "csh_x",
+    "csh_m",
+    "csh_r",
+    "pl_c",
+    "pl_i",
+    "pl_g",
+    "pl_x",
+    "pl_m",
+    "pl_n",
+    "pl_k",
+    "i_cig",
+    "i_xm",
+    "i_xr",
+    "i_outlier",
+    "i_irr"
+  ],
+  "variables": [
+    {
+      "code": "rgdpe",
+      "definition": "Expenditure-side real GDP at chained PPPs (in mil. 2021US$)"
+    },
+    {
+      "code": "rgdpo",
+      "definition": "Output-side real GDP at chained PPPs (in mil. 2021US$)"
+    },
+    {
+      "code": "pop",
+      "definition": "Population (in millions)"
+    },
+    {
+      "code": "emp",
+      "definition": "Number of persons engaged (in millions)"
+    },
+    {
+      "code": "avh",
+      "definition": "Average annual hours worked by persons engaged"
+    },
+    {
+      "code": "hc",
+      "definition": "Human capital index, based on years of schooling and returns to education; see Human capital in PWT9."
+    },
+    {
+      "code": "ccon",
+      "definition": "Real consumption of households and government, at current PPPs (in mil. 2021US$)"
+    },
+    {
+      "code": "cda",
+      "definition": "Real domestic absorption, (real consumption plus investment), at current PPPs (in mil. 2021US$)"
+    },
+    {
+      "code": "cgdpe",
+      "definition": "Expenditure-side real GDP at current PPPs (in mil. 2021US$)"
+    },
+    {
+      "code": "cgdpo",
+      "definition": "Output-side real GDP at current PPPs (in mil. 2021US$)"
+    },
+    {
+      "code": "cn",
+      "definition": "Capital stock at current PPPs (in mil. 2021US$)"
+    },
+    {
+      "code": "ck",
+      "definition": "Capital services levels at current PPPs (USA=1)"
+    },
+    {
+      "code": "ctfp",
+      "definition": "TFP level at current PPPs (USA=1)"
+    },
+    {
+      "code": "cwtfp",
+      "definition": "Welfare-relevant TFP levels at current PPPs (USA=1)"
+    },
+    {
+      "code": "rgdpna",
+      "definition": "Real GDP at constant 2021 national prices (in mil. 2021US$)"
+    },
+    {
+      "code": "rconna",
+      "definition": "Real consumption at constant 2021 national prices (in mil. 2021US$)"
+    },
+    {
+      "code": "rdana",
+      "definition": "Real domestic absorption at constant 2021 national prices (in mil. 2021US$)"
+    },
+    {
+      "code": "rnna",
+      "definition": "Capital stock at constant 2021 national prices (in mil. 2021US$)"
+    },
+    {
+      "code": "rkna",
+      "definition": "Capital services at constant 2021 national prices (2021=1)"
+    },
+    {
+      "code": "rtfpna",
+      "definition": "TFP at constant national prices (2021=1)"
+    },
+    {
+      "code": "rwtfpna",
+      "definition": "Welfare-relevant TFP at constant national prices (2021=1)"
+    },
+    {
+      "code": "labsh",
+      "definition": "Share of labour compensation in GDP at current national prices"
+    },
+    {
+      "code": "irr",
+      "definition": "Real internal rate of return"
+    },
+    {
+      "code": "delta",
+      "definition": "Average depreciation rate of the capital stock"
+    },
+    {
+      "code": "xr",
+      "definition": "Exchange rate, national currency/USD (market+estimated)"
+    },
+    {
+      "code": "pl_con",
+      "definition": "Price level of CCON (PPP/XR), price level of USA GDPo in 2021=1"
+    },
+    {
+      "code": "pl_da",
+      "definition": "Price level of CDA (PPP/XR), price level of USA GDPo in 2021=1"
+    },
+    {
+      "code": "pl_gdpo",
+      "definition": "Price level of CGDPo (PPP/XR), price level of USA GDPo in 2021=1"
+    },
+    {
+      "code": "cor_exp",
+      "definition": "Correlation between expenditure shares of the country and the US (benchmark observations only)"
+    },
+    {
+      "code": "csh_c",
+      "definition": "Share of household consumption at current PPPs"
+    },
+    {
+      "code": "csh_i",
+      "definition": "Share of gross capital formation at current PPPs"
+    },
+    {
+      "code": "csh_g",
+      "definition": "Share of government consumption at current PPPs"
+    },
+    {
+      "code": "csh_x",
+      "definition": "Share of merchandise exports at current PPPs"
+    },
+    {
+      "code": "csh_m",
+      "definition": "Share of merchandise imports at current PPPs"
+    },
+    {
+      "code": "csh_r",
+      "definition": "Share of residual trade and GDP statistical discrepancy at current PPPs"
+    },
+    {
+      "code": "pl_c",
+      "definition": "Price level of household consumption,  price level of USA GDPo in 2021=1"
+    },
+    {
+      "code": "pl_i",
+      "definition": "Price level of capital formation,  price level of USA GDPo in 2021=1"
+    },
+    {
+      "code": "pl_g",
+      "definition": "Price level of government consumption,  price level of USA GDPo in 2021=1"
+    },
+    {
+      "code": "pl_x",
+      "definition": "Price level of exports, price level of USA GDPo in 2021=1"
+    },
+    {
+      "code": "pl_m",
+      "definition": "Price level of imports, price level of USA GDPo in 2021=1"
+    },
+    {
+      "code": "pl_n",
+      "definition": "Price level of the capital stock, price level of USA in 2021=1"
+    },
+    {
+      "code": "pl_k",
+      "definition": "Price level of the capital services, price level of USA=1"
+    }
+  ],
+  "countries": [
+    {
+      "code": "ABW",
+      "label": "Aruba",
+      "part": "part-01.json"
+    },
+    {
+      "code": "AGO",
+      "label": "Angola",
+      "part": "part-01.json"
+    },
+    {
+      "code": "AIA",
+      "label": "Anguilla",
+      "part": "part-01.json"
+    },
+    {
+      "code": "ALB",
+      "label": "Albania",
+      "part": "part-01.json"
+    },
+    {
+      "code": "ARE",
+      "label": "United Arab Emirates",
+      "part": "part-01.json"
+    },
+    {
+      "code": "ARG",
+      "label": "Argentina",
+      "part": "part-01.json"
+    },
+    {
+      "code": "ARM",
+      "label": "Armenia",
+      "part": "part-01.json"
+    },
+    {
+      "code": "ATG",
+      "label": "Antigua and Barbuda",
+      "part": "part-01.json"
+    },
+    {
+      "code": "AUS",
+      "label": "Australia",
+      "part": "part-01.json"
+    },
+    {
+      "code": "AUT",
+      "label": "Austria",
+      "part": "part-01.json"
+    },
+    {
+      "code": "AZE",
+      "label": "Azerbaijan",
+      "part": "part-01.json"
+    },
+    {
+      "code": "BDI",
+      "label": "Burundi",
+      "part": "part-01.json"
+    },
+    {
+      "code": "BEL",
+      "label": "Belgium",
+      "part": "part-01.json"
+    },
+    {
+      "code": "BEN",
+      "label": "Benin",
+      "part": "part-01.json"
+    },
+    {
+      "code": "BFA",
+      "label": "Burkina Faso",
+      "part": "part-01.json"
+    },
+    {
+      "code": "BGD",
+      "label": "Bangladesh",
+      "part": "part-01.json"
+    },
+    {
+      "code": "BGR",
+      "label": "Bulgaria",
+      "part": "part-01.json"
+    },
+    {
+      "code": "BHR",
+      "label": "Bahrain",
+      "part": "part-01.json"
+    },
+    {
+      "code": "BHS",
+      "label": "Bahamas",
+      "part": "part-01.json"
+    },
+    {
+      "code": "BIH",
+      "label": "Bosnia and Herzegovina",
+      "part": "part-01.json"
+    },
+    {
+      "code": "BLR",
+      "label": "Belarus",
+      "part": "part-02.json"
+    },
+    {
+      "code": "BLZ",
+      "label": "Belize",
+      "part": "part-02.json"
+    },
+    {
+      "code": "BMU",
+      "label": "Bermuda",
+      "part": "part-02.json"
+    },
+    {
+      "code": "BOL",
+      "label": "Bolivia (Plurinational State of)",
+      "part": "part-02.json"
+    },
+    {
+      "code": "BRA",
+      "label": "Brazil",
+      "part": "part-02.json"
+    },
+    {
+      "code": "BRB",
+      "label": "Barbados",
+      "part": "part-02.json"
+    },
+    {
+      "code": "BRN",
+      "label": "Brunei Darussalam",
+      "part": "part-02.json"
+    },
+    {
+      "code": "BTN",
+      "label": "Bhutan",
+      "part": "part-02.json"
+    },
+    {
+      "code": "BWA",
+      "label": "Botswana",
+      "part": "part-02.json"
+    },
+    {
+      "code": "CAF",
+      "label": "Central African Republic",
+      "part": "part-02.json"
+    },
+    {
+      "code": "CAN",
+      "label": "Canada",
+      "part": "part-02.json"
+    },
+    {
+      "code": "CHE",
+      "label": "Switzerland",
+      "part": "part-02.json"
+    },
+    {
+      "code": "CHL",
+      "label": "Chile",
+      "part": "part-02.json"
+    },
+    {
+      "code": "CHN",
+      "label": "China",
+      "part": "part-02.json"
+    },
+    {
+      "code": "CIV",
+      "label": "CÃ´te d'Ivoire",
+      "part": "part-02.json"
+    },
+    {
+      "code": "CMR",
+      "label": "Cameroon",
+      "part": "part-02.json"
+    },
+    {
+      "code": "COD",
+      "label": "D.R. of the Congo",
+      "part": "part-02.json"
+    },
+    {
+      "code": "COG",
+      "label": "Congo",
+      "part": "part-02.json"
+    },
+    {
+      "code": "COL",
+      "label": "Colombia",
+      "part": "part-02.json"
+    },
+    {
+      "code": "COM",
+      "label": "Comoros",
+      "part": "part-02.json"
+    },
+    {
+      "code": "CPV",
+      "label": "Cabo Verde",
+      "part": "part-03.json"
+    },
+    {
+      "code": "CRI",
+      "label": "Costa Rica",
+      "part": "part-03.json"
+    },
+    {
+      "code": "CUW",
+      "label": "CuraÃ§ao",
+      "part": "part-03.json"
+    },
+    {
+      "code": "CYM",
+      "label": "Cayman Islands",
+      "part": "part-03.json"
+    },
+    {
+      "code": "CYP",
+      "label": "Cyprus",
+      "part": "part-03.json"
+    },
+    {
+      "code": "CZE",
+      "label": "Czechia",
+      "part": "part-03.json"
+    },
+    {
+      "code": "DEU",
+      "label": "Germany",
+      "part": "part-03.json"
+    },
+    {
+      "code": "DJI",
+      "label": "Djibouti",
+      "part": "part-03.json"
+    },
+    {
+      "code": "DMA",
+      "label": "Dominica",
+      "part": "part-03.json"
+    },
+    {
+      "code": "DNK",
+      "label": "Denmark",
+      "part": "part-03.json"
+    },
+    {
+      "code": "DOM",
+      "label": "Dominican Republic",
+      "part": "part-03.json"
+    },
+    {
+      "code": "DZA",
+      "label": "Algeria",
+      "part": "part-03.json"
+    },
+    {
+      "code": "ECU",
+      "label": "Ecuador",
+      "part": "part-03.json"
+    },
+    {
+      "code": "EGY",
+      "label": "Egypt",
+      "part": "part-03.json"
+    },
+    {
+      "code": "ESP",
+      "label": "Spain",
+      "part": "part-03.json"
+    },
+    {
+      "code": "EST",
+      "label": "Estonia",
+      "part": "part-03.json"
+    },
+    {
+      "code": "ETH",
+      "label": "Ethiopia",
+      "part": "part-03.json"
+    },
+    {
+      "code": "FIN",
+      "label": "Finland",
+      "part": "part-03.json"
+    },
+    {
+      "code": "FJI",
+      "label": "Fiji",
+      "part": "part-03.json"
+    },
+    {
+      "code": "FRA",
+      "label": "France",
+      "part": "part-03.json"
+    },
+    {
+      "code": "GAB",
+      "label": "Gabon",
+      "part": "part-04.json"
+    },
+    {
+      "code": "GBR",
+      "label": "United Kingdom",
+      "part": "part-04.json"
+    },
+    {
+      "code": "GEO",
+      "label": "Georgia",
+      "part": "part-04.json"
+    },
+    {
+      "code": "GHA",
+      "label": "Ghana",
+      "part": "part-04.json"
+    },
+    {
+      "code": "GIN",
+      "label": "Guinea",
+      "part": "part-04.json"
+    },
+    {
+      "code": "GMB",
+      "label": "Gambia",
+      "part": "part-04.json"
+    },
+    {
+      "code": "GNB",
+      "label": "Guinea-Bissau",
+      "part": "part-04.json"
+    },
+    {
+      "code": "GNQ",
+      "label": "Equatorial Guinea",
+      "part": "part-04.json"
+    },
+    {
+      "code": "GRC",
+      "label": "Greece",
+      "part": "part-04.json"
+    },
+    {
+      "code": "GRD",
+      "label": "Grenada",
+      "part": "part-04.json"
+    },
+    {
+      "code": "GTM",
+      "label": "Guatemala",
+      "part": "part-04.json"
+    },
+    {
+      "code": "GUY",
+      "label": "Guyana",
+      "part": "part-04.json"
+    },
+    {
+      "code": "HKG",
+      "label": "China, Hong Kong SAR",
+      "part": "part-04.json"
+    },
+    {
+      "code": "HND",
+      "label": "Honduras",
+      "part": "part-04.json"
+    },
+    {
+      "code": "HRV",
+      "label": "Croatia",
+      "part": "part-04.json"
+    },
+    {
+      "code": "HTI",
+      "label": "Haiti",
+      "part": "part-04.json"
+    },
+    {
+      "code": "HUN",
+      "label": "Hungary",
+      "part": "part-04.json"
+    },
+    {
+      "code": "IDN",
+      "label": "Indonesia",
+      "part": "part-04.json"
+    },
+    {
+      "code": "IND",
+      "label": "India",
+      "part": "part-04.json"
+    },
+    {
+      "code": "IRL",
+      "label": "Ireland",
+      "part": "part-04.json"
+    },
+    {
+      "code": "IRN",
+      "label": "Iran (Islamic Republic of)",
+      "part": "part-05.json"
+    },
+    {
+      "code": "IRQ",
+      "label": "Iraq",
+      "part": "part-05.json"
+    },
+    {
+      "code": "ISL",
+      "label": "Iceland",
+      "part": "part-05.json"
+    },
+    {
+      "code": "ISR",
+      "label": "Israel",
+      "part": "part-05.json"
+    },
+    {
+      "code": "ITA",
+      "label": "Italy",
+      "part": "part-05.json"
+    },
+    {
+      "code": "JAM",
+      "label": "Jamaica",
+      "part": "part-05.json"
+    },
+    {
+      "code": "JOR",
+      "label": "Jordan",
+      "part": "part-05.json"
+    },
+    {
+      "code": "JPN",
+      "label": "Japan",
+      "part": "part-05.json"
+    },
+    {
+      "code": "KAZ",
+      "label": "Kazakhstan",
+      "part": "part-05.json"
+    },
+    {
+      "code": "KEN",
+      "label": "Kenya",
+      "part": "part-05.json"
+    },
+    {
+      "code": "KGZ",
+      "label": "Kyrgyzstan",
+      "part": "part-05.json"
+    },
+    {
+      "code": "KHM",
+      "label": "Cambodia",
+      "part": "part-05.json"
+    },
+    {
+      "code": "KNA",
+      "label": "Saint Kitts and Nevis",
+      "part": "part-05.json"
+    },
+    {
+      "code": "KOR",
+      "label": "Republic of Korea",
+      "part": "part-05.json"
+    },
+    {
+      "code": "KWT",
+      "label": "Kuwait",
+      "part": "part-05.json"
+    },
+    {
+      "code": "LAO",
+      "label": "Lao People's DR",
+      "part": "part-05.json"
+    },
+    {
+      "code": "LBN",
+      "label": "Lebanon",
+      "part": "part-05.json"
+    },
+    {
+      "code": "LBR",
+      "label": "Liberia",
+      "part": "part-05.json"
+    },
+    {
+      "code": "LCA",
+      "label": "Saint Lucia",
+      "part": "part-05.json"
+    },
+    {
+      "code": "LKA",
+      "label": "Sri Lanka",
+      "part": "part-05.json"
+    },
+    {
+      "code": "LSO",
+      "label": "Lesotho",
+      "part": "part-06.json"
+    },
+    {
+      "code": "LTU",
+      "label": "Lithuania",
+      "part": "part-06.json"
+    },
+    {
+      "code": "LUX",
+      "label": "Luxembourg",
+      "part": "part-06.json"
+    },
+    {
+      "code": "LVA",
+      "label": "Latvia",
+      "part": "part-06.json"
+    },
+    {
+      "code": "MAC",
+      "label": "China, Macao SAR",
+      "part": "part-06.json"
+    },
+    {
+      "code": "MAR",
+      "label": "Morocco",
+      "part": "part-06.json"
+    },
+    {
+      "code": "MDA",
+      "label": "Republic of Moldova",
+      "part": "part-06.json"
+    },
+    {
+      "code": "MDG",
+      "label": "Madagascar",
+      "part": "part-06.json"
+    },
+    {
+      "code": "MDV",
+      "label": "Maldives",
+      "part": "part-06.json"
+    },
+    {
+      "code": "MEX",
+      "label": "Mexico",
+      "part": "part-06.json"
+    },
+    {
+      "code": "MKD",
+      "label": "North Macedonia",
+      "part": "part-06.json"
+    },
+    {
+      "code": "MLI",
+      "label": "Mali",
+      "part": "part-06.json"
+    },
+    {
+      "code": "MLT",
+      "label": "Malta",
+      "part": "part-06.json"
+    },
+    {
+      "code": "MMR",
+      "label": "Myanmar",
+      "part": "part-06.json"
+    },
+    {
+      "code": "MNE",
+      "label": "Montenegro",
+      "part": "part-06.json"
+    },
+    {
+      "code": "MNG",
+      "label": "Mongolia",
+      "part": "part-06.json"
+    },
+    {
+      "code": "MOZ",
+      "label": "Mozambique",
+      "part": "part-06.json"
+    },
+    {
+      "code": "MRT",
+      "label": "Mauritania",
+      "part": "part-06.json"
+    },
+    {
+      "code": "MSR",
+      "label": "Montserrat",
+      "part": "part-06.json"
+    },
+    {
+      "code": "MUS",
+      "label": "Mauritius",
+      "part": "part-06.json"
+    },
+    {
+      "code": "MWI",
+      "label": "Malawi",
+      "part": "part-07.json"
+    },
+    {
+      "code": "MYS",
+      "label": "Malaysia",
+      "part": "part-07.json"
+    },
+    {
+      "code": "NAM",
+      "label": "Namibia",
+      "part": "part-07.json"
+    },
+    {
+      "code": "NER",
+      "label": "Niger",
+      "part": "part-07.json"
+    },
+    {
+      "code": "NGA",
+      "label": "Nigeria",
+      "part": "part-07.json"
+    },
+    {
+      "code": "NIC",
+      "label": "Nicaragua",
+      "part": "part-07.json"
+    },
+    {
+      "code": "NLD",
+      "label": "Netherlands",
+      "part": "part-07.json"
+    },
+    {
+      "code": "NOR",
+      "label": "Norway",
+      "part": "part-07.json"
+    },
+    {
+      "code": "NPL",
+      "label": "Nepal",
+      "part": "part-07.json"
+    },
+    {
+      "code": "NZL",
+      "label": "New Zealand",
+      "part": "part-07.json"
+    },
+    {
+      "code": "OMN",
+      "label": "Oman",
+      "part": "part-07.json"
+    },
+    {
+      "code": "PAK",
+      "label": "Pakistan",
+      "part": "part-07.json"
+    },
+    {
+      "code": "PAN",
+      "label": "Panama",
+      "part": "part-07.json"
+    },
+    {
+      "code": "PER",
+      "label": "Peru",
+      "part": "part-07.json"
+    },
+    {
+      "code": "PHL",
+      "label": "Philippines",
+      "part": "part-07.json"
+    },
+    {
+      "code": "POL",
+      "label": "Poland",
+      "part": "part-07.json"
+    },
+    {
+      "code": "PRT",
+      "label": "Portugal",
+      "part": "part-07.json"
+    },
+    {
+      "code": "PRY",
+      "label": "Paraguay",
+      "part": "part-07.json"
+    },
+    {
+      "code": "PSE",
+      "label": "State of Palestine",
+      "part": "part-07.json"
+    },
+    {
+      "code": "QAT",
+      "label": "Qatar",
+      "part": "part-07.json"
+    },
+    {
+      "code": "ROU",
+      "label": "Romania",
+      "part": "part-08.json"
+    },
+    {
+      "code": "RUS",
+      "label": "Russian Federation",
+      "part": "part-08.json"
+    },
+    {
+      "code": "RWA",
+      "label": "Rwanda",
+      "part": "part-08.json"
+    },
+    {
+      "code": "SAU",
+      "label": "Saudi Arabia",
+      "part": "part-08.json"
+    },
+    {
+      "code": "SDN",
+      "label": "Sudan",
+      "part": "part-08.json"
+    },
+    {
+      "code": "SEN",
+      "label": "Senegal",
+      "part": "part-08.json"
+    },
+    {
+      "code": "SGP",
+      "label": "Singapore",
+      "part": "part-08.json"
+    },
+    {
+      "code": "SLE",
+      "label": "Sierra Leone",
+      "part": "part-08.json"
+    },
+    {
+      "code": "SLV",
+      "label": "El Salvador",
+      "part": "part-08.json"
+    },
+    {
+      "code": "SOM",
+      "label": "Somalia",
+      "part": "part-08.json"
+    },
+    {
+      "code": "SRB",
+      "label": "Serbia",
+      "part": "part-08.json"
+    },
+    {
+      "code": "SSD",
+      "label": "South Sudan",
+      "part": "part-08.json"
+    },
+    {
+      "code": "STP",
+      "label": "Sao Tome and Principe",
+      "part": "part-08.json"
+    },
+    {
+      "code": "SUR",
+      "label": "Suriname",
+      "part": "part-08.json"
+    },
+    {
+      "code": "SVK",
+      "label": "Slovakia",
+      "part": "part-08.json"
+    },
+    {
+      "code": "SVN",
+      "label": "Slovenia",
+      "part": "part-08.json"
+    },
+    {
+      "code": "SWE",
+      "label": "Sweden",
+      "part": "part-08.json"
+    },
+    {
+      "code": "SWZ",
+      "label": "Eswatini",
+      "part": "part-08.json"
+    },
+    {
+      "code": "SXM",
+      "label": "Sint Maarten (Dutch part)",
+      "part": "part-08.json"
+    },
+    {
+      "code": "SYC",
+      "label": "Seychelles",
+      "part": "part-08.json"
+    },
+    {
+      "code": "SYR",
+      "label": "Syrian Arab Republic",
+      "part": "part-09.json"
+    },
+    {
+      "code": "TCA",
+      "label": "Turks and Caicos Islands",
+      "part": "part-09.json"
+    },
+    {
+      "code": "TCD",
+      "label": "Chad",
+      "part": "part-09.json"
+    },
+    {
+      "code": "TGO",
+      "label": "Togo",
+      "part": "part-09.json"
+    },
+    {
+      "code": "THA",
+      "label": "Thailand",
+      "part": "part-09.json"
+    },
+    {
+      "code": "TJK",
+      "label": "Tajikistan",
+      "part": "part-09.json"
+    },
+    {
+      "code": "TKM",
+      "label": "Turkmenistan",
+      "part": "part-09.json"
+    },
+    {
+      "code": "TTO",
+      "label": "Trinidad and Tobago",
+      "part": "part-09.json"
+    },
+    {
+      "code": "TUN",
+      "label": "Tunisia",
+      "part": "part-09.json"
+    },
+    {
+      "code": "TUR",
+      "label": "TÃ¼rkiye",
+      "part": "part-09.json"
+    },
+    {
+      "code": "TWN",
+      "label": "Taiwan",
+      "part": "part-09.json"
+    },
+    {
+      "code": "TZA",
+      "label": "U.R. of Tanzania: Mainland",
+      "part": "part-09.json"
+    },
+    {
+      "code": "UGA",
+      "label": "Uganda",
+      "part": "part-09.json"
+    },
+    {
+      "code": "UKR",
+      "label": "Ukraine",
+      "part": "part-09.json"
+    },
+    {
+      "code": "URY",
+      "label": "Uruguay",
+      "part": "part-09.json"
+    },
+    {
+      "code": "USA",
+      "label": "United States",
+      "part": "part-09.json"
+    },
+    {
+      "code": "UZB",
+      "label": "Uzbekistan",
+      "part": "part-09.json"
+    },
+    {
+      "code": "VCT",
+      "label": "St. Vincent and the Grenadines",
+      "part": "part-09.json"
+    },
+    {
+      "code": "VEN",
+      "label": "Venezuela (Bolivarian Republic of)",
+      "part": "part-09.json"
+    },
+    {
+      "code": "VGB",
+      "label": "British Virgin Islands",
+      "part": "part-09.json"
+    },
+    {
+      "code": "VNM",
+      "label": "Viet Nam",
+      "part": "part-10.json"
+    },
+    {
+      "code": "YEM",
+      "label": "Yemen",
+      "part": "part-10.json"
+    },
+    {
+      "code": "ZAF",
+      "label": "South Africa",
+      "part": "part-10.json"
+    },
+    {
+      "code": "ZMB",
+      "label": "Zambia",
+      "part": "part-10.json"
+    },
+    {
+      "code": "ZWE",
+      "label": "Zimbabwe",
+      "part": "part-10.json"
+    }
+  ],
+  "parts": [
+    {
+      "name": "part-01.json",
+      "codes": [
+        "ABW",
+        "AGO",
+        "AIA",
+        "ALB",
+        "ARE",
+        "ARG",
+        "ARM",
+        "ATG",
+        "AUS",
+        "AUT",
+        "AZE",
+        "BDI",
+        "BEL",
+        "BEN",
+        "BFA",
+        "BGD",
+        "BGR",
+        "BHR",
+        "BHS",
+        "BIH"
+      ],
+      "blob": "53875acb552d0fee6bc51ae7424d62c47b2ffbc4",
+      "chars": 893915
+    },
+    {
+      "name": "part-02.json",
+      "codes": [
+        "BLR",
+        "BLZ",
+        "BMU",
+        "BOL",
+        "BRA",
+        "BRB",
+        "BRN",
+        "BTN",
+        "BWA",
+        "CAF",
+        "CAN",
+        "CHE",
+        "CHL",
+        "CHN",
+        "CIV",
+        "CMR",
+        "COD",
+        "COG",
+        "COL",
+        "COM"
+      ],
+      "blob": "d097796aec3806dd5074bd0378fd7d091b50c73e",
+      "chars": 961307
+    },
+    {
+      "name": "part-03.json",
+      "codes": [
+        "CPV",
+        "CRI",
+        "CUW",
+        "CYM",
+        "CYP",
+        "CZE",
+        "DEU",
+        "DJI",
+        "DMA",
+        "DNK",
+        "DOM",
+        "DZA",
+        "ECU",
+        "EGY",
+        "ESP",
+        "EST",
+        "ETH",
+        "FIN",
+        "FJI",
+        "FRA"
+      ],
+      "blob": "0e90ebe4659462888a7cad12722ab5164eec7c23",
+      "chars": 947344
+    },
+    {
+      "name": "part-04.json",
+      "codes": [
+        "GAB",
+        "GBR",
+        "GEO",
+        "GHA",
+        "GIN",
+        "GMB",
+        "GNB",
+        "GNQ",
+        "GRC",
+        "GRD",
+        "GTM",
+        "GUY",
+        "HKG",
+        "HND",
+        "HRV",
+        "HTI",
+        "HUN",
+        "IDN",
+        "IND",
+        "IRL"
+      ],
+      "blob": "6fbf4fcf97ff0713fd720af20c86c459e9014bd0",
+      "chars": 924471
+    },
+    {
+      "name": "part-05.json",
+      "codes": [
+        "IRN",
+        "IRQ",
+        "ISL",
+        "ISR",
+        "ITA",
+        "JAM",
+        "JOR",
+        "JPN",
+        "KAZ",
+        "KEN",
+        "KGZ",
+        "KHM",
+        "KNA",
+        "KOR",
+        "KWT",
+        "LAO",
+        "LBN",
+        "LBR",
+        "LCA",
+        "LKA"
+      ],
+      "blob": "3f701c460392c40509eba5b6b9e8b142bb662126",
+      "chars": 946816
+    },
+    {
+      "name": "part-06.json",
+      "codes": [
+        "LSO",
+        "LTU",
+        "LUX",
+        "LVA",
+        "MAC",
+        "MAR",
+        "MDA",
+        "MDG",
+        "MDV",
+        "MEX",
+        "MKD",
+        "MLI",
+        "MLT",
+        "MMR",
+        "MNE",
+        "MNG",
+        "MOZ",
+        "MRT",
+        "MSR",
+        "MUS"
+      ],
+      "blob": "74d10f0f0fe4f6a0e4e3aec3fe2b1ba331187413",
+      "chars": 897093
+    },
+    {
+      "name": "part-07.json",
+      "codes": [
+        "MWI",
+        "MYS",
+        "NAM",
+        "NER",
+        "NGA",
+        "NIC",
+        "NLD",
+        "NOR",
+        "NPL",
+        "NZL",
+        "OMN",
+        "PAK",
+        "PAN",
+        "PER",
+        "PHL",
+        "POL",
+        "PRT",
+        "PRY",
+        "PSE",
+        "QAT"
+      ],
+      "blob": "a1060ea3d074710a6266467183de8295a38177d1",
+      "chars": 997181
+    },
+    {
+      "name": "part-08.json",
+      "codes": [
+        "ROU",
+        "RUS",
+        "RWA",
+        "SAU",
+        "SDN",
+        "SEN",
+        "SGP",
+        "SLE",
+        "SLV",
+        "SOM",
+        "SRB",
+        "SSD",
+        "STP",
+        "SUR",
+        "SVK",
+        "SVN",
+        "SWE",
+        "SWZ",
+        "SXM",
+        "SYC"
+      ],
+      "blob": "03da7f27f4313ea146f82949cf1aac039fdb8484",
+      "chars": 848183
+    },
+    {
+      "name": "part-09.json",
+      "codes": [
+        "SYR",
+        "TCA",
+        "TCD",
+        "TGO",
+        "THA",
+        "TJK",
+        "TKM",
+        "TTO",
+        "TUN",
+        "TUR",
+        "TWN",
+        "TZA",
+        "UGA",
+        "UKR",
+        "URY",
+        "USA",
+        "UZB",
+        "VCT",
+        "VEN",
+        "VGB"
+      ],
+      "blob": "71863250370ef29d104d085bdd997f4ea686bec8",
+      "chars": 918625
+    },
+    {
+      "name": "part-10.json",
+      "codes": [
+        "VNM",
+        "YEM",
+        "ZAF",
+        "ZMB",
+        "ZWE"
+      ],
+      "blob": "00bb7f3e6605a9999f4a09c8cf1a0daa9f92ab31",
+      "chars": 229708
+    }
+  ],
+  "context": {
+    "path": "tb139-unga-institutions.json",
+    "blob": "8ea45f3129b6b185c7883e7488125b908b6f2ac0",
+    "through": 2020,
+    "map": {
+      "GRC": "GR",
+      "TUR": "TR",
+      "ALB": "AL",
+      "BGR": "BG",
+      "ROU": "RO",
+      "HRV": "HR",
+      "SVN": "SI",
+      "MKD": "MK",
+      "MNE": "ME",
+      "ITA": "IT",
+      "ESP": "ES",
+      "PRT": "PT",
+      "FRA": "FR",
+      "GBR": "GB",
+      "USA": "US",
+      "CYP": "CY",
+      "SRB": "RS",
+      "BIH": "BA",
+      "BEL": "BE",
+      "CAN": "CA",
+      "DNK": "DK",
+      "ISL": "IS",
+      "LUX": "LU",
+      "NLD": "NL",
+      "NOR": "NO",
+      "CZE": "CZ",
+      "HUN": "HU",
+      "POL": "PL",
+      "EST": "EE",
+      "LVA": "LV",
+      "LTU": "LT",
+      "SVK": "SK",
+      "IRL": "IE",
+      "AUT": "AT",
+      "FIN": "FI",
+      "SWE": "SE",
+      "MLT": "MT"
+    },
+    "scope": "Explicit source-local crosswalk; mapped edges only, not historical territorial continuity."
+  }
+}
