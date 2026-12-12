@@ -83,5 +83,16 @@
    }
   }return out;
  }
- return {yearRange,windowOf,historical,geo,compare,press,institutional,geoEvidence,institutionalPaths,eventContext,fiscalReconcile,fiscalRatios};
+
+ function institutionTrace(doc,from,to,a,b,includeUndated=false,depth=3){
+  if(![1,2,3].includes(depth))throw Error("Invalid network depth");
+  const ns=new Set(doc.nodes.map(n=>n.id));if(!ns.has(from)||!ns.has(to))throw Error("Unknown institutional identifier");
+  const start=institutional(doc,from,a,b,includeUndated);const queue=[{nodes:[from],edges:[]}],seen=new Set([from]);
+  for(let i=0;i<queue.length;i++){const p=queue[i],last=p.nodes.at(-1);if(last===to)return {...p,found:true,interpretation:"source_local_undirected_trace_not_inferred_relationship"};
+   if(p.edges.length>=depth)continue;
+   for(const e of (last===from?start:institutional(doc,last,a,b,includeUndated)).rows){const other=e.subject===last?e.object:e.subject;if(seen.has(other))continue;seen.add(other);queue.push({nodes:[...p.nodes,other],edges:[...p.edges,e]});}
+  }
+  return {found:false,nodes:[],edges:[],interpretation:"no_path_in_selected_source_graph_not_proof_of_absence"};
+ }
+ return {yearRange,windowOf,historical,geo,compare,press,institutional,geoEvidence,institutionalPaths,eventContext,fiscalReconcile,fiscalRatios,institutionTrace};
 });
