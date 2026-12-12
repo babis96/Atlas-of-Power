@@ -1,0 +1,89 @@
+{
+  "schema": 1,
+  "heartbeat": {
+    "graph_audit": true,
+    "max_jobs_per_cycle": 8,
+    "oai_campaign": {
+      "identifiers": 0,
+      "max_pages": 800,
+      "pages": 0,
+      "state": "enabled"
+    },
+    "official_collectors": 22,
+    "queue": {
+      "done": 0,
+      "pending": 0
+    },
+    "schema": 1,
+    "state": "mailbox_cycle_completed",
+    "unix": 1797119282,
+    "wdi_collectors": 10,
+    "worker_protocol": 3
+  },
+  "heartbeat_utc": "2026-12-12T23:48:02.000Z",
+  "inbox_blob": "a3936e265cbcbfd44c70d42553df2c49745f5fda",
+  "bytes": 244198,
+  "limit": 250000,
+  "spare": 5802,
+  "total_tasks": 18,
+  "dict_tasks": [
+    {
+      "id": "dict-tb003-frus-audit-1",
+      "rows": 300,
+      "kind": "audit_rows"
+    },
+    {
+      "id": "dict-tb003-frus-audit-2",
+      "rows": 300,
+      "kind": "audit_rows"
+    },
+    {
+      "id": "dict-tb003-frus-audit-3",
+      "rows": 300,
+      "kind": "audit_rows"
+    },
+    {
+      "id": "dict-tb003-frus-audit-4",
+      "rows": 300,
+      "kind": "audit_rows"
+    },
+    {
+      "id": "dict-tb003-frus-audit-5",
+      "rows": 2,
+      "kind": "audit_rows"
+    },
+    {
+      "id": "dict-tb003-gak-audit",
+      "rows": 55,
+      "kind": "audit_rows"
+    },
+    {
+      "id": "dict-tb003-aski-audit",
+      "rows": 10,
+      "kind": "audit_rows"
+    },
+    {
+      "id": "dict-tb003-cia-audit",
+      "rows": 5,
+      "kind": "audit_rows"
+    },
+    {
+      "id": "dict-tb003-network-evidence-audit",
+      "rows": 5,
+      "kind": "audit_rows"
+    },
+    {
+      "id": "dict-tb006-source-audit",
+      "rows": 18,
+      "kind": "audit_rows"
+    },
+    {
+      "id": "dict-tb006-network-audit",
+      "rows": 17,
+      "kind": "audit_rows"
+    }
+  ],
+  "dict_rows": 1312,
+  "diagnosis": "Heartbeat advanced but local queue remains empty despite remote pending tasks; indicates ingestion, configuration, or reporting mismatch, not proof of a specific cause. No local logs available. GitHub code search for mailbox paths returned no matches.",
+  "decision": "No queue mutation or Worker code changes; retain all work and investigate installed worker log, ref/path, token permissions, parser acceptance, and publication envelope."
+}
