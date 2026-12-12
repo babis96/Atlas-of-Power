@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "batch": "TB129",
+  "date": "2026-12-12",
+  "source_registry": {
+    "legacy": "docs/atlas-02/sources.json",
+    "strategy": "additive segment (legacy file 13 MB not rewritten)",
+    "new_references": 8,
+    "collection": "geopolitics_europe_verified_tb128",
+    "collection_blob": "801ed52a8f45861a245065a3d9864d3dd91b50e9"
+  },
+  "new_events": 6,
+  "source_checks": [
+    {
+      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A32000R2548",
+      "method": "full EUR-Lex HTML, lines 305–374"
+    },
+    {
+      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?toc=OJ%3AL%3A2000%3A300%3ATOC&uri=uriserv%3AOJ.L_.2000.300.01.0002.01.ENG",
+      "method": "official indexed text; direct HTML did not expose content"
+    },
+    {
+      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=celex%3A52005AB0051",
+      "method": "official indexed text; one-year transition"
+    }
+  ],
+  "pending": {
+    "oecd": {
+      "url": "https://www.oecd.org/en/about/terms-conditions.html",
+      "section": 3,
+      "decision": "1173 cells withheld; third-party and dataset restrictions require metadata check"
+    },
+    "sdds": {
+      "url": "https://www.statistics.gr/en/european-statistics-terms",
+      "decision": "53 cells withheld; ESS third-party exclusions confirmed, producer-level clearance unresolved"
+    },
+    "bocboe": {
+      "csv": "https://www.bankofcanada.ca/valet/observations/group/DEBT_2026/csv",
+      "status": "web tool inaccessible",
+      "catalogue": "https://www.bankofengland.co.uk/statistics/research-datasets",
+      "catalogue_scope": "1960–2023; latest publications listed 2024 edition",
+      "edition_notice": "https://www.publications.gc.ca/site/eng/9.966711/publication.html",
+      "decision": "no official raw bytes; catalogue not proof of 2026 edition equivalence"
+    }
+  },
+  "known_issue": {
+    "id": "schengen-full-application-2000",
+    "detail": "TB128 record's locator cites 2011/406 but URL cites 2017/1528; verify and correct using a new pinned snapshot, not silent mutation."
+  },
+  "qa": {
+    "checks": 13,
+    "engine": "V8 with repository snapshots"
+  }
+}
