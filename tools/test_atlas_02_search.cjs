@@ -328,3 +328,5 @@ if(fs.existsSync(path.join(root,"atlas-02/search-prefilter.json"))){
 {const n=require("./test_atlas_06_tb141_pwt_history.cjs")(root);assert.equal(n,5167);console.log("TB141_PWT_HISTORY_REPLAY_PASS "+n);}
 
 {const n=require("./test_atlas_06_tb142_world.cjs")(root);assert.ok(n>165000);console.log("TB142_PWT_WORLD_CANDIDATE_PASS "+n);}
+
+{const n=require("./test_atlas_06_tb143_dta.cjs")(root);assert.ok(n>153000);console.log("TB143_PWT_FULL_PRECISION_REPLAY_PASS "+n);}
