@@ -1,0 +1,10 @@
+"use strict";
+const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict"),read=p=>JSON.parse(fs.readFileSync(path.join(__dirname,"../docs/atlas-06",p),"utf8")),C=require("../docs/atlas-06/pwt-world-core.js");
+let m=read("pwt-world/manifest.json"),ctx=read(m.context.path);[m,ctx]=C.extend(m,ctx,read("tb147-pwt-context-extension.json"));const d=read("tb149-institutions.json");[m,ctx]=C.extend(m,ctx,d);
+assert.equal(d.counts.GATT.catalogue,128);assert.equal(d.counts.WTO.catalogue,166);assert.equal(d.counts.OECD.catalogue,38);
+assert.equal(new Set(d.records.map(e=>e.id)).size,d.records.length);assert.equal(Object.values(d.counts).reduce((a,c)=>a+c.mapped,0),d.records.length);
+for(const [k,v] of Object.entries(d.counts))assert.equal(d.records.filter(e=>e.institution===k).length+d.excluded.filter(e=>e.institution===k).length,v.catalogue);
+for(const [code,id] of [["GRC","OECD:GR"],["GRC","IMF:GR"],["GRC","IBRD:GR"],["CHN","WTO:CN"]])assert.ok(C.membership(m,ctx,code,2023).includes(id));
+assert.equal(d.records.find(e=>e.id==="WTO:LV").start,"1999-02-10");assert.equal(d.records.find(e=>e.id==="WTO:LT").start,"2001-05-31");assert.ok(d.excluded.some(e=>e.code==="DEU"));
+const c=C.select(m,read("pwt-world/"+m.countries.find(x=>x.code==="GRC").part),"GRC");assert.equal(C.eventWindows(m,ctx,c).length,5);
+console.log("TB149_INSTITUTION_CATALOGUE_PASS "+d.records.length);

@@ -337,3 +337,5 @@ if(fs.existsSync(path.join(root,"atlas-02/search-prefilter.json"))){
 require("node:child_process").execFileSync(process.execPath,[path.join(__dirname,"test_atlas_06_tb147_access.cjs")],{stdio:"inherit"});
 
 for(const [file,args] of [["atlas_06_tb148_supplements.cjs",["selftest"]],["test_atlas_06_tb148_trade.cjs",[]]])require("node:child_process").execFileSync(process.execPath,[path.join(__dirname,file),...args],{stdio:"inherit"});
+
+require("node:child_process").execFileSync(process.execPath,[path.join(__dirname,"test_atlas_06_tb149_institutions.cjs")],{stdio:"inherit"});

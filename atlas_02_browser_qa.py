@@ -256,7 +256,7 @@ class Atlas02Browser(unittest.TestCase):
         self.page.wait_for_function("document.querySelector('#status').textContent.includes('επιτυχής')")
         self.assertIn("GATT:GR",self.page.locator("#context").inner_text())
         self.assertIn("WTO:GR",self.page.locator("#context").inner_text())
-        self.assertEqual(self.page.locator("#events a").count(),2)
+        self.assertEqual(self.page.locator("#events a").count(),5)
         self.page.locator("#second").select_option("CHN")
         self.page.locator("#run").click()
         self.page.wait_for_function("!document.querySelector('#run').disabled")
