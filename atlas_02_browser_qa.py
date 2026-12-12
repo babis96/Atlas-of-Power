@@ -216,5 +216,39 @@ class Atlas02Browser(unittest.TestCase):
         self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
         print("TB139_UNGA_CONTEXT_MOBILE_PASS",flush=True)
 
+
+    def test_tb147_pwt_world_mobile(self):
+        requests=[]
+        self.page.on("request",lambda r:requests.append(r.url) if "/pwt-world/part-" in r.url else None)
+        self.page.locator('a[href="../atlas-06/"]').click()
+        self.page.locator('a[href="pwt-world.html"]').click()
+        self.page.wait_for_function("document.querySelector('#status').textContent.includes('επιτυχής')")
+        self.assertEqual(self.page.locator("#country option").count(),185)
+        self.assertEqual(self.page.locator("#metric option").count(),43)
+        self.assertEqual(self.page.locator("#rows tr").count(),74)
+        self.assertEqual(len(requests),1)
+        self.assertEqual(self.page.locator("#rows tr").nth(50).locator("td").first.inner_text(),"100")
+        self.page.locator("#second").select_option("FIN")
+        self.page.locator("#run").click()
+        self.page.wait_for_function("!document.querySelector('#run').disabled")
+        self.assertIn("επιτυχής",self.page.locator("#status").inner_text())
+        self.assertIn("2023: EEC_EU:FI, NATO:FI",self.page.locator("#context").inner_text())
+        self.assertEqual(self.page.locator("#rows tr").nth(50).locator("td").nth(1).inner_text(),"100")
+        count=len(requests)
+        self.page.locator("#metric").select_option("rgdpo")
+        self.page.locator("#run").click()
+        self.page.wait_for_function("!document.querySelector('#run').disabled")
+        self.assertEqual(len(requests),count)
+        self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+        print("TB147_PWT_WORLD_MOBILE_BROWSER_PASS",flush=True)
+
+    def test_tb147_pwt_world_checksum_failure(self):
+        self.page.route("**/pwt-world/part-*.json",lambda route:route.fulfill(status=200,content_type="application/json",body="{}"))
+        self.page.goto(f"http://127.0.0.1:{self.server.server_port}/atlas-06/pwt-world.html")
+        self.page.wait_for_function("document.querySelector('#status').textContent.includes('Αποτυχία ανάκτησης')")
+        self.assertIn("checksum",self.page.locator("#status").inner_text())
+        self.assertEqual(self.page.locator("#rows tr").count(),0)
+        print("TB147_PWT_WORLD_CHECKSUM_REJECTION_PASS",flush=True)
+
 if __name__=="__main__":
     unittest.main()
