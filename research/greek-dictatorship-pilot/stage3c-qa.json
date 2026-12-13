@@ -1,0 +1,61 @@
+{
+  "stage": "DICT-STAGE3C-4B",
+  "tested_commit": "62908af17fda24db3aa3adc4066ad579294ddd24",
+  "baseline_commit": "89c2b0e3060aab04e97a7454cbaea4f55e90de4a",
+  "rows": 2010,
+  "previous_rows": 1995,
+  "new_rows": 15,
+  "source_documents": 7,
+  "new_economic_edges": 11,
+  "graph": {
+    "nodes": 575,
+    "edges": 559,
+    "components": 77,
+    "projection_rows": 440
+  },
+  "blobs": {
+    "integrated": "75faadc38afb63aecd640c25728b67cfc2f97a32",
+    "standalone": "3bb0ae154b50c68aa00cdee3e4802a988b2602a2",
+    "evidence": "170ff429bc136a872f89b1940222c478bc6cfca7"
+  },
+  "executed": {
+    "route_fixtures": {
+      "ordinary": true,
+      "common": true,
+      "commonIntersection": true,
+      "reverse": true,
+      "directed": true,
+      "depth": true,
+      "budget": true,
+      "identity": true,
+      "parallel": true,
+      "invalid": true
+    },
+    "github_readback": {
+      "oldRowsExact": true,
+      "uniqueIds": true,
+      "buildExact": true,
+      "previewRuntimeExact": true,
+      "graphExact": true,
+      "baselineMatch": true,
+      "allNewEdges": true,
+      "allOldNodes": true,
+      "scopePreserved": true,
+      "allEdgeEndpoints": true,
+      "lookupInitializedAfterOptions": true,
+      "oldNodeSelectPreserved": true
+    }
+  },
+  "browser": {
+    "status": "not_run",
+    "script": "stage3c_browser_qa.py",
+    "reason": "Local container DNS resolution for raw.githubusercontent.com failed and authenticated checkout was unavailable. No paid or additional remote runs triggered."
+  },
+  "limitations": [
+    "Route tests executed on deterministic fixtures, not a browser. Graph construction function text matched readback exactly and was executed over all integrated and projected rows.",
+    "Standalone HTML updated and verified at blob level; integrated/standalone Chromium regression not certified.",
+    "Seven published primary documents read; raw scans and comprehensive mass archive retrieval not completed.",
+    "Common year denotes overlap of recorded dates only. Plans, allocations, authorizations and receipts are kept distinct. No cross-source personal identity merge.",
+    "Search bounded to 20,000 candidate edge examinations and eight displayed paths; limit is explicitly reported."
+  ]
+}
