@@ -1,0 +1,97 @@
+{
+  "stage": "DICT-STAGE3B",
+  "tested_commit": "d7f3dce0c0403a3752ac851017c1ea09f8656990",
+  "baseline": 1954,
+  "rows": 1964,
+  "new_observations": 10,
+  "new_documents": 8,
+  "graph": {
+    "nodes": 545,
+    "edges": 513,
+    "components": 75,
+    "communities": 174,
+    "community_passes": 3,
+    "community_converged": true
+  },
+  "periods": [
+    {
+      "name": "1940–44",
+      "start": 1940,
+      "end": 1944,
+      "nodes": 144,
+      "edges": 129,
+      "records": 129,
+      "economic": 0
+    },
+    {
+      "name": "1945–49",
+      "start": 1945,
+      "end": 1949,
+      "nodes": 12,
+      "edges": 9,
+      "records": 9,
+      "economic": 0
+    },
+    {
+      "name": "1950–66",
+      "start": 1950,
+      "end": 1966,
+      "nodes": 46,
+      "edges": 33,
+      "records": 33,
+      "economic": 0
+    },
+    {
+      "name": "1967–74",
+      "start": 1967,
+      "end": 1974,
+      "nodes": 333,
+      "edges": 329,
+      "records": 210,
+      "economic": 12
+    },
+    {
+      "name": "1975–85",
+      "start": 1975,
+      "end": 1985,
+      "nodes": 0,
+      "edges": 0,
+      "records": 0,
+      "economic": 0
+    }
+  ],
+  "checks": {
+    "rows": true,
+    "nodes": true,
+    "edges": true,
+    "unique": true,
+    "all_relations": true,
+    "scoped": true,
+    "community_partition": true,
+    "component_partition": true,
+    "exact_browser_module": true,
+    "runtime_data": true,
+    "deep_link": true,
+    "invalid_guard": true
+  },
+  "browser": {
+    "engine": "local Chromium via Playwright",
+    "passed": 27,
+    "total": 27,
+    "viewports": [
+      360,
+      768,
+      1280
+    ],
+    "page_errors": 0,
+    "exact_analytics_length": 5109,
+    "fnv1a": "ed3ee54",
+    "scope": "Exact committed analytics module, 5 evidence-projection edges and separately authored fixture adapter. Full integrated application not browser-tested; private HTML unavailable in local environment. Full checkout script stage3b_browser_qa.py authored but not executed."
+  },
+  "limitations": [
+    "Live network rebuilt from current embedded index data on opening after page load; no live remote fetch.",
+    "The old standalone stage3-network.html is a historical snapshot; use the live index entry.",
+    "Only 10 distinct observations, not mass corpus completion. Sources are published FRUS transcriptions, not saved scans. Multiple records may concern the same transaction.",
+    "Metrics use undirected unweighted simple graph; edge multiplicity separately counted. Communities are heuristic; source-scoped mentions are not resolved people. No observed dated edges in 1975–1985 under current projection; not evidence of no relations."
+  ]
+}
