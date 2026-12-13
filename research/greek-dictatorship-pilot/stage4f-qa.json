@@ -1,0 +1,65 @@
+{
+  "stage": "DICT-STAGE4F",
+  "baseline": "cd9b20c0fcde53834d2aeaa9583693181108e185",
+  "tested_preview_commit": "26093d2416f59d9b2d4bbca61b7bc0fa23530f39",
+  "unchanged_production_graph": {
+    "rows": 2427,
+    "nodes": 781,
+    "edges": 959,
+    "communities": 196,
+    "components": 76,
+    "economic": 463
+  },
+  "retrieval_register": {
+    "bank_year_targets": 252,
+    "main_greek_series_listed": 228,
+    "main_series_gaps": 24,
+    "additional_english_alternative_1983": 1,
+    "pisteos_archival_targets": 10,
+    "primary_reports_acquired": 0
+  },
+  "readback_checks": {
+    "rows": true,
+    "unique": true,
+    "listed": true,
+    "allSeparate": true,
+    "pisteosTargets": true,
+    "alternative1983": true,
+    "htmlBlob": true,
+    "previewAnchors": true,
+    "scriptExact": true,
+    "partition": true
+  },
+  "blobs": {
+    "stage4f-bank-year-register.json": "ab02125ac2078d6dea68ef4fb231a12b1d8885dc",
+    "stage4f-pisteos-archive-targets.json": "54e84f299224660b973e852bd04714abff68bfbd",
+    "stage4f-bank-coverage.html": "6d33aeb4d502328a09f1332a4569083d1bba7d8a",
+    "stage4f_browser_qa.py": "22dd736cc63fdbafe3762ce136710935528ed43f"
+  },
+  "browser": {
+    "status": "PASS",
+    "engine": "local Chromium via Playwright",
+    "scope": "complete new standalone preview, byte-for-byte reconstructed from connector readback, verified by Git blob SHA-1 and FNV-1a",
+    "git_blob_sha": "6d33aeb4d502328a09f1332a4569083d1bba7d8a",
+    "fnv1a": "d8175b1d",
+    "passed": 33,
+    "total": 33,
+    "widths": [
+      360,
+      768,
+      1280
+    ],
+    "js_errors": 0,
+    "reproducible_script": "stage4f_browser_qa.py",
+    "script_note": "equivalent browser checks actually run locally; repository script committed and read back, not separately executed from checkout"
+  },
+  "prior_full_browser": {
+    "status": "not_run",
+    "reason": "no authenticated local checkout of complete earlier integrated HTML; previous full Stage3C/4C/4D/4E QA remains pending"
+  },
+  "limitations": [
+    "Catalogue entries are acquisition targets only; no named board or shareholder data inferred.",
+    "Official FEK 1472/1984, 49/1975 and 1369/1973 endpoints could not be opened; legal reproductions not ingested.",
+    "No graph changes, no main changes or workflow dispatch."
+  ]
+}
