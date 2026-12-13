@@ -34,6 +34,8 @@ onmessage=async({data:m})=>{
   }else if(m.type==="page"){
    const c=m.collection,rows=Atlas02.adapt(c,await load(c,signal));if(rows.length!==c.count)throw Error("Count mismatch");
    send(m.id,"page",{page:AtlasResearch.queryPage(rows,m.query,{...m.options,offset:m.offset,limit:20},Atlas02)});
+  }else if(m.type==="entity"){
+   const d=await load(m.collection,signal);send(m.id,"entity",{profile:AtlasResearch.entityProfile(m.collection,d,m.entityId,m.origin)});
   }else if(m.type==="series-list"||m.type==="series"){
    const d=await load(m.collection,signal),series=AtlasAnalysis.seriesList(m.collection,d);
    if(m.type==="series-list")send(m.id,"series-list",{series:series.map(({points,...meta})=>meta)});
