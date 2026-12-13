@@ -33,7 +33,7 @@ def main():
         dest.parent.mkdir(parents=True,exist_ok=True)
         dest.write_bytes(data)
         total+=len(data);largest=max(largest,len(data))
-    for name in ["central-registry.json","central-search-core.js","central-worker.js","central-analysis.js","central-workspace.html"]:
+    for name in ["central-registry.json","central-search-core.js","central-worker.js","central-analysis.js","research-core.js","central-workspace.html"]:
         shutil.copyfile(REG.parent/name,out/name)
     report={"status":"PASS","pin":PIN,"collections":len(collections),"index_rows":sum(c["count"] for c in collections),"unique_files":len(paths),"bytes":total,"largest_file_bytes":largest}
     (out/"build-report.json").write_text(json.dumps(report,indent=2)+"\n")
