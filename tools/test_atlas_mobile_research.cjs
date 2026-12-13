@@ -1,0 +1,28 @@
+"use strict";
+const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
+const root=path.resolve(process.argv[2]||"build/atlas-mobile"),read=p=>fs.readFileSync(path.join(root,p)),A=require(path.join(root,"central-search-core.js")),B=require(path.join(root,"central-analysis.js")),R=require(path.join(root,"research-core.js"));
+const reg=JSON.parse(read("central-registry.json")).collections,byId=new Map(reg.map(c=>[c.id,c]));
+const data=c=>A.parse(read("central-data/"+c.path).toString("utf8"),c.adapter);
+const graph=byId.get("institutions"),nodes=byId.get("institution_nodes"),rows=A.adapt(nodes,data(nodes));
+const matches=R.queryPage(rows,"Εθνική",{phrase:"Εθνική Τράπεζα",exclude:"xyz-not-present",limit:100},A);
+assert.ok(matches.total>=2);
+const exact=matches.results.filter(r=>r.label==="Εθνική Τράπεζα");assert.ok(exact.length>=2);
+for(const row of exact){const t=R.entityTarget(row),p=R.entityProfile(graph,data(graph),t.id,t.origin);assert.equal(p.node.id,t.id);assert.ok(p.relations.every(e=>e.subject===t.id||e.object===t.id));assert.ok(p.relations.every(e=>e.sources.length&&e.rights));}
+assert.notEqual(R.entityTarget(exact[0]).id,R.entityTarget(exact[1]).id);
+assert.throws(()=>R.entityProfile(graph,data(graph),R.entityTarget(exact[0]).id,"invalid"));
+let saved=R.collectEvidence([],exact[0]);assert.equal(R.collectEvidence(saved,exact[0]).length,1);saved=R.collectEvidence(saved,exact[1]);assert.equal(saved.length,2);
+assert.throws(()=>R.collectEvidence([], {id:"x",source:"javascript:1",origin:"https://x"}));
+const h=byId.get("history_nodes"),hr=A.adapt(h,data(h)),ht=R.entityTarget(hr[0]);assert.equal(R.entityProfile(byId.get(ht.collection),data(byId.get(ht.collection)),ht.id,ht.origin).node.id,ht.id);
+const ec=byId.get("ekt"),er=A.adapt(ec,data(ec)),et=R.entityTarget(er[0]);assert.equal(R.entityProfile(byId.get(et.collection),data(byId.get(et.collection)),et.id,et.origin).node.id,et.id);
+const toy=[{label:"bank credit",year:1950,status:"documented"},{label:"bank money",year:1951,status:"reported"},{label:"bank credit",year:null,status:"documented"}];
+assert.equal(R.queryPage(toy,"bank",{any:"credit,money",exclude:"money"},A).total,2);
+assert.equal(R.queryPage(toy,"",{phrase:"bank credit",from:1940,to:1960},A).total,1);
+assert.equal(R.queryPage(toy,"bank",{from:1940,includeUndated:true},A).total,3);
+assert.equal(R.queryPage(toy,"bank",{status:"reported"},A).total,1);
+assert.throws(()=>R.queryPage(toy,"",{exclude:"bank"},A));
+assert.equal(R.queryPage(toy,"bank",{offset:1,limit:1},A).results[0].status,"reported");
+const series=[{points:[{year:1950,value:1},{year:1951,value:2},{year:1952,value:3}]},{points:[{year:1950,value:3},{year:1951,value:2},{year:1952,value:1}]},{points:[{year:1951,value:0}]}];
+const aligned=B.alignMany(series,1950,1952);assert.equal(aligned.length,3);assert.equal(B.pairwise(aligned,0,1).r,-1);assert.equal(B.pairwise(aligned,0,2).r,null);assert.equal(aligned[0].values[2],null);assert.equal(aligned[1].values[2].value,0);assert.equal(B.analysisExport(series,aligned,1950,1952).rows.length,3);
+assert.throws(()=>B.alignMany(Array(7).fill(series[0]),1950,1952));
+const page=read("central-workspace.html").toString("utf8");new vm.Script([...page.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1]);
+console.log("PASS structured query, source-local entity profiles across 3 adapters, evidence integrity, multivariate alignment and statistics");
