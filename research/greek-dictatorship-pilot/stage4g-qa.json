@@ -1,0 +1,117 @@
+{
+  "stage": "DICT-STAGE4G",
+  "baseline": "010d8eb9acd1c21a3daa0cbfae5b0fed96dc8a69",
+  "integration": "1144432060478ede4e008ff88ed5f78467ac9c6f",
+  "renderer": "25e0d9f125674731dfae26be6b35730df6c59101",
+  "status": "partial_certification",
+  "counts": {
+    "historical": 2505,
+    "nodes": 793,
+    "edges": 1022,
+    "communities": 198,
+    "components": 76,
+    "economic": 541,
+    "network_projection": 895,
+    "archival_targets_separate": 262,
+    "new_relations": 63,
+    "new_financial_observations": 15
+  },
+  "preflight": {
+    "passed": 12,
+    "checks": [
+      "oldBaseline",
+      "allOldNodes",
+      "allOldEdges",
+      "allNewRelations",
+      "newFinancialExcluded",
+      "allUnique",
+      "graphProjectionExact",
+      "economicProjectionExact",
+      "noTargetsInGraph",
+      "allNewInstitutional",
+      "allSources",
+      "endpointIntegrity"
+    ]
+  },
+  "postintegration": {
+    "passed": 14,
+    "checks": [
+      "headVerified",
+      "rows",
+      "network",
+      "economic",
+      "allIds",
+      "graphExact",
+      "economicExact",
+      "sourceReadback",
+      "graphPartition",
+      "financialExcluded",
+      "relationPresent",
+      "comparisonPartition",
+      "stockBalances",
+      "sameOperations"
+    ]
+  },
+  "browser": {
+    "status": "reduced_fixture_pass_only",
+    "passed": 30,
+    "widths": [
+      360,
+      768,
+      1440
+    ],
+    "snippet_fnv1a": "bbc1bae7",
+    "snippet_length": 1009,
+    "fixture": "synthetic records: currency, funding, intermediary, stock zero, counts, appointment seats, absent fields, no page errors",
+    "full_pages": "not run; local DNS/download unavailable; prior full stage 3C/4C/4D/4E browser QA remains pending"
+  },
+  "sources": {
+    "operations": {
+      "count": 58,
+      "blob": "289c6f1b8d9fcc2597f2d314ff35b68b33589706"
+    },
+    "stocks": {
+      "count": 7,
+      "blob": "de432a17eb6947a6e425045441ec746f9622cad1"
+    },
+    "world_bank": {
+      "count": 13,
+      "blob": "5ecf816afbbf2d479b5812e275e346d981084077"
+    }
+  },
+  "reconciliation": {
+    "1983_own_subset": 320.1,
+    "1983_own_printed": 364.3,
+    "1983_nci_rows": 85.4,
+    "1983_nci_printed": 85.3,
+    "1984_own": 275.5,
+    "1984_nci": 69.3,
+    "unit": "million ECU"
+  },
+  "comparison": {
+    "pre": {
+      "rows": 119,
+      "pairs": 72,
+      "ownership": 15
+    },
+    "dict": {
+      "rows": 183,
+      "pairs": 18,
+      "ownership": 7
+    },
+    "post": {
+      "rows": 223,
+      "pairs": 80,
+      "ownership": 18
+    },
+    "ambiguous": 16,
+    "undated": 0,
+    "outside": 0
+  },
+  "limitations": [
+    "No raw original PDF bytes stored; evidence transcribed from official text, World Bank page image checked; EIB exact-table screenshot verification incomplete.",
+    "No newly acquired domestic bank annual reports, shareholder registers, FEK or concession contracts.",
+    "Worker health/inbox read only; no tasks dispatched; existing queue left intact.",
+    "No writes to main or external worker control, no paid jobs initiated."
+  ]
+}
