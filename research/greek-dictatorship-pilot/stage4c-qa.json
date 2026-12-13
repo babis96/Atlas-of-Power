@@ -1,0 +1,117 @@
+{
+  "stage": "DICT-STAGE4C",
+  "baseline_commit": "5696e58a3481f9f3ec88a79f6d48563559839411",
+  "tested_commit": "308ebedac664b2218f537bbce3f840709de231c7",
+  "rows": 2184,
+  "baseline_rows": 2010,
+  "new_rows": 174,
+  "new_source_documents": 5,
+  "graph": {
+    "nodes": 664,
+    "edges": 737,
+    "components": 77,
+    "communities": 190,
+    "network_projection": 614,
+    "economic_projection": 220
+  },
+  "inputs": {
+    "ownership": 54,
+    "board_seats": 38,
+    "executive_roles": 16,
+    "reported_affiliations": 34,
+    "bank_tenures": 26,
+    "loan_observations": 6
+  },
+  "readback": {
+    "oldExact": true,
+    "unique": true,
+    "graphPreviewExact": true,
+    "economicProjectionExact": true,
+    "networkRuntimeExact": true,
+    "economicRuntimeExact": true,
+    "oldNodesPreserved": true,
+    "allNewRepresented": true,
+    "allPersonalScoped": true,
+    "distinctPersonalScopes": true,
+    "shareTotals": true,
+    "allEndpoints": true
+  },
+  "routes": {
+    "board1967": true,
+    "board1975": true,
+    "ownership1964": true,
+    "ownership1974": true,
+    "negative1940": true,
+    "allCommon": true,
+    "noCycles": true,
+    "reverseDirection": true,
+    "allRouteEvidence": true,
+    "route_counts": [
+      8,
+      8,
+      1,
+      1,
+      0
+    ]
+  },
+  "ownership_snapshots": [
+    {
+      "date": "1964-12-31",
+      "rows": 11,
+      "reported_total_grd_million": 180,
+      "reported_total_pct": 100
+    },
+    {
+      "date": "1965-06-30",
+      "rows": 14,
+      "reported_total_grd_million": 180,
+      "reported_total_pct": 100
+    },
+    {
+      "date": "1966-06-30",
+      "rows": 15,
+      "reported_total_grd_million": 300,
+      "reported_total_pct": 100
+    },
+    {
+      "date": "1974-12-31",
+      "rows": 14,
+      "reported_total_grd_million": 300,
+      "reported_total_pct": 100
+    }
+  ],
+  "browser": {
+    "reduced_runtime_fixture": {
+      "engine": "local Chromium via Playwright",
+      "passed": 42,
+      "total": 42,
+      "widths": [
+        360,
+        768,
+        1280
+      ],
+      "runtime_fnv1a": "72e9186f",
+      "runtime_chars": 3462,
+      "scope": "Exact Stage 4 runtime readback, locally reconstructed reduced markup and six representative records, not complete repository HTML or data."
+    },
+    "full_stage3c": {
+      "status": "not_run",
+      "reason": "github.com and raw.githubusercontent.com DNS lookup failed in local container; no authenticated checkout available",
+      "script": "stage3c_browser_qa.py",
+      "updated_expected_nodes": 664
+    },
+    "full_stage4c": {
+      "status": "not_run",
+      "script": "stage4c_browser_qa.py",
+      "reason": "same checkout blocker"
+    }
+  },
+  "limitations": [
+    "NIBID rosters describe dated snapshots, not full tenure histories. 1975 honorary, non-voting and alternate roles kept distinct.",
+    "Personal mentions remain scoped to source roster or official register. Similar spellings across sources or even variant spellings in one source are not automatically merged.",
+    "Bank of Greece regular governor/deputy tenures intersect 1940–1985, not a complete General Council roster; contested occupation appointments not transcribed here.",
+    "Source PDFs inspected by page images; full raw binary files not saved to repository. No new public procurement awards verified in this batch.",
+    "Amounts and percentages are reported nominal values; shareholding and loan statuses are not additive flows.",
+    "No additional remote workflow runs or paid services initiated."
+  ]
+}
