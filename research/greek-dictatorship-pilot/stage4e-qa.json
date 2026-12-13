@@ -1,0 +1,167 @@
+{
+  "stage": "DICT-STAGE4E",
+  "baseline_commit": "632bd44c4bc2121838143acd6cc8abd7e91ecbb1",
+  "tested_commit": "15c93768e167100c0d88699e31526697150d705c",
+  "baseline_rows": 2358,
+  "rows": 2427,
+  "new_rows": 69,
+  "graph": {
+    "nodes": 781,
+    "edges": 959,
+    "components": 76,
+    "communities": 196,
+    "network_projection": 832,
+    "economic_projection": 463
+  },
+  "inputs": {
+    "nbg_governors": 16,
+    "eib_loans_and_intermediaries": 16,
+    "piop_industry": 25,
+    "fek4458": 12
+  },
+  "separate_archive_register": {
+    "path": "stage4e-archive-register.json",
+    "entries": 11,
+    "underlying_folders_retrieved": false
+  },
+  "comparison": {
+    "method": "Exact date boundaries 1940-01-01 / 1967-04-21 / 1974-07-24 / 1985-12-31. Observations crossing any boundary excluded from period counts. Exact institutional subject/object/predicate only, no personal identity matching. Ownership only observed/reported percentages excluding contractual scenarios. No inference of continuous control.",
+    "periods": [
+      {
+        "id": "pre",
+        "rows": 114,
+        "pairs": 69,
+        "ownership": 15
+      },
+      {
+        "id": "dict",
+        "rows": 179,
+        "pairs": 18,
+        "ownership": 7
+      },
+      {
+        "id": "post",
+        "rows": 154,
+        "pairs": 64,
+        "ownership": 16
+      }
+    ],
+    "ambiguous": 16,
+    "undated": 0,
+    "outside": 0,
+    "overlaps": [
+      {
+        "a": "pre",
+        "b": "dict",
+        "pairs": 0,
+        "ownership": 0
+      },
+      {
+        "a": "dict",
+        "b": "post",
+        "pairs": 4,
+        "ownership": 1
+      },
+      {
+        "a": "pre",
+        "b": "post",
+        "pairs": 13,
+        "ownership": 13
+      }
+    ]
+  },
+  "readback": {
+    "oldExact": true,
+    "unique": true,
+    "graphPreviewExact": true,
+    "economicProjectionExact": true,
+    "networkRuntimeExact": true,
+    "economicRuntimeExact": true,
+    "oldNodesPreserved": true,
+    "allNewRepresented": true,
+    "allPersonalScoped": true,
+    "allEndpoints": true,
+    "categoryNodes": true,
+    "partition": true,
+    "noCrossSourcePersonal": true,
+    "ownershipExcludesScenarios": true,
+    "eletka1972": true,
+    "eletka1977": true,
+    "eib1980": true
+  },
+  "fixtures": {
+    "preBoundary": true,
+    "dictBoundary": true,
+    "postBoundary": true,
+    "ambiguousYears": true,
+    "invalidDate": true,
+    "outside": true,
+    "ownershipPair": true,
+    "noPersonalPair": true,
+    "gradeFilter": true
+  },
+  "browser": {
+    "reduced_runtime_fixture": {
+      "engine": "local Chromium via Playwright",
+      "passed": 45,
+      "total": 45,
+      "widths": [
+        360,
+        768,
+        1280
+      ],
+      "runtime_fnv1a": "2f62182d",
+      "runtime_chars": 10590,
+      "fixture_rows": 10,
+      "scope": "Runtime reconstructed locally; exact FNV-1a and length match GitHub readback. Reduced test markup and synthetic boundary, loan and tenure fixtures. Not full repository HTML or data."
+    },
+    "full_stage3c": {
+      "status": "not_run",
+      "reason": "Local DNS resolution for github.com and raw.githubusercontent.com failed; no authenticated checkout available",
+      "script": "stage3c_browser_qa.py",
+      "expected_nodes": 781
+    },
+    "full_stage4c": {
+      "status": "not_run",
+      "script": "stage4c_browser_qa.py",
+      "expected_rows": 463
+    },
+    "full_stage4d": {
+      "status": "not_run",
+      "script": "stage4d_browser_qa.py",
+      "expected_rows": 463
+    },
+    "full_stage4e": {
+      "status": "not_run",
+      "script": "stage4e_browser_qa.py",
+      "expected_rows": 463
+    }
+  },
+  "source_discrepancies": [
+    {
+      "source": "GR PIOP FOC13",
+      "field": "initial ownership percentage",
+      "sum": 99.5,
+      "status": "unresolved; printed values retained"
+    },
+    {
+      "source": "Τραπεζιτική 404 p.1",
+      "field": "1971–1974 governor",
+      "image_reading": "ΧΡΗΣΤΟΣ ΑΧΗΣ",
+      "extracted_text_reading": "ΧΡΗΣΤΟΣ ΛΑΗΣ",
+      "status": "page image reading retained; no cross-source identity merge"
+    }
+  ],
+  "limitations": [
+    "NBG contemporary governor list, not complete board roster or exact dates; 1979 new appointment is open-ended in source, not a certified tenure to 1985.",
+    "EIB tables recovered as text; image screenshot requests failed. 1979 partial loan list; 1980 Greece table sum verified 101 million u.a. No disbursement claim.",
+    "PIΟP corporate descriptions inspected as page images; referenced underlying FEK and contracts not retrieved except original law 4458/1965. Legal authority not proof of actual transaction.",
+    "No full new board rosters of Emporiki, Pisteos or ETBA; finding aids identify access targets but actual underlying files need permission. No mass raw PDF ingestion.",
+    "Previous 4D source discrepancies remain open. No main changes, personal identity merges, paid services or additional workflow runs initiated."
+  ],
+  "blobs": {
+    "integrated": "af58dbbb4c425a031cf26d33f263f402bb2119c4",
+    "network": "5121636e241020f6987332c73a01501b18e60183",
+    "economic": "59f2dfcb4f2318fa9907ee7cc773b000b460bfd8"
+  }
+}
