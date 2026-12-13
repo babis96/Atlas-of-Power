@@ -16,3 +16,20 @@ jobs:
       - run: node tools/test_atlas_mobile.cjs
       - run: node --check docs/atlas-02/explorer-core.js
       - run: node tools/test_atlas_mobile_explorer.cjs
+  central:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: git fetch --no-tags origin atlas-0.2-integration
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python tools/build_atlas_mobile_central.py --out build/atlas-mobile
+      - run: node --max-old-space-size=256 tools/test_atlas_mobile_central.cjs build/atlas-mobile
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python tools/test_atlas_mobile_central_browser.py build/atlas-mobile
+      - run: git diff --exit-code -- data/atlas.sqlite
