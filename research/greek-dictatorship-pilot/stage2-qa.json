@@ -1,0 +1,53 @@
+{
+  "stage": "DICT-STAGE2",
+  "tested_commit": "425ec936eca995d03b7a275ae42e44b8eb618106",
+  "baseline": 1871,
+  "rows": 1947,
+  "added": 76,
+  "relations": 369,
+  "office_records": 145,
+  "nominal_groups": 344,
+  "source_scoped_folders": 391,
+  "checks": {
+    "baseline": true,
+    "unique": true,
+    "old_rows_unchanged": true,
+    "embedded_equal": true,
+    "source_projection": true,
+    "source_groups": true,
+    "all_office_events": true,
+    "no_cross_source_identity": true,
+    "no_duplicate_events": true,
+    "embedded_module": true,
+    "preview_code_exact": true,
+    "dom_ids": true,
+    "profile_controls": true,
+    "home_priority_removed": true,
+    "source_scopes": true,
+    "all_stage_routes": true
+  },
+  "preview_browser": {
+    "status": "PASS",
+    "checks": 72,
+    "viewports": [
+      360,
+      768,
+      1280
+    ],
+    "page_errors": 0,
+    "module_fnv1a": "554587f9",
+    "module_length": 6336,
+    "scope": "Exact committed profile module with 14 abbreviated real evidence rows and a separately authored adapter for legacy search. Source selection, chronological order, filters, relation details and evidence navigation exercised. Not the full repository browser test."
+  },
+  "full_browser": {
+    "status": "NOT RUN",
+    "reason": "No authorized local checkout available in container; connector readback validates complete data and embedded code only.",
+    "script": "stage2_browser_qa.py"
+  },
+  "limitations": [
+    "Official retrospective cabinet catalogues, not original gazette scans. Selected explicit appointments and resignations, not exhaustive; collective final departures and temporary assignments omitted.",
+    "Directory contains exact nominal labels, including some institutional subjects; 344 labels are not 344 resolved individuals. Source-scoped folders are evidence groupings, not identity merges; no cross-source identity assertion.",
+    "No complete life histories generated from partial records; the stage is the functional profile framework.",
+    "Preview uses 14 records; full app is not publicly deployed. Historical Stage 1 QA script uses old data and old default route; use Stage 2 QA script on authorized checkout."
+  ]
+}
