@@ -18,7 +18,7 @@ def verify(page,integrated):
     def check(name,condition):
         assert condition,name
         checks.append(name)
-    check("all_projection",count()==394)
+    check("all_projection",count()==463)
     loc("query").fill("NIBID-1974-annex8")
     check("portfolio_sectors",count()==11)
     check("sector_details","Εταιρείες: 9" in loc("records").inner_text())
@@ -44,7 +44,7 @@ def verify(page,integrated):
     loc("status").select_option("audited_balance_reported")
     check("balance_observations",count()==45)
     loc("reset").click()
-    check("reset",count()==394)
+    check("reset",count()==463)
     check("no_overflow",page.evaluate("document.documentElement.scrollWidth <= innerWidth+1"))
     return checks
 if __name__=="__main__":
