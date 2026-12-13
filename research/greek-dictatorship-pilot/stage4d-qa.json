@@ -1,0 +1,132 @@
+{
+  "stage": "DICT-STAGE4D",
+  "baseline_commit": "ee3310c444c4bee7b0e53d84c066b04bb3b463af",
+  "tested_commit": "a61bc9ff81c7666a599821c0e904e2a3aa58f05d",
+  "baseline_rows": 2184,
+  "rows": 2358,
+  "new_rows": 174,
+  "graph": {
+    "nodes": 739,
+    "edges": 890,
+    "components": 76,
+    "communities": 193,
+    "network_projection": 763,
+    "economic_projection": 394
+  },
+  "source_documents": 8,
+  "inputs": {
+    "portfolio": 18,
+    "rosters": 81,
+    "contract_events": 12,
+    "fek_industrial": 18,
+    "financial_series": 45
+  },
+  "readback": {
+    "oldExact": true,
+    "unique": true,
+    "graphPreviewExact": true,
+    "economicProjectionExact": true,
+    "networkRuntimeExact": true,
+    "economicRuntimeExact": true,
+    "oldNodesPreserved": true,
+    "allNewRelationsRepresented": true,
+    "noFinancialIndicatorEdges": true,
+    "allPersonalScoped": true,
+    "allEndpoints": true,
+    "sectorCounts": true,
+    "sectorCost": true,
+    "sectorValuation": true,
+    "sectorLossCount": true,
+    "lossDiscrepancyPreserved": true,
+    "contractNodes": true,
+    "aggregateSectorNodes": true,
+    "aggregateCreditNode": true,
+    "baseShareScenario": true,
+    "conditionalScenario": true
+  },
+  "routes": {
+    "board1969": true,
+    "board1971": true,
+    "delos1974": true,
+    "aluminium1960": true,
+    "consultancy1975": true,
+    "negative1940": true,
+    "commonYears": true,
+    "noCycles": true,
+    "sourceEvidence": true,
+    "route_counts": [
+      8,
+      8,
+      1,
+      8,
+      1,
+      0
+    ]
+  },
+  "browser": {
+    "reduced_runtime_fixture": {
+      "engine": "local Chromium via Playwright",
+      "passed": 48,
+      "total": 48,
+      "widths": [
+        360,
+        768,
+        1280
+      ],
+      "runtime_fnv1a": "08c2a052",
+      "runtime_chars": 3899,
+      "fixture_rows": 7,
+      "scope": "Runtime reconstructed from previous local copy and current changes, FNV-1a matched exact GitHub readback. Reduced test markup and representative rows, not full repository HTML."
+    },
+    "full_stage3c": {
+      "status": "not_run",
+      "reason": "No authenticated local checkout; DNS resolution for GitHub endpoints failed",
+      "script": "stage3c_browser_qa.py",
+      "expected_nodes": 739
+    },
+    "full_stage4c": {
+      "status": "not_run",
+      "script": "stage4c_browser_qa.py",
+      "reason": "same checkout blocker",
+      "expected_rows": 394
+    },
+    "full_stage4d": {
+      "status": "not_run",
+      "script": "stage4d_browser_qa.py",
+      "reason": "same checkout blocker"
+    }
+  },
+  "source_discrepancies": [
+    {
+      "source": "703a-GR Annex 8 PDF p.45",
+      "field": "FY1973 total losses GRD million",
+      "printed_total": 498,
+      "calculated_sector_total": 49.8,
+      "status": "unresolved; printed and calculated values kept distinct"
+    },
+    {
+      "source": "703a-GR Annex 8/10 PDF pp.45,47",
+      "field": "equity portfolio reconciliation GRD million",
+      "gross_sector_total": 924.2,
+      "installments_due": 95.5,
+      "delos_units": 25,
+      "calculated": 853.7,
+      "audited_balance": 854.3,
+      "difference": 0.6,
+      "status": "unresolved; no silent normalization"
+    }
+  ],
+  "limitations": [
+    "1974 sector table covers 54 investees, but no complete name-level portfolio was available; six 1967 holdings also not all named.",
+    "1969 and 1971 NIBID rosters transcribed, not full independent boards of other banks or companies. Source-scoped personal names preserved.",
+    "Procurement events derived from official completion reports; unknown contractors are contract nodes, not fabricated entities. 1986 source reports historical events inside requested range. No full procurement agreements saved except public ratified industrial agreement pages read via web.",
+    "Conditional share subscriptions in the 1960 aluminium agreement are distinct alternative contractual scenarios, not observed shareholder register.",
+    "Financial aggregates are not graph entities except explicitly typed sector and credit aggregates. No personal cross-source merges.",
+    "Original source PDF files were viewed, not saved in full. No paid services or additional workflow runs initiated."
+  ],
+  "blobs": {
+    "integrated": "9bb282b4225df5d07592feec24158249b3bd197c",
+    "network": "84e07ed32fa1ee203a3ff4bbd1b81f8e886d6f87",
+    "economic": "4cbf3332239438374997f562715f1e3179c88072"
+  }
+}
