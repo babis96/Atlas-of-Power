@@ -13,7 +13,7 @@ for(const c of reg){
  const s=B.seriesList(c,data);seriesCount+=s.length;for(const x of s){assert.ok(x.unit&&x.source&&x.origin&&x.rights);assert.ok(x.points.every((p,i)=>Number.isInteger(p.year)&&(i===0||p.year>x.points[i-1].year)));assert.ok(x.points.every(p=>p.value===null||Number.isFinite(p.value)))}
  total+=rows.length;maxRows=Math.max(maxRows,rows.length);adapters.add(c.adapter);maxHeap=Math.max(maxHeap,process.memoryUsage().heapUsed);
 }
-assert.equal(total,591238);assert.equal(adapters.size,34);
+assert.equal(total,591238);assert.equal(adapters.size,35);
 const sample={adapter:"external_economics",commit:"abc",origin_path:"docs/a",rights:"facts"};
 const d={series:[{indicator:"a",unit:"% GDP",frequency:"annual",observations:[{year:1950,value:0},{year:1951,value:null},{year:1952,value:2},{year:1952,value:3},{period:"1953-01",value:7}]},{indicator:"b",unit:"USD",frequency:"monthly",observations:[{year:1950,value:9}]}]};
 const [s]=B.seriesList(sample,d);assert.equal(s.points.length,2);assert.equal(s.points[0].value,0);assert.equal(s.points[1].value,null);assert.deepEqual(s.duplicateYears,[1952]);
