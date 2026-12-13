@@ -1,0 +1,45 @@
+{
+  "batch": "DICT-TB023",
+  "tested_commit": "fa516e3a5ad9f8a2182920059ad9452d02567365",
+  "baseline": 1826,
+  "rows": 1843,
+  "added": 17,
+  "primary_observations": 11,
+  "primary_distinct_urls": 6,
+  "checks": {
+    "baseline_1826": true,
+    "prior_tb022_append": true,
+    "unique": true,
+    "old_rows_unchanged": true,
+    "embedded_equal": true,
+    "source_projection": true,
+    "no_new_relations": true,
+    "related_resolved": true,
+    "watchlist_unverified": true,
+    "routes_resolved": true,
+    "shortcut": true,
+    "html_ids_unique": true,
+    "browser_script_in_memory": true
+  },
+  "chromium_smoke": {
+    "status": "PASS",
+    "viewports": [
+      360,
+      1280
+    ],
+    "scope": "Authored minimal in-memory fixture, with inline CSP, JSON and toggle; not actual repository HTML. Both viewports passed."
+  },
+  "full_browser": {
+    "status": "NOT RUN",
+    "reason": "No checkout in local runtime; git ls-remote DNS resolution failed. No full HTML transfer into browser runtime.",
+    "script": "tb023_browser_qa.py",
+    "method": "Read actual index.html in authorized checkout; page.set_content with offline Chromium instead of file:// navigation."
+  },
+  "limitations": [
+    "No requested complete original recovered: TOC only for IAEA, EIE catalogue only for Peponis, ELIA issue date unresolved.",
+    "PDF screenshot attempts for EIE and EKPA failed, indexed text recorded as such.",
+    "No identity confirmation, no new ESAS membership, no exhaustive university or archive coverage.",
+    "No additional CIA, KYP or SOE originals recovered; FRUS transcriptions and ministry law transcription, not scans.",
+    "No paid runs, no main or Worker writes."
+  ]
+}
