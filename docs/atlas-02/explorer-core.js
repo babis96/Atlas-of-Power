@@ -1,0 +1,11 @@
+/* Exact source-local graph IDs; no label joins or inferred edges. */
+(function(root){
+"use strict";
+function buildGraph(c,d){const origin="https://github.com/babis96/Atlas-of-Power/blob/"+c.commit+"/"+c.origin_path;const nodes=new Map(d.nodes.map(n=>[n.id,{id:n.id,label:n.label,kind:n.kind??n.dataset??"",status:n.identity_status??"source_local"}]));const edges=[];for(const [i,e] of (d.claims??d.edges??[]).entries()){if(!nodes.has(e.subject)||!nodes.has(e.object))continue;const s=d.sources?.[e.source];const sources=(s?[s.url]:e.sources??[]).filter(v=>typeof v==="string"&&/^https?:\/\//i.test(v));if(!sources.length)continue;edges.push({id:String(e.id??i),subject:e.subject,object:e.object,predicate:e.predicate,start:e.start??e.year??null,end:e.end??null,not_before:e.not_before??null,status:e.status??"source_record",rights:s?.rights??c.rights,sources,origin})}return {namespace:c.id,origin,nodes,edges}}
+function entityCard(graph,id){const node=graph.nodes.get(id);if(!node)return null;return {node,namespace:graph.namespace,origin:graph.origin,relations:graph.edges.filter(e=>e.subject===id||e.object===id).map(e=>({...e,other:graph.nodes.get(e.subject===id?e.object:e.subject),direction:e.subject===id?"out":"in"}))}}
+function dateYear(v){const m=String(v??"").match(/^(\d{4})(?:$|[-/])/);return m?Number(m[1]):null}
+function timeline(relations){const dated=[],undated=[];for(const e of relations){const year=dateYear(e.start);(year===null?undated:dated).push({...e,year})}dated.sort((a,b)=>a.year-b.year||String(a.start).localeCompare(String(b.start))||a.id.localeCompare(b.id));return {dated,undated}}
+function neighborhood(card,limit=30){const edges=card.relations.slice(0,limit);return {center:card.node,neighbors:[...new Map(edges.map(e=>[e.other.id,e.other])).values()],edges,total:card.relations.length,truncated:card.relations.length>limit}}
+function findNodes(graph,query,fold,limit=50){const q=fold(query);if(q.length<2)return [];return [...graph.nodes.values()].filter(n=>fold(n.label).includes(q)).slice(0,limit)}
+const api={buildGraph,entityCard,dateYear,timeline,neighborhood,findNodes};if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.AtlasExplorer=api;
+})(globalThis);
