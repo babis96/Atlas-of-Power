@@ -1,12 +1,13 @@
 /* One collection at a time; verified immutable source blobs. */
 "use strict";
-importScripts("central-search-core.js","central-analysis.js");
+importScripts("central-search-core.js","central-analysis.js","research-core.js");
 const PIN="003a675b1f57ab6bbfd55c1650d88e2cff73495d",RAW="https://raw.githubusercontent.com/babis96/Atlas-of-Power/"+PIN+"/docs/";
 let task=null;
 async function load(c,signal){
  if(!/^[A-Za-z0-9_./-]+$/.test(c.path)||c.path.startsWith("/")||c.path.split("/").includes("..")||!/^[a-f0-9]{40}$/.test(c.blob))throw Error("Invalid snapshot descriptor");
- let r=await fetch("central-data/"+c.path,{signal});
- if(r.status===404)r=await fetch(RAW+c.path,{signal,credentials:"omit",referrerPolicy:"no-referrer"});
+ let r;
+ if(location.protocol!=="blob:"){try{r=await fetch("central-data/"+c.path,{signal})}catch(e){if(signal.aborted)throw e}}
+ if(!r||r.status===404)r=await fetch(RAW+c.path,{signal,credentials:"omit",referrerPolicy:"no-referrer"});
  if(!r.ok)throw Error("HTTP "+r.status);
  const bytes=new Uint8Array(await r.arrayBuffer());
  const prefix=new TextEncoder().encode("blob "+bytes.length+"\0"),joined=new Uint8Array(prefix.length+bytes.length);
@@ -25,14 +26,14 @@ onmessage=async({data:m})=>{
    let searched=0,total=0,failed=0;
    for(const c of m.collections){if(signal.aborted)break;
     try{const rows=Atlas02.adapt(c,await load(c,signal));if(rows.length!==c.count)throw Error("Count mismatch");
-     const page=Atlas02.searchPage(rows,m.query,{...m.options,offset:0,limit:3});
+     const page=AtlasResearch.queryPage(rows,m.query,{...m.options,offset:0,limit:3},Atlas02);
      searched++;total+=page.total;send(m.id,"group",{collection:c.id,page,searched,total,failed});
     }catch(e){if(signal.aborted)break;failed++;send(m.id,"failure",{collection:c.id,message:String(e.message??e),searched,total,failed})}
    }
    send(m.id,"done",{searched,total,failed,stopped:signal.aborted});
   }else if(m.type==="page"){
    const c=m.collection,rows=Atlas02.adapt(c,await load(c,signal));if(rows.length!==c.count)throw Error("Count mismatch");
-   send(m.id,"page",{page:Atlas02.searchPage(rows,m.query,{...m.options,offset:m.offset,limit:20})});
+   send(m.id,"page",{page:AtlasResearch.queryPage(rows,m.query,{...m.options,offset:m.offset,limit:20},Atlas02)});
   }else if(m.type==="series-list"||m.type==="series"){
    const d=await load(m.collection,signal),series=AtlasAnalysis.seriesList(m.collection,d);
    if(m.type==="series-list")send(m.id,"series-list",{series:series.map(({points,...meta})=>meta)});
