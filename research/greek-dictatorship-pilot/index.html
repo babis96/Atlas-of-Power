@@ -222,7 +222,19 @@ function installRouteLab(root,graph,nodes,refresh){
  const result=E("div");result.id="routeAlternatives";result.setAttribute("aria-live","polite");panel.append(result);$("path").after(panel);
  toggle.onchange=refresh;mode.onchange=refresh;
  const norm=x=>String(x).normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/ς/g,"σ");
- for(const id of ["start","end"]){const select=$(id),parent=select.parentElement,search=E("input");search.type="search";search.id=id+"Lookup";search.placeholder="Αναζήτηση ονόματος / πηγής";search.setAttribute("aria-label",id==="start"?"Αναζήτηση αφετηρίας":"Αναζήτηση προορισμού");const options=[...select.options].map(o=>[o.value,o.textContent]);parent.insertBefore(search,select);search.oninput=()=>{const current=select.value,q=norm(search.value.trim());select.replaceChildren();for(const [v,t] of options){if(v===current||!v||!q||norm(t).includes(q)){const o=E("option",t);o.value=v;select.append(o);}}select.value=current;};}
+ for(const id of ["start","end"]){
+ const select=$(id),parent=select.parentElement,search=E("input"),matches=E("select");
+ search.type="search";search.id=id+"Lookup";search.placeholder="Αναζήτηση ονόματος / πηγής";
+ search.setAttribute("aria-label",id==="start"?"Αναζήτηση αφετηρίας":"Αναζήτηση προορισμού");
+ matches.id=id+"Matches";matches.hidden=true;matches.setAttribute("aria-label","Αποτελέσματα αναζήτησης "+id);
+ const options=[...select.options].map(o=>[o.value,o.textContent]);
+ parent.insertBefore(search,select);parent.insertBefore(matches,select);
+ search.oninput=()=>{const q=norm(search.value.trim());matches.replaceChildren();matches.hidden=!q;if(!q)return;
+ const found=options.filter(([v,t])=>v&&norm(t).includes(q));const prompt=E("option",found.length+" αποτελέσματα — επίλεξε");prompt.value="";matches.append(prompt);
+ for(const [v,t] of found){const o=E("option",t);o.value=v;matches.append(o);}};
+ matches.onchange=()=>{if(matches.value){select.value=matches.value;refresh();}};
+ }
+
  return (edges,start,end,lo,hi,maxDepth,directed)=>{
   result.replaceChildren();if(!toggle.checked)return;
   if(!end){result.append(E("p","Επίλεξε προορισμό."));return;}
@@ -237,7 +249,6 @@ function installRouteLab(root,graph,nodes,refresh){
 function mountStage3(root,rows){
 const $=id=>root.getElementById(id), E=(tag,txt)=>{const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;return e;};
 const graph=build(rows), nodes=new Map(graph.nodes.map(n=>[n.id,n]));
-const renderRoutes=installRouteLab(root,graph,nodes,render);
 const names={office:"Θητείες",institutional:"Θεσμικές",economic:"Οικονομικές",affiliation:"Εντάξεις",contact:"Επαφές",other:"Λοιπές"};
 const label=id=>nodes.get(id)?.label||id;
 function opt(host,value,text){const o=E("option",text);o.value=value;host.append(o);}
@@ -245,6 +256,7 @@ for(const n of graph.nodes.slice().sort((a,b)=>a.label.localeCompare(b.label,"el
 for(const v of [...new Set(graph.edges.map(e=>e.grade))].sort())opt($("grade"),v,v);
 for(const v of [...new Set(graph.edges.map(e=>e.layer))].sort()){const l=E("label"),c=E("input");c.type="checkbox";c.value=v;c.checked=true;c.className="layer";l.append(c,document.createTextNode(" "+(names[v]||v)));$("layers").append(l);}
 const defaultNode=graph.nodes.find(n=>n.type==="institution"&&n.label==="Υπουργείο Εθνικής Άμυνας");if(defaultNode)$("start").value=defaultNode.id;
+const renderRoutes=installRouteLab(root,graph,nodes,render);
 function details(edges){const host=$("evidence");host.replaceChildren();for(const e of edges.slice(0,100)){const p=E("article");p.append(E("strong",label(e.a)+" → "+label(e.b)),E("p",e.p+" · "+e.layer+" · "+e.grade+" · "+(e.date||"αχρονολόγητο")+" · "+e.record),E("p",e.summary),E("p",e.note));if(/^https:\/\//.test(e.source)){const a=E("a","Πηγή");a.href=e.source;a.target="_blank";a.rel="noopener noreferrer";p.append(a);}host.append(p);}if(edges.length>100)host.append(E("p","Προβάλλονται οι πρώτες 100 από "+edges.length+" ακμές. Περιόρισε τα φίλτρα."));}
 function render(){
  const start=$("start").value,end=$("end").value,min=Number($("from").value),max=Number($("to").value),layers=[...root.querySelectorAll(".layer:checked")].map(x=>x.value);
