@@ -1,0 +1,118 @@
+{
+  "stage": "DICT-STAGE4I",
+  "baseline": "e99c69c9a2582e69d6d55f10967564d8382c3646",
+  "integration": "5b15543f3540ec0b1cab02879601cd4f32a6f004",
+  "status": "partial_certification",
+  "counts": {
+    "historical": 2544,
+    "network_projection": 926,
+    "economic": 580,
+    "nodes": 808,
+    "edges": 1053,
+    "components": 76,
+    "communities": 202,
+    "new_rows": 12,
+    "new_relations": 11,
+    "new_financial": 1,
+    "prior_archival_targets": 262,
+    "quarantined_claims": 8,
+    "undated_excluded": 1
+  },
+  "preflight_passed": 13,
+  "readback": {
+    "rowCount": true,
+    "networkCount": true,
+    "economicCount": true,
+    "unique": true,
+    "graphExact": true,
+    "economicExact": true,
+    "sourceFieldsExact": true,
+    "sourceBlobLinks": true,
+    "partition": true,
+    "periodPartition": true,
+    "financialExcluded": true,
+    "relationsPresent": true,
+    "graphCounts": true,
+    "claimsExcluded": true,
+    "eibReconciliation": true,
+    "undatedExcluded": true
+  },
+  "comparison": {
+    "periods": [
+      {
+        "id": "pre",
+        "rows": 119,
+        "pairs": 72,
+        "ownership": 15
+      },
+      {
+        "id": "dict",
+        "rows": 183,
+        "pairs": 18,
+        "ownership": 7
+      },
+      {
+        "id": "post",
+        "rows": 262,
+        "pairs": 104,
+        "ownership": 18
+      }
+    ],
+    "ambiguous": 16,
+    "undated": 0,
+    "outside": 0,
+    "selected": 580
+  },
+  "sourceBlobs": {
+    "stage4i-oae-court-orders.json": "e8bc26932c3b7d5dbd2da60e7b7496dfe18d6ede",
+    "stage4i-paper-industry-evidence.json": "f241dea947b489aabb24441032d12a75f0f7895c",
+    "stage4i-public-contract-evidence.json": "cde03774c87e119a1755b06a3bdae7029cb59261",
+    "stage4i-eib-1983-reconciliation.json": "9f260fcfb2237dc030e9c898a48e0f222e602c4a"
+  },
+  "eib": [
+    {
+      "fund": "own",
+      "count": 21,
+      "ecu_rounded_sum": 364.5,
+      "ecu_printed_aggregate": 364.3,
+      "ecu_residual": 0.2,
+      "grd_sum": 28650,
+      "grd_printed": 28650,
+      "grd_exact_match": true,
+      "rounding_bound": 1.1,
+      "rounding_compatible": true
+    },
+    {
+      "fund": "NCI",
+      "count": 4,
+      "ecu_rounded_sum": 85.4,
+      "ecu_printed_aggregate": 85.3,
+      "ecu_residual": 0.1,
+      "grd_sum": 6712.4,
+      "grd_printed": 6712.4,
+      "grd_exact_match": true,
+      "rounding_bound": 0.25,
+      "rounding_compatible": true
+    }
+  ],
+  "worker": {
+    "heartbeat_unix": 1797177852,
+    "protocol": 3,
+    "mailbox_tasks": 9,
+    "observed_kinds": [
+      "audit_rows"
+    ],
+    "dispatch": false,
+    "reason": "Existing mailbox preserved; exclusive branch scope, no changes to worker main."
+  },
+  "browser": {
+    "status": "not_run_full",
+    "reason": "Local Chromium available but DNS resolution of github.com, raw.githubusercontent.com and eib.org failed; actual graph and period JS functions executed from connector readback, not a browser."
+  },
+  "limitations": [
+    "No raw PDF or original FEK acquired. Indexed official report text and judicial descriptions used.",
+    "Four additional orders, not complete OAE roster; MEL claims excluded; initial Plastika capital undated.",
+    "No exact unrounded ECU totals available, but all 25 indexed line values checked and both GRD totals reconcile.",
+    "No main writes, no paid jobs initiated."
+  ]
+}
