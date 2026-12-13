@@ -20,7 +20,7 @@ def verify(page, integrated):
     def check(name,condition):
         assert condition,name
         checks.append(name)
-    check("all_projection",count()==220)
+    check("all_projection",count()==394)
     loc("snapshot").select_option("1964-12-31")
     loc("category").select_option("ownership")
     check("ownership_1964",count()==11)
@@ -28,6 +28,7 @@ def verify(page, integrated):
     loc("reset").click()
     loc("snapshot").select_option("1974-12-31")
     loc("category").select_option("ownership")
+    loc("status").select_option("observed_shareholding")
     check("ownership_1974",count()==14)
     loc("reset").click()
     loc("snapshot").select_option("1967-07-14")
@@ -52,7 +53,7 @@ def verify(page, integrated):
     loc("to").fill("1940")
     check("invalid_range",count()==0 and "Μη έγκυρα" in loc("message").inner_text())
     loc("reset").click()
-    check("reset",count()==220)
+    check("reset",count()==394)
     check("no_overflow",page.evaluate("document.documentElement.scrollWidth <= innerWidth+1"))
     return checks
 
