@@ -1,0 +1,39 @@
+{
+  "stage": "DICT-STAGE1",
+  "tested_commit": "53dc0afc3ba533be718ffaceebcc808028f9a2d8",
+  "baseline_rows": 1871,
+  "checks": {
+    "baseline": true,
+    "index_blob_unchanged": true,
+    "embedded_equal": true,
+    "previous_embedded_equal": true,
+    "unique_dom_ids": true,
+    "required_controls": true,
+    "exact_preview_component": true,
+    "period_wired": true,
+    "watchlist_unmodified": true,
+    "no_new_identity_relations": true
+  },
+  "preview_browser": {
+    "status": "PASS",
+    "checks": 69,
+    "viewports": [
+      360,
+      768,
+      1280
+    ],
+    "page_errors": 0,
+    "scope": "Exact committed 3785-character Stage 1 navigation component, FNV-1a 0604a3b8, exercised in a separately authored offline HTML preview using 20 abbreviated actual evidence records and a simplified legacy workspace. Not a complete repository browser test."
+  },
+  "full_browser": {
+    "status": "NOT RUN",
+    "reason": "Local git ls-remote failed DNS resolution; no private repository checkout in container.",
+    "script": "stage1_browser_qa.py",
+    "note": "Prior regression scripts assumed search view as initial screen; stage1 script tests the new home-first navigation. Run full tests on authorized local checkout."
+  },
+  "design_scope": [
+    "Home-first responsive dashboard; eight working routes to existing tools; real period selector on search and network results; home search; ESAS research entry point.",
+    "Profiles are identity-review tools, not finished biographies. Institutions and economy share the grouped legislative tool; international section starts with FRUS search; analysis starts with comparison.",
+    "No added historical records, new affiliations, public deployment or paid workflow triggers."
+  ]
+}
