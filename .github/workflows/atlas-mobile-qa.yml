@@ -1,0 +1,16 @@
+name: Atlas mobile QA
+on:
+  push:
+    branches: [atlas-mobile-workspace-20261213]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --check docs/atlas-02/mobile-core.js
+      - run: node tools/test_atlas_02_search.cjs
+      - run: node tools/test_atlas_mobile.cjs
