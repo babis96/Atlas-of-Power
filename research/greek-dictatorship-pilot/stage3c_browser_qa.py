@@ -3,6 +3,7 @@ Requires preinstalled Playwright/Chromium. Does not install packages or use netw
 """
 from pathlib import Path
 import json
+import os
 from playwright.sync_api import sync_playwright
 
 base = Path(__file__).resolve().parent
@@ -23,7 +24,7 @@ def verify(page, integrated):
         assert condition, name
         checks.append(name)
     count=loc("start").locator("option").count()
-    check("all_graph_nodes",count==664)
+    check("all_graph_nodes",count==739)
     loc("startLookup").fill("eca")
     check("lookup_matches",loc("startMatches").locator("option").count()>1)
     loc("startMatches").select_option(node("ECA"))
@@ -58,7 +59,8 @@ def verify(page, integrated):
 if __name__=="__main__":
     total=0
     with sync_playwright() as pw:
-        browser=pw.chromium.launch()
+        path=os.environ.get("CHROMIUM_PATH")
+        browser=pw.chromium.launch(**({"executable_path":path} if path else {}))
         for width in (360,768,1280):
             for integrated in (False,True):
                 page=browser.new_page(viewport={"width":width,"height":900})
