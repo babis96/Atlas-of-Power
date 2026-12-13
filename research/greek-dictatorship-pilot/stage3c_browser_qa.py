@@ -24,7 +24,7 @@ def verify(page, integrated):
         assert condition, name
         checks.append(name)
     count=loc("start").locator("option").count()
-    check("all_graph_nodes",count==739)
+    check("all_graph_nodes",count==781)
     loc("startLookup").fill("eca")
     check("lookup_matches",loc("startMatches").locator("option").count()>1)
     loc("startMatches").select_option(node("ECA"))
