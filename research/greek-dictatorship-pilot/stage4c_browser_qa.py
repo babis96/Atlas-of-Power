@@ -20,7 +20,7 @@ def verify(page, integrated):
     def check(name,condition):
         assert condition,name
         checks.append(name)
-    check("all_projection",count()==394)
+    check("all_projection",count()==463)
     loc("snapshot").select_option("1964-12-31")
     loc("category").select_option("ownership")
     check("ownership_1964",count()==11)
@@ -53,7 +53,7 @@ def verify(page, integrated):
     loc("to").fill("1940")
     check("invalid_range",count()==0 and "Μη έγκυρα" in loc("message").inner_text())
     loc("reset").click()
-    check("reset",count()==394)
+    check("reset",count()==463)
     check("no_overflow",page.evaluate("document.documentElement.scrollWidth <= innerWidth+1"))
     return checks
 
