@@ -1,0 +1,66 @@
+{
+  "batch": "DICT-TB024",
+  "tested_commit": "335aefc19bef2193ca3d8be883832240c6d1db6a",
+  "baseline": 1843,
+  "rows": 1871,
+  "added": 28,
+  "primary_observations": 18,
+  "indexed_primary_observations": 2,
+  "visual_gazette_observations": 12,
+  "law_groups": {
+    "ND1111/1972": 2,
+    "ND1146/1972": 2,
+    "ND1167/1972": 1,
+    "ND1170/1972": 2,
+    "ND1171/1972": 5
+  },
+  "checks": {
+    "baseline": true,
+    "prior_tb023_append": true,
+    "prior_tb023_embedded": true,
+    "unique": true,
+    "old_rows_unchanged": true,
+    "embedded_equal": true,
+    "source_projection": true,
+    "no_new_relations": true,
+    "related_resolved": true,
+    "watchlist_unverified": true,
+    "watchlist_projection": true,
+    "curated_display": true,
+    "routes_resolved": true,
+    "shortcut": true,
+    "html_ids_unique": true,
+    "browser_script_in_memory": true,
+    "law_groups": true,
+    "visual_group_rows": true,
+    "component_code_matches_local_execution": true
+  },
+  "chromium_component": {
+    "status": "PASS",
+    "checks": 28,
+    "viewports": [
+      360,
+      1280
+    ],
+    "code_fnv1a": "9a8621d7",
+    "code_length": 1396,
+    "scope": "Exact new law panel code, extracted and matched against committed HTML, tested with a small synthetic dataset representing the 12 grouped observations and two invalid/unclassified entries. This is not a full application test."
+  },
+  "prior_full_browser": {
+    "status": "NOT RUN",
+    "reason": "No authorized local checkout; git ls-remote failed DNS resolution. TB023 script also has a stale TB022 print marker; TB024 script corrects it."
+  },
+  "full_browser": {
+    "status": "NOT RUN",
+    "reason": "Private repository files available via connector but no complete local checkout transfer available in this runtime.",
+    "script": "tb024_browser_qa.py"
+  },
+  "limitations": [
+    "EIE accession 16448 rechecked; no pages 88–89; screenshot failed. Physical issue M C3216 catalogued, page 1 not retrieved. No purchase or archival contact made.",
+    "ERT direct item 8133 and player locator found; no video playback or transcription verified.",
+    "The new and previous sources do not confirm Soulis's identity or the ten ESAS offices. Conflicting expansions of ESAS and chronology retained. No merges.",
+    "Five gazette decrees visually inspected; no raw PDFs archived. CIA text indexed, screenshot redirected; NATO finding aid direct access failed and retrospective PDF screenshot unavailable.",
+    "No new original SOE/KYP/IDEA/EENA documents acquired; broad historical intake not exhaustive.",
+    "No paid runs triggered; only pilot branch writes."
+  ]
+}
