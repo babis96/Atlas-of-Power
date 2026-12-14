@@ -39,6 +39,10 @@ try:
         assert page.locator("#entity-profile a").count()>0
         page.get_by_text("Ανάλυση δικτύου",exact=True).click()
         page.get_by_text("Τοπικό δίκτυο",exact=True).wait_for()
+        assert page.locator("#entity-profile svg").count()==1
+        page.get_by_text("Ορισμός δικτύου Α",exact=True).click()
+        page.get_by_text("Σύγκριση με δίκτυο Α",exact=True).click()
+        assert page.get_by_text("Σύγκριση θεσμικών δικτύων",exact=True).count()==1
         assert page.get_by_label("Οντότητα προορισμού").locator("option").count()>0
         page.get_by_text("Εύρεση διαδρομής",exact=True).click()
         assert page.get_by_text("Στιγμιότυπο",exact=True).count()>0
@@ -94,6 +98,8 @@ try:
         claim.locator("select").nth(0).select_option(index=1)
         claim.locator("select").nth(1).select_option("uncertain")
         claim.get_by_text("Σύνδεση τεκμηρίου",exact=True).click()
+        page.click("#review-claims")
+        assert page.get_by_text("Δεν έχει συνδεθεί υποστηρικτικό τεκμήριο",exact=True).count()==1
         page.fill("#study-conclusion","Απαιτείται ανεξάρτητη διασταύρωση")
         page.click("#save-study")
         with page.expect_download() as dl:
@@ -111,6 +117,13 @@ try:
         page.locator("#project-import").set_input_files({"name":"project.json","mimeType":"application/json","buffer":json.dumps(project).encode()})
         page.wait_for_function("document.querySelector('#study-status').textContent.includes('Προστέθηκαν')")
         assert page.locator("#claims article").count()==1
+        page.click("#tab-discovery")
+        page.fill("#discover-text","Εθνική Τράπεζα")
+        page.select_option("#discover-scope","institution_nodes")
+        page.click("#discover-run")
+        page.wait_for_function("document.querySelector('#discover-stop').disabled && document.querySelectorAll('#discover-results article').length>0")
+        assert page.locator("#discover-results article").first.inner_text().find("Κοινές λέξεις")>=0
+        assert page.locator("#discover-results a").count()>0
         page.click("#tab-analysis")
         page.click("#add-slot")
         slots=page.locator("#slots > div")
