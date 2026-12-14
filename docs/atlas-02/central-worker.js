@@ -31,6 +31,10 @@ onmessage=async({data:m})=>{
     }catch(e){if(signal.aborted)break;failed++;send(m.id,"failure",{collection:c.id,message:String(e.message??e),searched,total,failed})}
    }
    send(m.id,"done",{searched,total,failed,stopped:signal.aborted});
+  }else if(m.type==="discover"){
+   const spec=AtlasResearch.discoverySpec(m.text,Atlas02.fold);let searched=0,failed=0,matched=0,best=[];
+   for(const c of m.collections){if(signal.aborted)break;try{const rows=Atlas02.adapt(c,await load(c,signal));if(rows.length!==c.count)throw Error("Count mismatch");const result=AtlasResearch.relatedRows(rows,spec,Atlas02,{...m.options,limit:10});best=AtlasResearch.mergeRelated(best,result.results,30);matched+=result.matched;searched++;send(m.id,"group",{collection:c.id,searched,failed,matched})}catch(e){if(signal.aborted)break;failed++;send(m.id,"failure",{collection:c.id,message:String(e.message??e),searched,failed,matched})}}
+   send(m.id,"discovery",{searched,failed,matched,stopped:signal.aborted,results:best,terms:spec.terms});
   }else if(m.type==="page"){
    const c=m.collection,rows=Atlas02.adapt(c,await load(c,signal));if(rows.length!==c.count)throw Error("Count mismatch");
    send(m.id,"page",{page:AtlasResearch.queryPage(rows,m.query,{...m.options,offset:m.offset,limit:20},Atlas02)});
