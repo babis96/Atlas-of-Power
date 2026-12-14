@@ -37,6 +37,14 @@ try:
         page.get_by_text("Καρτέλα οντότητας",exact=True).first.click()
         page.wait_for_function("document.querySelector('#entity-profile h2')!==null")
         assert page.locator("#entity-profile a").count()>0
+        page.get_by_text("Ανάλυση δικτύου",exact=True).click()
+        page.get_by_text("Τοπικό δίκτυο",exact=True).wait_for()
+        assert page.get_by_label("Οντότητα προορισμού").locator("option").count()>0
+        page.get_by_text("Εύρεση διαδρομής",exact=True).click()
+        assert page.get_by_text("Στιγμιότυπο",exact=True).count()>0
+        with page.expect_download() as dl:
+            page.get_by_text("Εξαγωγή δικτύου JSON").click()
+        assert dl.value.suggested_filename=="atlas-network.json"
         page.get_by_text("Κλείσιμο καρτέλας").click()
         page.get_by_text("Αποθήκευση τεκμηρίου",exact=True).first.click()
         page.click("#tab-evidence")
@@ -75,6 +83,34 @@ try:
         page.get_by_text("Επαναφορά ερωτήματος",exact=True).click()
         assert page.locator("#q").input_value()=="Εθνική"
         assert page.locator("#phrase").input_value()=="Εθνική Τράπεζα"
+        page.click("#tab-study")
+        page.fill("#study-title","Ιστορία τραπεζών")
+        page.fill("#study-question","Ερευνητικό ερώτημα δοκιμής")
+        page.fill("#study-method","Έλεγχος τεκμηρίων")
+        page.click("#add-claim")
+        claim=page.locator("#claims article").first
+        claim.locator("textarea").nth(0).fill("Υπόθεση προς εξέταση")
+        claim.locator("textarea").nth(1).fill("Δεν αποδεικνύεται αιτιότητα")
+        claim.locator("select").nth(0).select_option(index=1)
+        claim.locator("select").nth(1).select_option("uncertain")
+        claim.get_by_text("Σύνδεση τεκμηρίου",exact=True).click()
+        page.fill("#study-conclusion","Απαιτείται ανεξάρτητη διασταύρωση")
+        page.click("#save-study")
+        with page.expect_download() as dl:
+            page.click("#study-export")
+        report=pathlib.Path(dl.value.path()).read_text()
+        assert "Ιστορία τραπεζών" in report and "Στιγμιότυπο:" in report and "uncertain" in report
+        with page.expect_download() as dl:
+            page.click("#project-export")
+        project=json.loads(pathlib.Path(dl.value.path()).read_text())
+        assert project["schema"]==4 and len(project["study"]["claims"][0]["links"])==1
+        page.reload()
+        page.wait_for_function("!document.querySelector('#search-btn').disabled")
+        page.click("#tab-study")
+        assert page.locator("#study-title").input_value()=="Ιστορία τραπεζών"
+        page.locator("#project-import").set_input_files({"name":"project.json","mimeType":"application/json","buffer":json.dumps(project).encode()})
+        page.wait_for_function("document.querySelector('#study-status').textContent.includes('Προστέθηκαν')")
+        assert page.locator("#claims article").count()==1
         page.click("#tab-analysis")
         page.click("#add-slot")
         slots=page.locator("#slots > div")
