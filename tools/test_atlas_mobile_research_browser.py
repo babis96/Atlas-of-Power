@@ -44,6 +44,37 @@ try:
         with page.expect_download() as dl:
             page.click("#export-evidence")
         assert dl.value.suggested_filename=="atlas-evidence.json"
+        # Notebook annotations and saved-query persistence in the real central UI.
+        card=page.locator("#evidence-list article").first
+        card.get_by_label("Φάκελος",exact=True).fill("Τράπεζες")
+        card.get_by_label("Σημείωση",exact=True).fill("Ερευνητική σημείωση")
+        card.get_by_text("Αποθήκευση σημείωσης",exact=True).click()
+        assert page.locator("#evidence-list textarea").first.input_value()=="Ερευνητική σημείωση"
+        page.select_option("#folder-filter","Τράπεζες")
+        assert page.locator("#evidence-list article").count()==1
+        page.click("#tab-search")
+        # Stub the naming prompt for deterministic automated testing.
+        page.evaluate("window.prompt=()=> 'Τράπεζες — σύνθετο ερώτημα'")
+        page.click("#save-query")
+        page.click("#tab-evidence")
+        assert page.get_by_text("Τράπεζες — σύνθετο ερώτημα",exact=True).count()==1
+        with page.expect_download() as nb:
+            page.click("#export-evidence")
+        import json
+        archive=json.loads(pathlib.Path(nb.value.path()).read_text())
+        assert archive["schema"]==3
+        assert archive["records"][0]["annotation"]["note"]=="Ερευνητική σημείωση"
+        assert archive["queries"][0]["phrase"]=="Εθνική Τράπεζα"
+        page.locator("#import-notebook").set_input_files({"name":"archive.json","mimeType":"application/json","buffer":json.dumps(archive).encode()})
+        page.wait_for_function("document.querySelector('#evidence-info').textContent.includes('παραλείφθηκαν 1')")
+        assert page.locator("#evidence-list article").count()==1
+        page.reload()
+        page.wait_for_function("!document.querySelector('#search-btn').disabled")
+        page.click("#tab-evidence")
+        assert page.locator("#evidence-list textarea").first.input_value()=="Ερευνητική σημείωση"
+        page.get_by_text("Επαναφορά ερωτήματος",exact=True).click()
+        assert page.locator("#q").input_value()=="Εθνική"
+        assert page.locator("#phrase").input_value()=="Εθνική Τράπεζα"
         page.click("#tab-analysis")
         page.click("#add-slot")
         slots=page.locator("#slots > div")
