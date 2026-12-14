@@ -26,3 +26,24 @@ const aligned=B.alignMany(series,1950,1952);assert.equal(aligned.length,3);asser
 assert.throws(()=>B.alignMany(Array(7).fill(series[0]),1950,1952));
 const page=read("central-workspace.html").toString("utf8");new vm.Script([...page.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1]);
 console.log("PASS structured query, source-local entity profiles across 3 adapters, evidence integrity, multivariate alignment and statistics");
+
+const note=R.putNote(R.readNotes(null),exact[0],"  Τράπεζες  ","Αρχική σημείωση");
+assert.equal(note.folders[0],"Τράπεζες");
+assert.equal(note.entries[R.noteKey(exact[0])].note,"Αρχική σημείωση");
+const queries=R.addQuery([],{name:"Τράπεζες 1940–1974",q:"Εθνική",scope:"institution_nodes",from:"1940",to:"1974",includeUndated:true});
+assert.throws(()=>R.addQuery(queries,queries[0]));
+assert.equal(R.cleanQuery({name:"x",q:"x",scope:"*",from:"2000",to:"1900"}),null);
+const archive=R.exportNotebook([exact[0]],note,queries);
+assert.equal(archive.schema,3);assert.equal(archive.records[0].annotation.note,"Αρχική σημείωση");
+const restored=R.mergeNotebook([],R.readNotes(null),[],JSON.stringify(archive));
+assert.equal(restored.added,1);assert.equal(restored.queryAdded,1);assert.deepEqual(restored.queries,queries);
+assert.deepEqual(restored.notes,note);
+const incoming={schema:2,records:[{...exact[0],annotation:{folder:"Διαφορετικός",note:"Όχι αντικατάσταση"}}, {...exact[1],annotation:{folder:"Άλλος",note:"Νέα σημείωση"}},{...exact[1],source:"javascript:1"}]};
+const merged=R.mergeNotebook(restored.rows,restored.notes,restored.queries,JSON.stringify(incoming));
+assert.equal(merged.added,1);assert.equal(merged.skipped,2);
+assert.equal(merged.notes.entries[R.noteKey(exact[0])].note,"Αρχική σημείωση");
+assert.equal(merged.notes.entries[R.noteKey(exact[1])].note,"Νέα σημείωση");
+assert.equal(merged.rows.length,2);
+assert.throws(()=>R.mergeNotebook([],{},[],"{}"));
+assert.equal(R.mergeNotebook([],{},[],JSON.stringify({schema:1,records:[exact[0]]})).added,1);
+console.log("PASS research notebook schema 3, legacy migration, non-destructive merge, saved query validation and note provenance");
