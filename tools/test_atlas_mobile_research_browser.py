@@ -138,9 +138,12 @@ try:
         page.wait_for_function("document.querySelector('#cache-status').textContent.includes('αποδεσμεύτηκε')")
         # Save a synthetic test-only second record under a distinct collection, to exercise the proposal workflow.
         additional={**project["notebook"]["records"][0],"id":"test-only:bank","collection":"test-only","label":"Bank","year":1960}
+        # The copied record carries an annotation; explicitly make this fixture unfiled.
+        additional.pop("annotation",None)
         page.click("#tab-evidence")
         page.locator("#import-notebook").set_input_files({"name":"fixture.json","mimeType":"application/json","buffer":json.dumps({"schema":1,"records":[additional]}).encode()})
         page.wait_for_function("document.querySelector('#evidence-info').textContent.includes('Προστέθηκαν 1')")
+        assert page.locator("#evidence-list article").count()==2
         page.click("#organize-preview")
         page.get_by_text("Εφαρμογή προτεινόμενων φακέλων",exact=True).click()
         assert "Ταξινομήθηκαν 1" in page.locator("#organization-results").inner_text()
