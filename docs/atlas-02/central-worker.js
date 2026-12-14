@@ -2,7 +2,7 @@
 "use strict";
 importScripts("central-search-core.js","central-analysis.js","research-core.js");
 const PIN="003a675b1f57ab6bbfd55c1650d88e2cff73495d",RAW="https://raw.githubusercontent.com/babis96/Atlas-of-Power/"+PIN+"/docs/";
-let task=null;
+let task=null,cache=null;
 async function load(c,signal){
  if(!/^[A-Za-z0-9_./-]+$/.test(c.path)||c.path.startsWith("/")||c.path.split("/").includes("..")||!/^[a-f0-9]{40}$/.test(c.blob))throw Error("Invalid snapshot descriptor");
  let r;
@@ -16,6 +16,15 @@ async function load(c,signal){
  if(hash!==c.blob)throw Error("Snapshot hash mismatch");
  return Atlas02.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes),c.adapter);
 }
+async function loadRows(c,signal,retain=false){
+ const key=JSON.stringify([c.id,c.blob,c.adapter,c.commit,c.origin_path,c.path,c.count]);
+ if(cache?.key===key)return cache;
+ cache=null;
+ const rows=Atlas02.adapt(c,await load(c,signal));if(rows.length!==c.count)throw Error("Count mismatch");
+ const result={key,rows,index:null};
+ if(retain&&rows.length<=10000){const index=Atlas02.prepareSearch(rows,2000000);if(index){result.index=index;cache=result}}
+ return result;
+}
 function send(id,type,value){postMessage({id,type,...value})}
 onmessage=async({data:m})=>{
  if(m.type==="stop"){if(task?.id===m.id)task.controller.abort();return}
@@ -25,19 +34,20 @@ onmessage=async({data:m})=>{
   if(m.type==="scan"){
    let searched=0,total=0,failed=0;
    for(const c of m.collections){if(signal.aborted)break;
-    try{const rows=Atlas02.adapt(c,await load(c,signal));if(rows.length!==c.count)throw Error("Count mismatch");
-     const page=AtlasResearch.queryPage(rows,m.query,{...m.options,offset:0,limit:3},Atlas02);
+    try{const {rows,index}=await loadRows(c,signal,m.collections.length===1);
+     const page=AtlasResearch.queryPage(rows,m.query,{...m.options,offset:0,limit:3},Atlas02,index);
      searched++;total+=page.total;send(m.id,"group",{collection:c.id,page,searched,total,failed});
     }catch(e){if(signal.aborted)break;failed++;send(m.id,"failure",{collection:c.id,message:String(e.message??e),searched,total,failed})}
    }
    send(m.id,"done",{searched,total,failed,stopped:signal.aborted});
   }else if(m.type==="discover"){
-   const conceptual=m.options?.mode==="concept",spec=conceptual?AtlasResearch.conceptSpec(m.text,Atlas02.fold):AtlasResearch.discoverySpec(m.text,Atlas02.fold);let searched=0,failed=0,matched=0,best=[];
-   for(const c of m.collections){if(signal.aborted)break;try{const rows=Atlas02.adapt(c,await load(c,signal));if(rows.length!==c.count)throw Error("Count mismatch");const result=(conceptual?AtlasResearch.conceptRows:AtlasResearch.relatedRows)(rows,spec,Atlas02,{...m.options,limit:10});best=AtlasResearch.mergeRelated(best,result.results,30);matched+=result.matched;searched++;send(m.id,"group",{collection:c.id,searched,failed,matched})}catch(e){if(signal.aborted)break;failed++;send(m.id,"failure",{collection:c.id,message:String(e.message??e),searched,failed,matched})}}
+   const conceptual=["concept","semantic"].includes(m.options?.mode),spec=conceptual?AtlasResearch.conceptSpec(m.text,Atlas02.fold):AtlasResearch.discoverySpec(m.text,Atlas02.fold);let searched=0,failed=0,matched=0,best=[];
+   for(const c of m.collections){if(signal.aborted)break;try{const {rows}=await loadRows(c,signal,m.collections.length===1);const result=(m.options?.mode==="semantic"?AtlasResearch.semanticRows:conceptual?AtlasResearch.conceptRows:AtlasResearch.relatedRows)(rows,spec,Atlas02,{...m.options,limit:10});best=AtlasResearch.mergeRelated(best,result.results,30);matched+=result.matched;searched++;send(m.id,"group",{collection:c.id,searched,failed,matched})}catch(e){if(signal.aborted)break;failed++;send(m.id,"failure",{collection:c.id,message:String(e.message??e),searched,failed,matched})}}
    send(m.id,"discovery",{searched,failed,matched,stopped:signal.aborted,results:best,terms:spec.terms,concepts:spec.concepts??[]});
   }else if(m.type==="page"){
-   const c=m.collection,rows=Atlas02.adapt(c,await load(c,signal));if(rows.length!==c.count)throw Error("Count mismatch");
-   send(m.id,"page",{page:AtlasResearch.queryPage(rows,m.query,{...m.options,offset:m.offset,limit:20},Atlas02)});
+   const c=m.collection,{rows,index}=await loadRows(c,signal,true);
+   send(m.id,"page",{page:AtlasResearch.queryPage(rows,m.query,{...m.options,offset:m.offset,limit:20},Atlas02,index)});
+  }else if(m.type==="clear-cache"){cache=null;send(m.id,"cache-cleared",{});
   }else if(m.type==="network"){
    const d=await load(m.collection,signal);send(m.id,"network",{network:AtlasResearch.networkWalk(m.collection,d,m.entityId,m.origin,m.depth,m.limit)});
   }else if(m.type==="entity"){
