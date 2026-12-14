@@ -17,7 +17,7 @@ Download the `Atlas-Mobile-Portable` artifact from a successful Atlas mobile QA 
 - Source audit checks supplied metadata, not primary-source content or source independence.
 - Date alignment does not identify events, impute values, or establish causal relationships.
 - The corpus remains the registered immutable 408-collection snapshot (591,238 index records).
-- TB108–157 are grouped implementation milestones, not 30 independently certified runs.
+- TB108–157 are grouped implementation milestones, not 50 independently certified runs.
 - The release is gated by CI; no main-branch change, hosting configuration change or paid API was introduced.
 
 ## TB108–157 additions
