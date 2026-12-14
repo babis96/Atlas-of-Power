@@ -129,11 +129,25 @@ try:
         page.click("#discover-run")
         page.wait_for_function("document.querySelector('#discover-stop').disabled && document.querySelectorAll('#discover-results article').length>0")
         assert "Έννοιες:" in page.locator("#discover-results article").first.inner_text()
+        page.select_option("#discover-mode","semantic")
+        page.check("#discover-strict")
+        page.click("#discover-run")
+        page.wait_for_function("document.querySelector('#discover-stop').disabled && document.querySelectorAll('#discover-results article').length>0")
+        assert "Κάλυψη εννοιών 1/1" in page.locator("#discover-results article").first.inner_text()
+        page.click("#clear-cache")
+        page.wait_for_function("document.querySelector('#cache-status').textContent.includes('αποδεσμεύτηκε')")
         # Save a synthetic test-only second record under a distinct collection, to exercise the proposal workflow.
         additional={**project["notebook"]["records"][0],"id":"test-only:bank","collection":"test-only","label":"Bank","year":1960}
         page.click("#tab-evidence")
         page.locator("#import-notebook").set_input_files({"name":"fixture.json","mimeType":"application/json","buffer":json.dumps({"schema":1,"records":[additional]}).encode()})
         page.wait_for_function("document.querySelector('#evidence-info').textContent.includes('Προστέθηκαν 1')")
+        page.click("#organize-preview")
+        page.get_by_text("Εφαρμογή προτεινόμενων φακέλων",exact=True).click()
+        assert "Ταξινομήθηκαν 1" in page.locator("#organization-results").inner_text()
+        page.click("#cluster-sources")
+        assert page.locator("#cluster-results article").count()>=1
+        page.click("#overview-refresh")
+        assert "2 τεκμήρια" in page.locator("#overview-text").inner_text()
         page.click("#audit-evidence")
         assert page.get_by_text("Έλεγχος πληρότητας τεκμηρίωσης",exact=True).count()==1
         with page.expect_download() as dl:
