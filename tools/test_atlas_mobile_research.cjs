@@ -91,3 +91,24 @@ const nc=R.compareNetworks(network,network);assert.ok(nc.sameNamespace);assert.e
 assert.equal(R.compareNetworks(network,{...network,origin:"different"}).sharedNodes,null);
 const layout=R.networkLayout(network,3);assert.ok(layout.nodes.length<=3);assert.ok(layout.edges.every(e=>layout.nodes.some(n=>n.id===e.subject)&&layout.nodes.some(n=>n.id===e.object)));
 console.log("PASS explainable discovery, exclusion, period bounds, claim review, comparable-value candidates, exact network comparison and bounded layout");
+
+const multilingual=R.conceptSpec("banca e debito pubblico",A.fold);
+assert.ok(multilingual.concepts.includes("banking"));assert.ok(multilingual.concepts.includes("public_debt"));
+const conceptFixture=[{...exact[0],label:"Εθνική Τράπεζα",detail:"",keywords:""},{...exact[1],label:"Banque nationale",detail:"",keywords:""},{...exact[0],id:"unrelated",label:"bankruptcy",detail:"",keywords:""}];
+const cross=R.conceptRows(conceptFixture,R.conceptSpec("banca",A.fold),A,{limit:10});
+assert.equal(cross.matched,2);assert.ok(cross.results.every(x=>x.conceptHits.some(c=>c.id==="banking")));
+assert.equal(R.conceptRows(conceptFixture,R.conceptSpec("banca",A.fold),A,{excluded:[R.evidenceKey(exact[0])]}).matched,1);
+assert.ok(R.conceptSpec("Schulden und Arbeitslosigkeit",A.fold).concepts.includes("unemployment"));
+assert.ok(R.conceptSpec("chômage",A.fold).concepts.includes("unemployment"));
+assert.ok(R.auditSource({source:"https://example.org/a",origin:"https://example.org/a",status:"reported"}).flags.includes("snapshot_only"));
+assert.ok(R.auditSource({}).flags.includes("missing_source"));
+const audit=R.auditEvidence(exact);assert.equal(audit.records,exact.length);assert.equal(audit.audits.length,exact.length);
+const contextRows=[{...exact[0],year:1950},{...exact[1],year:1951},{...exact[0],id:"undated",year:null}];
+const context=R.temporalContext(series,contextRows,1950,1952);assert.equal(context.rows.length,2);assert.equal(context.undated.length,1);assert.equal(context.rows[0].observations[2],null);assert.equal(context.rows[1].observations[2].value,0);
+const proposalRows=[{...exact[0],collection:"a",label:"Εθνική Τράπεζα",year:1950},{...exact[1],collection:"b",label:"National Bank",year:1960}];
+const proposals=R.proposeHypotheses(proposalRows,{},A.fold);
+assert.ok(proposals.some(p=>p.kind==="temporal_comparison"));assert.ok(proposals.every(p=>p.links.every(l=>l.role==="context"&&proposalRows.some(r=>R.evidenceKey(r)===l.key))));
+assert.equal(R.proposeHypotheses([],{},A.fold).length,0);
+assert.ok(R.proposeHypotheses(exact,ss,A.fold).some(p=>p.kind==="opposing_assessment"));
+assert.equal(R.CONCEPTS.length,24);
+console.log("PASS multilingual controlled concepts, exact boundaries, provenance audit, temporal context and grounded research question templates");
