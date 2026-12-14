@@ -124,6 +124,25 @@ try:
         page.wait_for_function("document.querySelector('#discover-stop').disabled && document.querySelectorAll('#discover-results article').length>0")
         assert page.locator("#discover-results article").first.inner_text().find("Κοινές λέξεις")>=0
         assert page.locator("#discover-results a").count()>0
+        page.fill("#discover-text","banca")
+        page.select_option("#discover-mode","concept")
+        page.click("#discover-run")
+        page.wait_for_function("document.querySelector('#discover-stop').disabled && document.querySelectorAll('#discover-results article').length>0")
+        assert "Έννοιες:" in page.locator("#discover-results article").first.inner_text()
+        # Save a synthetic test-only second record under a distinct collection, to exercise the proposal workflow.
+        additional={**project["notebook"]["records"][0],"id":"test-only:bank","collection":"test-only","label":"Bank","year":1960}
+        page.click("#tab-evidence")
+        page.locator("#import-notebook").set_input_files({"name":"fixture.json","mimeType":"application/json","buffer":json.dumps({"schema":1,"records":[additional]}).encode()})
+        page.wait_for_function("document.querySelector('#evidence-info').textContent.includes('Προστέθηκαν 1')")
+        page.click("#audit-evidence")
+        assert page.get_by_text("Έλεγχος πληρότητας τεκμηρίωσης",exact=True).count()==1
+        with page.expect_download() as dl:
+            page.get_by_text("Εξαγωγή ελέγχου JSON",exact=True).click()
+        assert json.loads(pathlib.Path(dl.value.path()).read_text())["records"]==2
+        page.click("#tab-study")
+        page.click("#propose-hypotheses")
+        page.get_by_text("Προσθήκη ως υπόθεση εργασίας",exact=True).first.click()
+        assert page.locator("#claims article").count()==2
         page.click("#tab-analysis")
         page.click("#add-slot")
         slots=page.locator("#slots > div")
@@ -139,9 +158,16 @@ try:
         page.click("#compare")
         assert page.locator("#comparison svg").count()==3
         assert page.locator("#comparison table th").count()==4
+        assert page.get_by_text("Θεσμικά τεκμήρια και οικονομικό πλαίσιο",exact=True).count()==1
+        with page.expect_download() as dl:
+            page.get_by_text("Εξαγωγή κοινού χρονολογίου",exact=True).click()
+        timeline=json.loads(pathlib.Path(dl.value.path()).read_text())
+        assert any(r["year"]==1960 for r in timeline["rows"])
         with page.expect_download() as dl:
             page.get_by_text("Εξαγωγή ανάλυσης JSON").click()
         assert dl.value.suggested_filename=="atlas-analysis.json"
+        page.get_by_text("Έλεγχος αποκλίσεων",exact=True).click()
+        assert page.get_by_text("Απαιτούνται δύο διαφορετικές σειρές",exact=False).count()==1
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert not errors,errors
         # The delivered file has no external script dependencies. Only the data endpoint is substituted for test.
