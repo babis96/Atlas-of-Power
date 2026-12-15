@@ -1,0 +1,136 @@
+{
+  "scope": "Historical Greek EIB approval list for 1964 and 1967, plus retrospective reconciliation to 1974. Extracted official PDF text, not visual certification: full PDF/page rendering unavailable for these reports. No claim of signed contracts or actual cash flows.",
+  "sources": [
+    {
+      "id": "ar1964",
+      "url": "https://www.eib.org/files/publications/general/reports/ar1964en.pdf#page=49",
+      "printed_pages": [
+        47,
+        49,
+        53
+      ],
+      "visual_verified": false
+    },
+    {
+      "id": "ar1967",
+      "url": "https://www.eib.org/files/publications/general/reports/ar1967en.pdf#page=94",
+      "printed_pages": [
+        31,
+        32,
+        92,
+        94,
+        96,
+        107
+      ],
+      "visual_verified": false
+    },
+    {
+      "id": "ar1974",
+      "url": "https://www.eib.org/files/publications/general/reports/ar1974en.pdf#page=41",
+      "printed_pages": [
+        39,
+        67
+      ],
+      "visual_verified": false
+    }
+  ],
+  "currency": "historical units of account",
+  "columns": [
+    "approval_year",
+    "promoter",
+    "project",
+    "approved_ua",
+    "sector",
+    "source"
+  ],
+  "rows": [
+    [
+      1964,
+      "Ministries of Agriculture and Public Works",
+      "Salonika plain irrigation",
+      10300000,
+      "agriculture",
+      "ar1964"
+    ],
+    [
+      1964,
+      "Titan Cement SA",
+      "Eleusis cement plant extension",
+      1500000,
+      "construction materials",
+      "ar1964"
+    ],
+    [
+      1964,
+      "Industries Chimiques du Nord de la Grèce",
+      "nitrophosphate fertilizer works near Salonika",
+      2000000,
+      "chemicals",
+      "ar1964"
+    ],
+    [
+      1967,
+      "Ministries of Agriculture and Public Works",
+      "Pinios plain irrigation (Peloponnese)",
+      15000000,
+      "agriculture",
+      "ar1967"
+    ]
+  ],
+  "prior_records": [
+    "data/source-research/eib-1963-greece-five-infrastructure-projects-tb2021.json",
+    "data/source-research/eib-greece-titan-sicng-hellenic-cement-1965-1966-tb1922.json",
+    "data/source-research/eib-1965-1966-greek-projects-and-balances-tb1974.json"
+  ],
+  "dedup_note": "Titan and SICNG approved 1964 and signed 1965; same loans, not additive. 1965 report shows cumulative approvals unchanged at eight projects, 36.8m ua.",
+  "reconciliation": {
+    "approval_vintage_years": [
+      1963,
+      1964,
+      1965,
+      1966,
+      1967
+    ],
+    "new_projects": [
+      5,
+      3,
+      0,
+      6,
+      1
+    ],
+    "new_approvals_ua": [
+      23000000,
+      13800000,
+      0,
+      17400000,
+      15000000
+    ],
+    "computed_total": 69200000,
+    "reported_1967_aggregate": 68900000,
+    "reported_1974_aggregate": 69200000,
+    "delta_1967_vs_reconstructed": 300000,
+    "explanation": null,
+    "report_1967_year_end_effective_loans": {
+      "paid_outstanding": 48163045,
+      "undisbursed": 20072050,
+      "total": 68235095
+    },
+    "report_1974_sector_totals": {
+      "agriculture": 30300000,
+      "energy": 6000000,
+      "transport": 17000000,
+      "industry": 15900000
+    },
+    "protocol_expiry": "1967-10-31",
+    "protocol_reactivation": "1974-12",
+    "no_new_loans_between_expiry_and_reactivation_reported": true
+  },
+  "qa": {
+    "raw_pdf_archived": false,
+    "visual_verification": "failed on 1964; 1967 and 1974 full PDF inaccessible",
+    "total_projects": 15,
+    "reconstructed_sum": 69200000,
+    "source_vintage_conflict_preserved": true,
+    "full_contracts_retrieved": 0
+  }
+}
