@@ -1,0 +1,52 @@
+name: Population Eleni corpus QA
+on:
+  push:
+    branches: [atlas-population-discovery-20261216]
+    paths: ['.github/workflows/population-eleni-qa.yml', 'tools/population_eleni.py']
+permissions:
+  contents: read
+jobs:
+  integration:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/atlas-population-discovery-20261216'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Checkout exact commit
+        run: |
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Offline speaker extraction QA
+        run: |
+          python3 -m py_compile tools/population_eleni.py
+          python3 tools/population_eleni.py --self-test
+      - name: Install open source parquet reader
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check --no-cache-dir 'pyarrow==20.0.0'
+      - name: Retrieve and process one pinned decade
+        run: |
+          timeout 240 "$RUNNER_TEMP/venv/bin/python" tools/population_eleni.py --decade 1860 --cache "$RUNNER_TEMP/eleni-cache" --out "$RUNNER_TEMP/eleni/mentions.jsonl"
+      - name: Validate anchored historical mentions
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib,re
+          base=pathlib.Path(os.environ['RUNNER_TEMP'])
+          p=base/'eleni'
+          report=json.loads((p/'mentions.report.json').read_text())
+          seen=set()
+          names=set()
+          for line in (p/'mentions.jsonl').open():
+              r=json.loads(line)
+              assert r['id'] not in seen and r['status']=='unresolved_mention'
+              assert r['license']=='CC-BY-4.0' and r['dataset_version']=='v1.2'
+              assert re.fullmatch(r'https://eleni\.ekke\.gr/\d{4}\.\d{2}\.\d{2}(?:~\d+)?/\d+(?:\.\d+)?',r['source'])
+              seen.add(r['id']); names.add(r['search_key'])
+          assert len(seen)==report['mentions'] and len(names)==report['distinct_name_keys_not_identities'] and len(seen)>0
+          for item in report['files']:
+              f=base/'eleni-cache'/item['file']
+              with f.open('rb') as stream: assert hashlib.file_digest(stream,'sha256').hexdigest()==item['sha256']
+          print(json.dumps(report,ensure_ascii=False))
+          PY
