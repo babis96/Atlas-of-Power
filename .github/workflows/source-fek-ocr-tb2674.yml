@@ -1,0 +1,89 @@
+name: Sources TB2674 FEK page anchored OCR
+on:
+  push:
+    branches: [atlas-source-research-20261214]
+    paths: ['.github/workflows/source-fek-ocr-tb2674.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/atlas-source-research-20261214'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - name: Checkout exact branch commit
+        run: |
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Install OCR utilities
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-ell tesseract-ocr-grc poppler-utils
+      - name: OCR SHA-verified gazette originals
+        run: |
+          python3 - <<'PY'
+          import concurrent.futures,csv,gzip,hashlib,io,json,os,pathlib,subprocess,tempfile
+          os.environ["OMP_THREAD_LIMIT"]="1"
+          base=pathlib.Path("data/source-research/primary-fek-tb2673")
+          out=pathlib.Path("data/source-research/primary-fek-ocr-tb2674")
+          out.mkdir(parents=True,exist_ok=True)
+          report=json.loads((base/"report.json").read_text())
+          def sha(x):return hashlib.sha256(x).hexdigest()
+          tasks=[]
+          for t in report["targets"]:
+              if t["status"]!="retrieved":continue
+              pdf=pathlib.Path(t["path"])
+              assert sha(pdf.read_bytes())==t["sha256"]
+              tasks.extend((t,page) for page in range(1,t["pages"]+1))
+          def ocr(task):
+              t,p=task; digest=t["sha256"]; rec={"issue":t["issue"],"source":t["source"],"sha256":digest,"pdf_page":p}
+              try:
+                  with tempfile.TemporaryDirectory() as td:
+                      pre=str(pathlib.Path(td)/"page")
+                      subprocess.run(["pdftoppm","-f",str(p),"-l",str(p),"-r","300","-gray","-png","-singlefile",t["path"],pre],check=True,timeout=30,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                      raw=subprocess.check_output(["tesseract",pre+".png","stdout","-l","ell+grc","--psm","3","tsv"],timeout=80,stderr=subprocess.DEVNULL)
+                  groups={}
+                  for w in csv.DictReader(io.StringIO(raw.decode("utf-8","replace")),delimiter="\t"):
+                      if w.get("level")!="5" or not w.get("text","").strip():continue
+                      groups.setdefault((w["block_num"],w["par_num"],w["line_num"]),[]).append(w)
+                  lines=[]
+                  for k,words in groups.items():
+                      text=" ".join(w["text"] for w in words)
+                      if not text.strip():continue
+                      conf=[float(w["conf"]) for w in words if float(w["conf"])>=0]
+                      key=f"{digest}:{p}:{':'.join(k)}"
+                      lines.append({**rec,"id":sha(key.encode()),"line":list(k),"text":text,"ocr_confidence":round(sum(conf)/len(conf),2) if conf else None,"status":"unreviewed_ocr"})
+                  if not lines: raise ValueError("no text lines")
+                  f=out/f"{digest}-p{p:03}.tsv.gz"; f.write_bytes(gzip.compress(raw,mtime=0))
+                  rec.update(status="OCR_RETRIEVED",lines=len(lines),tsv=str(f),tsv_sha256=sha(raw))
+                  return rec,lines
+              except Exception as e: return {**rec,"status":"OCR_ERROR","error":str(e)},[]
+          with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool: result=list(pool.map(ocr,tasks))
+          all_lines=[x for _,lines in result for x in lines]
+          assert len({x["id"] for x in all_lines})==len(all_lines)
+          raw="".join(json.dumps(x,ensure_ascii=False)+"\n" for x in all_lines).encode()
+          (out/"lines.jsonl.gz").write_bytes(gzip.compress(raw,mtime=0))
+          r={"tb":2674,"source_batch":2673,"expected_pages":len(tasks),"ocr_pages":sum(a["status"]=="OCR_RETRIEVED" for a,_ in result),"lines":len(all_lines),"raw_lines_sha256":sha(raw),"pages":[a for a,_ in result],"qa":"PASS_STRUCTURE_ONLY" if all_lines else "FAIL","scope":"SHA-verified originals, per-page Tesseract TSV and unique anchored line IDs. Unreviewed OCR, not legal facts or verified names; no new PDF is counted."}
+          (out/"report.json").write_text(json.dumps(r,ensure_ascii=False,indent=2),encoding="utf-8")
+          print(json.dumps({k:r[k] for k in ("expected_pages","ocr_pages","lines","qa")}))
+          if not all_lines:raise SystemExit("No OCR")
+          PY
+      - name: Publish only to source branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          branch=atlas-source-research-20261214
+          test "$GITHUB_REF" = "refs/heads/$branch"
+          test "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$GITHUB_SHA"
+          git add -- data/source-research/primary-fek-ocr-tb2674
+          git diff --cached --stat
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "Atlas Source QA"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -m "ATLAS SOURCES TB2674: persist page anchored OCR of archived FEK scans"
+          header=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          git -c "http.extraHeader=Authorization: Basic $header" push origin "HEAD:refs/heads/$branch"
+          git rev-parse HEAD
