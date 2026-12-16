@@ -1,4 +1,5 @@
 """Read-only inventory and independently restorable SQLite backups of an Atlas installation."""
+from contextlib import closing
 import argparse
 import hashlib
 import json
@@ -44,7 +45,7 @@ def inspect(source, destination):
         src.execute('PRAGMA query_only=ON')
         src.execute('BEGIN')
         src.execute('SELECT count(*) FROM sqlite_master').fetchone()
-        with sqlite3.connect(destination) as backup:
+        with closing(sqlite3.connect(destination)) as backup:
             src.backup(backup,pages=1024)
         expected = inventory(src)
     finally:
@@ -83,7 +84,7 @@ def run(root,output):
     try:
         if report['free_bytes']<sum(sizes)+max(sizes)+512*1024**2:
             raise OSError('Insufficient space for backup and staging restore')
-        with sqlite3.connect(':memory:') as db:
+        with closing(sqlite3.connect(':memory:')) as db:
             db.execute('CREATE VIRTUAL TABLE probe USING fts5(body)')
         report['fts5']=True
         for p in [*root.glob('*.py'),*root.glob('*.ps1'),*(root/'web').rglob('*')]:
@@ -112,3 +113,4 @@ if __name__=='__main__':
     parser.add_argument('output',type=Path)
     args=parser.parse_args()
     run(args.root.resolve(),args.output.resolve())
+
