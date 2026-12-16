@@ -1,0 +1,42 @@
+{
+  "source": "Wikidata Query Service",
+  "license": "CC0-1.0",
+  "queries": [
+    {
+      "query_name": "person-1800-1860",
+      "query": "SELECT DISTINCT ?item ?label WHERE {\n?item wdt:P31 wd:Q5; wdt:P27 wd:Q41; wdt:P569 ?born; wdt:P570 ?died; rdfs:label ?label .\nFILTER(?born >= \"1800-01-01T00:00:00Z\"^^xsd:dateTime && ?born < \"1860-01-01T00:00:00Z\"^^xsd:dateTime && ?died < \"2000-01-01T00:00:00Z\"^^xsd:dateTime && LANG(?label)=\"el\")\n} ORDER BY ?item LIMIT 1000",
+      "status": "retrieved",
+      "rows": 1000,
+      "sha256": "5aec3318cd50f6e74ad576dcbb3a77a4c5513d57b57dac00ecdea3a60a147974",
+      "bytes": 259049
+    },
+    {
+      "query_name": "person-1860-1890",
+      "query": "SELECT DISTINCT ?item ?label WHERE {\n?item wdt:P31 wd:Q5; wdt:P27 wd:Q41; wdt:P569 ?born; wdt:P570 ?died; rdfs:label ?label .\nFILTER(?born >= \"1860-01-01T00:00:00Z\"^^xsd:dateTime && ?born < \"1890-01-01T00:00:00Z\"^^xsd:dateTime && ?died < \"2000-01-01T00:00:00Z\"^^xsd:dateTime && LANG(?label)=\"el\")\n} ORDER BY ?item LIMIT 1000",
+      "status": "retrieved",
+      "rows": 1000,
+      "sha256": "645f3504c569af110585e2098f2f211650c765761cf5ade0aa995755aa5913ce",
+      "bytes": 258205
+    },
+    {
+      "query_name": "person-1890-1911",
+      "query": "SELECT DISTINCT ?item ?label WHERE {\n?item wdt:P31 wd:Q5; wdt:P27 wd:Q41; wdt:P569 ?born; wdt:P570 ?died; rdfs:label ?label .\nFILTER(?born >= \"1890-01-01T00:00:00Z\"^^xsd:dateTime && ?born < \"1911-01-01T00:00:00Z\"^^xsd:dateTime && ?died < \"2000-01-01T00:00:00Z\"^^xsd:dateTime && LANG(?label)=\"el\")\n} ORDER BY ?item LIMIT 1000",
+      "status": "retrieved",
+      "rows": 1000,
+      "sha256": "7c8b950b67755a7bf59e2da6d0bf99ab8d38a37f4c0e44b6975c2696dd32ab1b",
+      "bytes": 257509
+    },
+    {
+      "query_name": "organization-1800-1974",
+      "query": "SELECT DISTINCT ?item ?label WHERE {\nVALUES ?class { wd:Q783794 wd:Q4830453 wd:Q22687 wd:Q3918 wd:Q43229 }\n?item wdt:P31 ?class; wdt:P17 wd:Q41; wdt:P571 ?start; rdfs:label ?label .\nFILTER(?start >= \"1800-01-01T00:00:00Z\"^^xsd:dateTime && ?start < \"1975-01-01T00:00:00Z\"^^xsd:dateTime && LANG(?label)=\"el\")\n} ORDER BY ?item LIMIT 1500",
+      "status": "unretrieved",
+      "error": "HTTP Error 502: Bad Gateway"
+    }
+  ],
+  "candidate_label_records": 2980,
+  "distinct_qids": 2980,
+  "counts": {
+    "person": 2980
+  },
+  "scope": "Bounded queries, not exhaustive; require recorded Greek citizenship and death before 2000 for people; selected Greek organization classes and inception dates. Secondary candidate evidence only. No real-world entity auto-merge or claimed primary sources."
+}
