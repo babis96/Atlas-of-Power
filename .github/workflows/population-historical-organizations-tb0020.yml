@@ -1,0 +1,72 @@
+name: Population TB0020 Historical organization discovery
+on:
+  push:
+    branches: [atlas-population-discovery-20261216]
+    paths: ['.github/workflows/population-historical-organizations-tb0020.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/atlas-population-discovery-20261216'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact branch commit
+        run: |
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Retrieve bounded classes independently
+        run: |
+          python3 - <<'PY'
+          import gzip,hashlib,json,pathlib,re,time,urllib.parse,urllib.request
+          out=pathlib.Path("population-discovery/wikidata-historical/org-v2")
+          out.mkdir(parents=True,exist_ok=True)
+          known={json.loads(l)["qid"] for l in gzip.open("population-discovery/wikidata-historical/v1/candidates.jsonl.gz","rt")}
+          results=[]; records={}
+          for cls in ["Q22687","Q3918","Q783794","Q4830453","Q43229"]:
+              q=f"""SELECT DISTINCT ?item ?label ?start WHERE {{
+              ?item wdt:P31 wd:{cls}; wdt:P17 wd:Q41; wdt:P571 ?start; rdfs:label ?label .
+              FILTER(?start >= "1800-01-01T00:00:00Z"^^xsd:dateTime && ?start < "1975-01-01T00:00:00Z"^^xsd:dateTime && LANG(?label)="el")
+              }} ORDER BY ?item ?start ?label LIMIT 700"""
+              row={"class":cls,"query":q,"status":"unretrieved"}
+              try:
+                  req=urllib.request.Request("https://query.wikidata.org/sparql?"+urllib.parse.urlencode({"query":q,"format":"json"}),headers={"User-Agent":"Atlas-of-Power historical-source-research/1.0 (https://github.com/babis96/Atlas-of-Power)","Accept":"application/sparql-results+json"})
+                  with urllib.request.urlopen(req,timeout=22) as f:raw=f.read(8000001)
+                  if len(raw)>8000000:raise ValueError("Response exceeds bound")
+                  bindings=json.loads(raw)["results"]["bindings"]; digest=hashlib.sha256(raw).hexdigest()
+                  (out/(cls+".json.gz")).write_bytes(gzip.compress(raw,mtime=0))
+                  row.update(status="retrieved",rows=len(bindings),sha256=digest,bytes=len(raw),possibly_truncated=len(bindings)>=700)
+                  for b in bindings:
+                      qid=b["item"]["value"].rsplit("/",1)[-1];name=b["label"]["value"]; inception=b["start"]["value"]
+                      if not re.fullmatch(r"Q\d+",qid) or not name.strip():continue
+                      k=(qid,name)
+                      r=records.setdefault(k,{"qid":qid,"name":name,"kind":"organization","source":"https://www.wikidata.org/entity/"+qid,"license":"CC0-1.0","status":"secondary_candidate_unresolved","already_present_in_v1":qid in known,"observations":[]})
+                      v={"class":cls,"inception":inception,"response_sha256":digest}
+                      if v not in r["observations"]:r["observations"].append(v)
+              except Exception as e:row["error"]=str(e)
+              results.append(row);time.sleep(2)
+          raw="".join(json.dumps(x,ensure_ascii=False)+"\n" for x in records.values()).encode()
+          (out/"candidates.jsonl.gz").write_bytes(gzip.compress(raw,mtime=0))
+          r={"tb":20,"license":"CC0-1.0","queries":results,"candidate_label_records":len(records),"distinct_qids":len({k[0] for k in records}),"new_qids_against_v1":len({k[0] for k,v in records.items() if not v["already_present_in_v1"]}),"candidate_raw_sha256":hashlib.sha256(raw).hexdigest(),"scope":"Limited exact direct P31 classes and Greek country plus inception; not exhaustive; no canonical merge; secondary candidate evidence."}
+          (out/"report.json").write_text(json.dumps(r,ensure_ascii=False,indent=2),encoding="utf-8")
+          print(json.dumps(r,ensure_ascii=False))
+          PY
+      - name: Publish only to population branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          branch=atlas-population-discovery-20261216
+          test "$GITHUB_REF" = "refs/heads/$branch"
+          test "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$GITHUB_SHA"
+          git add -- population-discovery/wikidata-historical/org-v2
+          git diff --cached --stat
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "Atlas Population QA"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -m "Population TB-0020: bounded historical organization queries with raw evidence and QID dedup"
+          header=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          git -c "http.extraHeader=Authorization: Basic $header" push origin "HEAD:refs/heads/$branch"
+          git rev-parse HEAD
