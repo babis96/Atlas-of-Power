@@ -1,0 +1,692 @@
+{
+  "version": "ATLAS-1.3-POPULATION",
+  "previous_version": "ATLAS-1.2-UI",
+  "source_hashes": {
+    "web/app.js": "c0dbd084e44b15afd17529e31e17dd9f2bece064c980176b168862b37275eecb",
+    "web/style.css": "b84a5089eee70e44a9068b9c791883dd569427ff11cf5dc8472e7fcc8aba00a8",
+    "web/index.html": "0e2d434248152d0af42bf75010b7952c8a9ae3df7c82537d6c44a3ceb5e243f8",
+    "atlas.py": "5949cda01a65f4b71b01bae305e33f026e4065b33c0297cbf2b5b7b4a2cb1b62",
+    "atlas_knowledge.py": "66330ddb06dbf82b90326eef494ae8b095265d8167f5eddadb873d0820a96ca7",
+    "atlas_mentions.py": "5140f50d590a453f093370e19aee9c97df19c91872070f1d88692fb2c7cef1cc"
+  },
+  "database_hashes": {
+    "atlas_knowledge_3062.sqlite": "5bde47d840317b97728deccb60f47e2e3edee33cf245f89948e26172b0aca031",
+    "atlas_evidence_42.sqlite": "0d3102c6ab755b5181beafc4111e35a81a2fe33a605f8879a8b8c764bfd80716",
+    "atlas_review_304.sqlite": "48d52a9bd7bbf8658a7bac672cb0dbf427485285324fc83e91698bc72cf52c6e",
+    "atlas_evidence_text_44.sqlite": "294b15f7bffeadad089ceec1e43cb3a8453b3460c0922bf09278e800d416e753",
+    "atlas_evidence_44b.sqlite": "efcd7c7cd597991f517bb70b9e9a492aff6251a5c7dad7230ae6e3dd93b8ebc8",
+    "atlas_evidence_text_44b.sqlite": "cb06b3ef2fa60787b3545619405418902912b75d81f646cd356e49f1c439d4e1"
+  },
+  "design_contract_sha256": "1726d2e17c823a26944e179ef418ddaa0c6fcbd78ee141e7dd6f7e6863ccdc1b",
+  "qa_profile": "targeted",
+  "regression_modules": [
+    "stats",
+    "ux02_0",
+    "ux04_0",
+    "evidence_nibid"
+  ],
+  "production_browser_qa": true,
+  "historical_data_expansion": false,
+  "population_index_sha256": "84286eb8e3773c6f3cd34cd564a6a7905de75574dac0d9c14dbe07184770a069",
+  "population_summary": {
+    "method": "atlas-population-130-v1",
+    "meta": {
+      "method": "atlas-population-130-v1",
+      "records_scanned": 617916,
+      "records_total": 617916,
+      "record_text_scanned": 12615,
+      "structured_records": 2331,
+      "invalid_payloads": 0,
+      "pdf_pages_scanned": 277,
+      "pdf_pages_total": 277,
+      "pdf_text_pages": 255,
+      "pdf_documents": 6,
+      "pdf_hash_errors": 0,
+      "capped_text_units": 0,
+      "mention_hits_scanned": 15117,
+      "unlinked_mentions": 0,
+      "identity_inferred": false,
+      "historical_verification": false,
+      "elapsed_seconds": 74.37
+    },
+    "summary": {
+      "candidates": 7118,
+      "unmatched": 4983,
+      "matched": 2135,
+      "hits": 27389
+    },
+    "channels": [
+      {
+        "channel": "indexed_pdf",
+        "hits": 482,
+        "names": 111,
+        "units": 140
+      },
+      {
+        "channel": "mention_index",
+        "hits": 14916,
+        "names": 2187,
+        "units": 9876
+      },
+      {
+        "channel": "record_text",
+        "hits": 9121,
+        "names": 3784,
+        "units": 4032
+      },
+      {
+        "channel": "structured_record",
+        "hits": 2870,
+        "names": 1293,
+        "units": 2331
+      }
+    ],
+    "kinds": [
+      {
+        "kind_hint": "government",
+        "names": 3,
+        "unmatched": 0
+      },
+      {
+        "kind_hint": "mixed",
+        "names": 1,
+        "unmatched": 1
+      },
+      {
+        "kind_hint": "organization",
+        "names": 773,
+        "unmatched": 759
+      },
+      {
+        "kind_hint": "person",
+        "names": 3283,
+        "unmatched": 3154
+      },
+      {
+        "kind_hint": "unresolved",
+        "names": 3058,
+        "unmatched": 1069
+      }
+    ],
+    "collections": [
+      {
+        "collection": "master:history",
+        "names": 2101,
+        "hits": 9707
+      },
+      {
+        "collection": "master:history_nodes",
+        "names": 2101,
+        "hits": 2391
+      },
+      {
+        "collection": "master:eie",
+        "names": 790,
+        "hits": 793
+      },
+      {
+        "collection": "frus:frus1950v05",
+        "names": 580,
+        "hits": 1050
+      },
+      {
+        "collection": "frus:frus1949v06",
+        "names": 416,
+        "hits": 848
+      },
+      {
+        "collection": "pilot",
+        "names": 369,
+        "hits": 1234
+      },
+      {
+        "collection": "frus:frus1945v08",
+        "names": 342,
+        "hits": 688
+      },
+      {
+        "collection": "frus:frus1951v05",
+        "names": 325,
+        "hits": 638
+      },
+      {
+        "collection": "frus:frus1948v04",
+        "names": 314,
+        "hits": 421
+      },
+      {
+        "collection": "frus:frus1944v05",
+        "names": 308,
+        "hits": 620
+      },
+      {
+        "collection": "frus:frus1947v05",
+        "names": 277,
+        "hits": 602
+      },
+      {
+        "collection": "frus:frus1952-54v08",
+        "names": 270,
+        "hits": 430
+      },
+      {
+        "collection": "frus:frus1958-60v10p2",
+        "names": 256,
+        "hits": 408
+      },
+      {
+        "collection": "frus:frus1969-76v29",
+        "names": 248,
+        "hits": 472
+      },
+      {
+        "collection": "frus:frus1946v07",
+        "names": 241,
+        "hits": 524
+      },
+      {
+        "collection": "frus:frus1955-57v12",
+        "names": 227,
+        "hits": 411
+      },
+      {
+        "collection": "frus:frus1961-63v16",
+        "names": 198,
+        "hits": 282
+      },
+      {
+        "collection": "frus:frus1958-60v12",
+        "names": 157,
+        "hits": 303
+      },
+      {
+        "collection": "frus:frus1955-57v24",
+        "names": 133,
+        "hits": 209
+      },
+      {
+        "collection": "frus:frus1977-80v21",
+        "names": 132,
+        "hits": 200
+      },
+      {
+        "collection": "frus:frus1969-76v30",
+        "names": 128,
+        "hits": 209
+      },
+      {
+        "collection": "indexed-pdf-44b",
+        "names": 111,
+        "hits": 482
+      },
+      {
+        "collection": "frus:frus1964-68v16",
+        "names": 94,
+        "hits": 122
+      },
+      {
+        "collection": "oai:DigTelloglio:0006",
+        "names": 81,
+        "hits": 152
+      },
+      {
+        "collection": "oai:DigTelloglio:0002",
+        "names": 79,
+        "hits": 177
+      },
+      {
+        "collection": "oai:venizelosdig:0007",
+        "names": 78,
+        "hits": 125
+      },
+      {
+        "collection": "oai:venizelosdig:0019",
+        "names": 78,
+        "hits": 90
+      },
+      {
+        "collection": "oai:venizelosdig:0008",
+        "names": 75,
+        "hits": 129
+      },
+      {
+        "collection": "oai:DigTelloglio:0004",
+        "names": 74,
+        "hits": 129
+      },
+      {
+        "collection": "oai:venizelosdig:0018",
+        "names": 70,
+        "hits": 99
+      },
+      {
+        "collection": "oai:venizelosdig:0023",
+        "names": 64,
+        "hits": 111
+      },
+      {
+        "collection": "oai:venizelosdig:0024",
+        "names": 64,
+        "hits": 120
+      },
+      {
+        "collection": "oai:DigTelloglio:0003",
+        "names": 61,
+        "hits": 116
+      },
+      {
+        "collection": "oai:venizelosdig:0002",
+        "names": 59,
+        "hits": 89
+      },
+      {
+        "collection": "oai:venizelosdig:0003",
+        "names": 56,
+        "hits": 88
+      },
+      {
+        "collection": "oai:DigTelloglio:0005",
+        "names": 55,
+        "hits": 137
+      },
+      {
+        "collection": "oai:venizelosdig:0015",
+        "names": 55,
+        "hits": 76
+      },
+      {
+        "collection": "oai:venizelosdig:0028",
+        "names": 55,
+        "hits": 82
+      },
+      {
+        "collection": "oai:venizelosdig:0029",
+        "names": 52,
+        "hits": 73
+      },
+      {
+        "collection": "oai:venizelosdig:0009",
+        "names": 51,
+        "hits": 84
+      },
+      {
+        "collection": "oai:venizelosdig:0001",
+        "names": 50,
+        "hits": 65
+      },
+      {
+        "collection": "oai:venizelosdig:0014",
+        "names": 50,
+        "hits": 119
+      },
+      {
+        "collection": "oai:venizelosdig:0004",
+        "names": 48,
+        "hits": 65
+      },
+      {
+        "collection": "oai:venizelosdig:0005",
+        "names": 45,
+        "hits": 79
+      },
+      {
+        "collection": "oai:venizelosdig:0013",
+        "names": 42,
+        "hits": 71
+      },
+      {
+        "collection": "oai:venizelosdig:0016",
+        "names": 42,
+        "hits": 81
+      },
+      {
+        "collection": "oai:venizelosdig:0017",
+        "names": 37,
+        "hits": 75
+      },
+      {
+        "collection": "oai:venizelosdig:0021",
+        "names": 35,
+        "hits": 98
+      },
+      {
+        "collection": "oai:venizelosdig:0012",
+        "names": 34,
+        "hits": 76
+      },
+      {
+        "collection": "oai:venizelosdig:0006",
+        "names": 33,
+        "hits": 95
+      },
+      {
+        "collection": "oai:venizelosdig:0011",
+        "names": 32,
+        "hits": 81
+      },
+      {
+        "collection": "oai:DigTelloglio:0008",
+        "names": 30,
+        "hits": 108
+      },
+      {
+        "collection": "oai:venizelosdig:0010",
+        "names": 30,
+        "hits": 50
+      },
+      {
+        "collection": "oai:venizelosdig:0022",
+        "names": 27,
+        "hits": 72
+      },
+      {
+        "collection": "oai:DigTelloglio:0001",
+        "names": 26,
+        "hits": 207
+      },
+      {
+        "collection": "worker:parliament:ed49c268-52b4-4639-932c-f050e96a5dfc:437fd455b3a21d683e7761129d34050769bdbb8b45b26dd92ca91d5ccc0fe8ce",
+        "names": 25,
+        "hits": 49
+      },
+      {
+        "collection": "oai:DigTelloglio:0007",
+        "names": 23,
+        "hits": 107
+      },
+      {
+        "collection": "worker:parliament:14162fa1-984c-4a5e-86c5-b4407d9d5394:1e8777d12fedda3c2ebb92d64c17ff8146375b2271b6500106306bcdde944518",
+        "names": 23,
+        "hits": 36
+      },
+      {
+        "collection": "worker:parliament:12634309-9c24-4986-9197-4723dd0cef9e:9b0e1a7b46f1ade62a1db3f6d7f30a360c19d0dfceb89ed0180767eb89e5de15",
+        "names": 22,
+        "hits": 34
+      },
+      {
+        "collection": "oai:venizelosdig:0030",
+        "names": 18,
+        "hits": 28
+      },
+      {
+        "collection": "oai:venizelosdig:0020",
+        "names": 16,
+        "hits": 40
+      },
+      {
+        "collection": "worker:parliament:b0a4f0df-249b-4501-ab18-9de2de5a0974:6110096d35034a16efa7ca7904ebf8b52be404ac18a17300e0aaac99a017e394",
+        "names": 16,
+        "hits": 28
+      },
+      {
+        "collection": "oai:venizelosdig:0025",
+        "names": 14,
+        "hits": 18
+      },
+      {
+        "collection": "oai:DigTelloglio:0009",
+        "names": 13,
+        "hits": 51
+      },
+      {
+        "collection": "oai:venizelosdig:0027",
+        "names": 12,
+        "hits": 18
+      },
+      {
+        "collection": "oai:venizelosdig:0026",
+        "names": 10,
+        "hits": 14
+      },
+      {
+        "collection": "worker:parliament:41ffce14-39fa-4f43-841c-af3c37afbd1b:f9d5d369463663f82f1b56e1e82f8465f21f53810f9798608124027cb136108f",
+        "names": 8,
+        "hits": 8
+      },
+      {
+        "collection": "master:ekt",
+        "names": 5,
+        "hits": 10
+      },
+      {
+        "collection": "master:ekt_relations",
+        "names": 5,
+        "hits": 110
+      },
+      {
+        "collection": "worker:parliament:bffc1a99-5d72-4788-b0ef-0669ed3eda55:d781329fa4b867e35276e37c2393a70fe548a70fd66c1fa6697778ac957433ef",
+        "names": 5,
+        "hits": 6
+      },
+      {
+        "collection": "master:geopolitics",
+        "names": 4,
+        "hits": 7
+      },
+      {
+        "collection": "master:institution_nodes",
+        "names": 4,
+        "hits": 7
+      },
+      {
+        "collection": "master:institutions",
+        "names": 4,
+        "hits": 10
+      },
+      {
+        "collection": "worker:parliament:9aa491f7-54e1-4466-87e9-dc0287c650aa:4f3095ff45fad43765fa973d37f14a5d13d18f215dcc283cb407dffec1b22685",
+        "names": 4,
+        "hits": 4
+      },
+      {
+        "collection": "worker:parliament:e67b5736-bbe3-4ec4-8008-daa3b97a62fe:26493499268bc4676a695034a8812de6ab525b23e8727e0973e7d7565953c37b",
+        "names": 4,
+        "hits": 5
+      },
+      {
+        "collection": "worker:parliament:523d60f8-6b6b-44f3-ae65-ec1e82924fb1:0f047a382f742003044b2eaac14e1f6861cca1b9c5273ceabbf47191188e77ce",
+        "names": 3,
+        "hits": 3
+      },
+      {
+        "collection": "worker:parliament:65435734-8a7d-4ad6-b147-2d8734097d94:28bd9903153f4a910896cd71e2fd7e57f8ee46c1dc6f6892216e43f8b27eac46",
+        "names": 3,
+        "hits": 3
+      },
+      {
+        "collection": "worker:parliament:8a2cf081-2df4-4afa-a262-4851b0acc33b:19cf7c69a0476d41d1097fb04aa7ee795c43aca869fdc694679b96a4b2c7a1a5",
+        "names": 3,
+        "hits": 3
+      },
+      {
+        "collection": "worker:parliament:96d5c3a2-a5a0-4a76-85aa-d0431c8121ae:b15c0450b1888b7bf33376ff32c1a20c20a2f510ce311f128a660987e7c2e210",
+        "names": 3,
+        "hits": 3
+      },
+      {
+        "collection": "worker:parliament:29e53385-4433-46ae-aa10-f483c80640dc:6f64bd4be91e82b36a473da085bc84edb15373d702ebc429895399845a2ca985",
+        "names": 2,
+        "hits": 2
+      },
+      {
+        "collection": "worker:parliament:308184fb-ec2d-4f6c-a5ee-7da0b5713897:286c4ebaf05c7048c12d12ed2194ec983cb49909a1d744ce3dcae14bdfb4e9a2",
+        "names": 2,
+        "hits": 2
+      },
+      {
+        "collection": "worker:parliament:37a65852-b048-4ed6-9194-89d2d7657418:f96363e4cdef18cb11fae23c6fdffe7bbcab2104cb0651d0cc16d538310b144e",
+        "names": 2,
+        "hits": 6
+      },
+      {
+        "collection": "worker:parliament:4f78a2d1-5cda-401b-8a3f-033f2e03b234:789d3aec58a2875cabe84b2f02dd665fa5cdfa1ebcda7cd8ef9925d231a04a05",
+        "names": 2,
+        "hits": 2
+      },
+      {
+        "collection": "worker:parliament:5d06eef8-0a12-403e-a5dc-04fc9609ce56:1663810039b660a6bff2de6e5242587a1084c7e1fa39208f7a6abc28fff70f73",
+        "names": 2,
+        "hits": 2
+      },
+      {
+        "collection": "worker:parliament:60ef68df-b551-4fe3-aa4c-8f88c5825f17:cba439c932f4a40dd69438ee5d68dffca63523f610e3e209cef7be91737b0306",
+        "names": 2,
+        "hits": 2
+      },
+      {
+        "collection": "worker:parliament:6ae111ee-7801-4043-84a3-d198b0ab0df0:3abdafd60604f2585ce8d9a1d082522d141be62c99d38c36de560dfda3e10306",
+        "names": 2,
+        "hits": 2
+      },
+      {
+        "collection": "worker:parliament:77b6db49-154c-41e3-9a4d-3e00b684dc4d:54d05a1a455d22971ee61efac08a29c48f16c71e92a4d2b5f0304f4b2bd9fc30",
+        "names": 2,
+        "hits": 2
+      },
+      {
+        "collection": "worker:parliament:8ad7c3a5-15e1-44d9-9f30-ee678bc38fe4:2f537d34f065ade0309fe001cfc0b75ab65c5ea2ca6232df2af57fc4bca4138b",
+        "names": 2,
+        "hits": 3
+      },
+      {
+        "collection": "worker:parliament:93aaa3c1-834b-4533-b950-eb81b256900c:85d634579fb5e133b877c0db2c176aff200f829e51942629e2069c4767aee3f3",
+        "names": 2,
+        "hits": 2
+      },
+      {
+        "collection": "worker:parliament:a0f18b29-1e06-4776-b1ab-76b5ca382620:a6f8de2d15be7b0502d6318875f084a9604f9985533140205233a2c9f4bd0869",
+        "names": 2,
+        "hits": 2
+      },
+      {
+        "collection": "worker:parliament:c6482a98-bcc2-4ce2-bb7b-02d9e3f25be8:ebd853498034bf0bfd3bda4adc6020c776c0641d1eb2351dae6c1f2d602baa94",
+        "names": 2,
+        "hits": 2
+      },
+      {
+        "collection": "worker:parliament:cceb7c83-c2d5-4813-aa80-c511ed503668:84f77073ef773303b06b52aaa506a45583993ecd99c0bf4d37e2b2ad8befc227",
+        "names": 2,
+        "hits": 2
+      },
+      {
+        "collection": "worker:parliament:eab905a8-d27e-4fd2-97e5-d231491c3dc5:e49127dd94cb7f5aab18c43f965713ace82b1bccdde37922eb891583500b447d",
+        "names": 2,
+        "hits": 2
+      },
+      {
+        "collection": "master:dfih_greek_financial_links",
+        "names": 1,
+        "hits": 94
+      },
+      {
+        "collection": "master:dfih_issuer_2391_balance_sheets",
+        "names": 1,
+        "hits": 365
+      },
+      {
+        "collection": "master:geopolitics_europe_verified_tb128",
+        "names": 1,
+        "hits": 4
+      },
+      {
+        "collection": "master:press_ekt_periodical_022",
+        "names": 1,
+        "hits": 2
+      },
+      {
+        "collection": "master:press_medusa_periodicals_022",
+        "names": 1,
+        "hits": 1
+      },
+      {
+        "collection": "worker:parliament:00e9400c-9584-4598-a309-465c4332cb68:94b0ad334d75007014bbd85aa71c70bbdcc4233e7d403a639f21924b26356cbc",
+        "names": 1,
+        "hits": 1
+      },
+      {
+        "collection": "worker:parliament:162b778e-6e68-4a2c-8076-c8bca29e8714:94b0ad334d75007014bbd85aa71c70bbdcc4233e7d403a639f21924b26356cbc",
+        "names": 1,
+        "hits": 1
+      },
+      {
+        "collection": "worker:parliament:1df2305e-a18c-46e7-bab0-83339a3c192f:286c488a2ab58c8b7f1ea707cc5d8251bc0c2246c0d79534daefc82edbd9e6a0",
+        "names": 1,
+        "hits": 2
+      },
+      {
+        "collection": "worker:parliament:20210e4f-d505-4cac-872a-31593a1eb109:0d67ee0ab18602fc7e566465ce0c7a621be76b3d0151bdad65f18ac6b3130452",
+        "names": 1,
+        "hits": 1
+      },
+      {
+        "collection": "worker:parliament:28215687-c261-4e54-a799-f46c155374b5:91c511d6a6c99492071bdabf3151f55412a7a11a26ff07213255ac46e2c12313",
+        "names": 1,
+        "hits": 1
+      },
+      {
+        "collection": "worker:parliament:2b7d3c92-a4cd-42e6-b26b-ccdd19bd98c6:ef0dd863048584e632606c0b3f6c5fe996454a4bf9557b34b2e7234f2b8cf199",
+        "names": 1,
+        "hits": 1
+      },
+      {
+        "collection": "worker:parliament:4beaae31-1ee3-4130-80dd-9adc51385aeb:a6f9e521de0a091201adeb1d3abccb623ccdb10ed4b3232bd819c230f7b25454",
+        "names": 1,
+        "hits": 1
+      },
+      {
+        "collection": "worker:parliament:72ae1781-411e-4617-9895-ca8ca017b9f5:5a99bad293c1a04cd0a355758e53591cac429be3acb7e4e7cc93fe6d8b343be0",
+        "names": 1,
+        "hits": 1
+      },
+      {
+        "collection": "worker:parliament:79f1ef5d-8992-45e0-b0cd-490daa39df25:a19ea7d538624fa6204e9cb4699792ec2092bfd7f75e58d059d487eb4d97d4ad",
+        "names": 1,
+        "hits": 1
+      },
+      {
+        "collection": "worker:parliament:8c58d60d-581f-4608-ba5b-fd04eb0b2ba4:992cd1f4f09581b34fb30711712788b6cb843770b3e004329d385e307382f3cd",
+        "names": 1,
+        "hits": 1
+      },
+      {
+        "collection": "worker:parliament:90bc32cb-53a7-4b73-ae70-4a0c1eed09a7:e03ec3924b906a55ca2c3427dd0d7ee96e670fafb1f96b972bea6310501f8322",
+        "names": 1,
+        "hits": 1
+      },
+      {
+        "collection": "worker:parliament:93260722-c4fd-4bff-820e-2c8e8bfa9736:fe6115bc68561cf68f32d25c3347c477619387b147285fecb08bf277ba315507",
+        "names": 1,
+        "hits": 1
+      },
+      {
+        "collection": "worker:parliament:9d1f6ea5-4093-4497-a8e9-b8add30b6d82:5715ad24e4806139466c66289d7ac7efbb1039c00202a60d56e5cc5ad9ceaec4",
+        "names": 1,
+        "hits": 1
+      },
+      {
+        "collection": "worker:parliament:b36eea46-c0e0-4f95-adb4-46cc97dad7c4:a2f27d3c862f5ae4c9f93ad4432829d1f305aa8aa2588b11bd0b69cb2c7141ae",
+        "names": 1,
+        "hits": 1
+      },
+      {
+        "collection": "worker:parliament:b7f7624e-2032-44e6-8ebf-3b55163c19f8:a7b84c0e5acd171d08f2e20c105491ac29d5c4ccd6cb16a9e7ebf9068bda7eeb",
+        "names": 1,
+        "hits": 1
+      },
+      {
+        "collection": "worker:parliament:dc9513cd-1fe1-46d8-9ebf-6365acf22576:2af151050f1225f634a4c56c5f974afdc932b2f1d92d67a197efd064a777115c",
+        "names": 1,
+        "hits": 8
+      },
+      {
+        "collection": "worker:parliament:f5b5570e-34da-454c-b1eb-8787a48cae99:0cf37e9af89ebe6114bb6d4cfa3086218819ecdbb9afe68f78766e889736fd95",
+        "names": 1,
+        "hits": 1
+      }
+    ]
+  },
+  "human_usability_review": false,
+  "full_feature_parity_visual_review": false,
+  "full_cumulative_qa": false
+}

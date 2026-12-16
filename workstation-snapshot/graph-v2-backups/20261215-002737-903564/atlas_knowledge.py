@@ -1,0 +1,1969 @@
+
+import sqlite3, json, hashlib, unicodedata, re
+from pathlib import Path
+from datetime import datetime, timezone
+
+DBNAME='atlas_knowledge_30.sqlite'
+
+SCHEMA = '''
+PRAGMA foreign_keys=ON;
+
+CREATE TABLE entity(
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,
+    label TEXT NOT NULL
+);
+
+CREATE TABLE alias(
+    entity_id TEXT REFERENCES entity(id),
+    label TEXT NOT NULL,
+    lang TEXT NOT NULL,
+    PRIMARY KEY(entity_id,label,lang)
+);
+
+CREATE TABLE source(
+    id TEXT PRIMARY KEY,
+    origin TEXT NOT NULL,
+    label TEXT NOT NULL
+);
+
+CREATE TABLE claim(
+    id TEXT PRIMARY KEY,
+    subject TEXT NOT NULL REFERENCES entity(id),
+    predicate TEXT NOT NULL,
+    object TEXT REFERENCES entity(id),
+    literal TEXT,
+    polarity INTEGER NOT NULL CHECK(polarity IN(-1,1)),
+    CHECK((object IS NULL) != (literal IS NULL))
+);
+
+CREATE TABLE evidence(
+    claim_id TEXT REFERENCES claim(id),
+    source_id TEXT REFERENCES source(id),
+    locator TEXT NOT NULL CHECK(length(locator)>0),
+    PRIMARY KEY(claim_id,source_id,locator)
+);
+
+CREATE TABLE assessment(
+    claim_id TEXT REFERENCES claim(id),
+    recorded TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(
+        status IN('accepted','contested','rejected','unreviewed')
+    ),
+    PRIMARY KEY(claim_id,recorded)
+);
+
+CREATE TABLE relation(
+    id TEXT PRIMARY KEY,
+    claim_id TEXT NOT NULL REFERENCES claim(id),
+    start_min INTEGER,
+    start_max INTEGER,
+    end_min INTEGER,
+    end_max INTEGER,
+    CHECK(start_min<=start_max),
+    CHECK(end_min<=end_max),
+    CHECK(start_min<end_max),
+    CHECK(start_max<end_min)
+);
+
+CREATE TABLE event(
+    id TEXT PRIMARY KEY REFERENCES entity(id),
+    kind TEXT NOT NULL,
+    year INTEGER,
+    claim_id TEXT NOT NULL REFERENCES claim(id)
+);
+
+CREATE TABLE participant(
+    event_id TEXT REFERENCES event(id),
+    entity_id TEXT REFERENCES entity(id),
+    role TEXT NOT NULL,
+    claim_id TEXT NOT NULL REFERENCES claim(id),
+    PRIMARY KEY(event_id,entity_id,role)
+);
+
+CREATE TABLE concept(
+    id TEXT PRIMARY KEY,
+    label TEXT NOT NULL
+);
+
+CREATE TABLE broader(
+    child TEXT REFERENCES concept(id),
+    parent TEXT REFERENCES concept(id),
+    PRIMARY KEY(child,parent),
+    CHECK(child<>parent)
+);
+
+CREATE TABLE classification(
+    entity_id TEXT REFERENCES entity(id),
+    concept_id TEXT REFERENCES concept(id),
+    claim_id TEXT NOT NULL REFERENCES claim(id),
+    PRIMARY KEY(entity_id,concept_id)
+);
+
+CREATE TABLE interest(
+    id TEXT PRIMARY KEY REFERENCES relation(id),
+    kind TEXT NOT NULL CHECK(
+        kind IN('equity','vote','control','benefit')
+    ),
+    basis TEXT NOT NULL,
+    bps INTEGER CHECK(bps BETWEEN 0 AND 10000)
+);
+
+CREATE TABLE money(
+    event_id TEXT REFERENCES event(id),
+    measure TEXT NOT NULL,
+    amount_minor INTEGER NOT NULL CHECK(amount_minor>=0),
+    currency TEXT NOT NULL,
+    basis TEXT NOT NULL,
+    claim_id TEXT NOT NULL REFERENCES claim(id),
+    PRIMARY KEY(event_id,measure,currency,basis)
+);
+
+CREATE TABLE observation(
+    id TEXT PRIMARY KEY,
+    entity_id TEXT REFERENCES entity(id),
+    metric TEXT NOT NULL,
+    year INTEGER NOT NULL,
+    value_minor INTEGER,
+    currency TEXT NOT NULL,
+    perimeter TEXT NOT NULL,
+    accounting_basis TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(
+        status IN('observed','missing','suppressed')
+    ),
+    claim_id TEXT NOT NULL REFERENCES claim(id),
+    CHECK((status='observed')=(value_minor IS NOT NULL)),
+    UNIQUE(
+        entity_id,metric,year,currency,
+        perimeter,accounting_basis
+    )
+);
+
+CREATE TABLE search_log(
+    id TEXT PRIMARY KEY,
+    scope TEXT NOT NULL,
+    result TEXT NOT NULL CHECK(
+        result IN('found','not_found','inaccessible')
+    )
+);
+
+CREATE TABLE entity_origin(
+    entity_id TEXT PRIMARY KEY REFERENCES entity(id),
+    namespace TEXT NOT NULL,
+    external_id TEXT,
+    name_key TEXT NOT NULL
+);
+
+CREATE TABLE import_record(
+    claim_id TEXT PRIMARY KEY REFERENCES claim(id),
+    dataset TEXT NOT NULL,
+    collection TEXT NOT NULL,
+    pk INTEGER,
+    record_id TEXT NOT NULL,
+    raw TEXT NOT NULL,
+    url TEXT,
+    record_kind TEXT NOT NULL,
+    locator TEXT NOT NULL
+);
+
+CREATE TABLE build_meta(
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+CREATE INDEX claim_subject ON claim(subject);
+CREATE INDEX claim_object ON claim(object);
+CREATE INDEX entity_name ON entity_origin(name_key);
+CREATE INDEX imported_pk ON import_record(pk);
+'''
+
+def text(x):
+    return x.strip() if isinstance(x,str) else ''
+
+def packed(x):
+    return json.dumps(
+        x,ensure_ascii=False,
+        sort_keys=True,separators=(',',':')
+    )
+
+def digest(*x):
+    return hashlib.sha256(
+        packed(x).encode('utf-8')
+    ).hexdigest()
+
+def norm(x):
+    s=''.join(
+        c for c in unicodedata.normalize('NFD',text(x))
+        if not unicodedata.category(c).startswith('M')
+    )
+    return ' '.join(
+        re.findall(r'[^\W_]+',s.casefold(),re.UNICODE)
+    )
+
+def create(c):
+    c.executescript(SCHEMA)
+
+def register_id(n):
+    return 'reg:'+digest(
+        text(n.get('kind')) or 'unknown',
+        str(n['id']),text(n['label'])
+    )
+
+def entity(c,ns,n):
+
+    if isinstance(n,dict):
+        label=text(n.get('label')) or text(n.get('name'))
+        external=n.get('id')
+        kind=text(n.get('kind'))
+    else:
+        label=text(n)
+        external=None
+        kind=''
+
+    if not label:
+        return None
+
+    if ns=='register':
+        if external is None or not kind or not text(n.get('label')):
+            return None
+        eid=register_id(n)
+    else:
+        if external is None or not kind:
+            kind='unresolved_name'
+            external=None
+
+        eid='src:'+digest(
+            ns,kind,str(external),label
+        )
+
+    c.execute(
+        'INSERT OR IGNORE INTO entity VALUES(?,?,?)',
+        (eid,kind,label)
+    )
+
+    c.execute(
+        'INSERT OR IGNORE INTO entity_origin VALUES(?,?,?,?)',
+        (
+            eid,ns,
+            None if external is None else str(external),
+            norm(label)
+        )
+    )
+
+    c.execute(
+        'INSERT OR IGNORE INTO alias VALUES(?,?,?)',
+        (eid,label,'und')
+    )
+
+    return eid
+
+def put(
+    c,*,dataset,collection,record_id,raw,
+    subject,predicate,object_=None,literal=None,
+    pk=None,url='',locator='',
+    record_kind='relation',polarity=1
+):
+
+    if (
+        not subject or not predicate or
+        (object_ is None)==(literal is None)
+    ):
+        return False
+
+    cid='claim:'+digest(
+        dataset,collection,record_id,
+        raw,subject,predicate,
+        object_,literal,polarity
+    )
+
+    if c.execute(
+        'SELECT 1 FROM claim WHERE id=?',(cid,)
+    ).fetchone():
+        return False
+
+    loc=text(locator) or (
+        'Atlas record pk='+str(pk)
+        if pk is not None else
+        'Atlas import '+str(record_id)
+    )
+
+    url=text(url)
+
+    sid='source:'+digest(
+        url or [dataset,collection,record_id]
+    )
+
+    c.execute(
+        'INSERT OR IGNORE INTO source VALUES(?,?,?)',
+        (
+            sid,'unverified',
+            url or 'Local Atlas import '+str(record_id)
+        )
+    )
+
+    c.execute(
+        'INSERT INTO claim VALUES(?,?,?,?,?,?)',
+        (cid,subject,predicate,object_,literal,polarity)
+    )
+
+    c.execute(
+        'INSERT INTO evidence VALUES(?,?,?)',
+        (cid,sid,loc)
+    )
+
+    c.execute(
+        'INSERT INTO assessment VALUES(?,?,?)',
+        (
+            cid,
+            datetime.now(timezone.utc).isoformat(),
+            'unreviewed'
+        )
+    )
+
+    c.execute(
+        'INSERT INTO import_record VALUES(?,?,?,?,?,?,?,?,?)',
+        (
+            cid,dataset,collection,pk,str(record_id),
+            packed(raw),url,record_kind,loc
+        )
+    )
+
+    return True
+
+def import_register(c,r):
+
+    a=entity(c,'register',r.get('subject'))
+    b=entity(c,'register',r.get('object'))
+
+    p=text(r.get('predicate')) or text(r.get('action'))
+
+    if not a or not b or not p:
+        return 'unsupported'
+
+    ok=put(
+        c,
+        dataset='register',
+        collection='register',
+        record_id=r.get('pk'),
+        raw=r,
+        subject=a,
+        predicate=p,
+        object_=b,
+        pk=r.get('pk'),
+        url=r.get('source'),
+        locator=text(r.get('locator')) or text(r.get('ref')),
+        polarity=-1 if r.get('polarity')==-1 else 1
+    )
+
+    return 'imported' if ok else 'duplicate'
+
+def import_structured(c,row):
+
+    try:
+        raw=json.loads(row['payload'])
+    except (ValueError,TypeError):
+        return 'invalid_json'
+
+    if not isinstance(raw,dict):
+        return 'unsupported_shape'
+
+    d=raw
+    k=text(row['kind']).lower()
+
+    if k not in ('relation','financial_observation'):
+        k=text(d.get('kind')).lower()
+
+    if k not in ('relation','financial_observation'):
+        return 'unsupported_kind'
+
+    if not d.get('subject') and isinstance(d.get(k),dict):
+        d=d[k]
+
+    ns='collection:'+row['collection']
+
+    a=entity(c,ns,d.get('subject'))
+
+    p=text(d.get('predicate')) or text(d.get('action'))
+
+    b=None
+    literal=None
+
+    if k=='relation':
+        b=entity(c,ns,d.get('object'))
+    else:
+        p=(
+            p or text(d.get('metric')) or
+            text(d.get('measure')) or
+            'financial_observation'
+        )
+
+        literal=packed(d)
+
+    if not a or not p or (k=='relation' and not b):
+        return 'unsupported_fields'
+
+    data=dict(d)
+
+    data['_atlas_record']={
+        'kind':row['kind'],
+        'label':row['label'],
+        'year':row['year'],
+        'end_year':row['end_year'],
+        'status':row['status'],
+        'source_id':row['source_id']
+    }
+
+    ok=put(
+        c,
+        dataset='structured',
+        collection=row['collection'],
+        record_id=row['source_id'],
+        raw=data,
+        subject=a,predicate=p,
+        object_=b,literal=literal,
+        pk=row['pk'],url=row['source'],
+        locator=(
+            text(d.get('locator')) or
+            text(d.get('archive_ref'))
+        ),
+        record_kind=k,
+        polarity=-1 if d.get('polarity')==-1 else 1
+    )
+
+    return 'imported' if ok else 'duplicate'
+
+def info(c,eid):
+
+    r=c.execute(
+        '''
+        SELECT e.*,o.namespace,o.external_id
+        FROM entity e
+        JOIN entity_origin o ON o.entity_id=e.id
+        WHERE e.id=?
+        ''',
+        (eid,)
+    ).fetchone()
+
+    return dict(r) if r else None
+
+def query(c,p):
+
+    c.row_factory=sqlite3.Row
+
+    mode=p.get('mode','stats')
+    offset=max(0,int(p.get('offset',0)))
+    limit=60
+
+    if mode=='stats':
+
+        return {
+            'meta':{
+                r[0]:json.loads(r[1])
+                for r in c.execute('SELECT * FROM build_meta')
+            },
+            'entities':c.execute(
+                'SELECT count(*) FROM entity'
+            ).fetchone()[0],
+            'claims':dict(c.execute(
+                '''
+                SELECT dataset,count(*)
+                FROM import_record GROUP BY dataset
+                '''
+            ).fetchall()),
+            'canonical':{
+                t:c.execute(
+                    'SELECT count(*) FROM '+t
+                ).fetchone()[0]
+                for t in (
+                    'relation','event',
+                    'interest','money','observation'
+                )
+            }
+        }
+
+    if mode=='search':
+
+        q=norm(p.get('q',''))
+        kind=p.get('kind','')
+
+        base='''
+            FROM entity e
+            JOIN entity_origin o ON o.entity_id=e.id
+            WHERE (?='' OR instr(o.name_key,?)>0)
+            AND (?='' OR e.kind=?)
+        '''
+
+        args=(q,q,kind,kind)
+
+        n=c.execute(
+            'SELECT count(*)'+base,args
+        ).fetchone()[0]
+
+        rows=c.execute(
+            'SELECT e.*,o.namespace,o.external_id'+base+
+            ' ORDER BY o.name_key,e.id LIMIT ? OFFSET ?',
+            args+(limit,offset)
+        )
+
+        return {
+            'total':n,
+            'rows':[dict(r) for r in rows]
+        }
+
+    if mode!='profile':
+        raise ValueError('Unknown knowledge mode')
+
+    eid=p.get('id','')
+
+    if not eid:
+
+        eid=register_id({
+            'id':p.get('node',''),
+            'kind':p.get('kind',''),
+            'label':p.get('label','')
+        })
+
+    n=info(c,eid)
+
+    if not n:
+        return {
+            'node':None,
+            'total':0,
+            'rows':[],
+            'candidates':[]
+        }
+
+    base='''
+        FROM claim c
+        JOIN import_record i ON i.claim_id=c.id
+        WHERE (c.subject=? OR c.object=?)
+    '''
+
+    total=c.execute(
+        'SELECT count(*)'+base,(eid,eid)
+    ).fetchone()[0]
+
+    rawrows=c.execute(
+        '''
+        SELECT c.*,i.dataset,i.collection,i.pk,
+        i.raw,i.url,i.record_kind,i.locator
+        '''+base+
+        ' ORDER BY c.id LIMIT ? OFFSET ?',
+        (eid,eid,limit,offset)
+    ).fetchall()
+
+    rows=[]
+
+    for r in rawrows:
+
+        d=dict(r)
+
+        d['subject']=info(c,d['subject'])
+
+        d['object']=(
+            info(c,d['object'])
+            if d['object'] else None
+        )
+
+        d['raw']=json.loads(d['raw'])
+
+        rows.append(d)
+
+    cand=c.execute(
+        '''
+        SELECT e.*,o.namespace,o.external_id
+        FROM entity e
+        JOIN entity_origin o ON o.entity_id=e.id
+        WHERE o.name_key=? AND e.id<>?
+        AND o.name_key<>''
+        ORDER BY o.namespace,e.id
+        LIMIT 40
+        ''',
+        (norm(n['label']),eid)
+    ).fetchall()
+
+    return {
+        'node':n,
+        'total':total,
+        'rows':rows,
+        'candidates':[dict(r) for r in cand]
+    }
+
+def read(data,p):
+
+    path=Path(data)/DBNAME
+
+    if not path.is_file():
+        raise ValueError('Knowledge snapshot not installed')
+
+    c=sqlite3.connect(
+        path.resolve().as_uri()+'?mode=ro',
+        uri=True,timeout=10
+    )
+
+    try:
+        return query(c,p)
+    finally:
+        c.close()
+
+
+# ATLAS RELATIONSHIP EXTRACTION 3.0.3
+
+DBNAME='atlas_knowledge_303.sqlite'
+
+def extract_endpoint(x):
+
+    if isinstance(x,dict):
+        label=text(x.get('label')) or text(x.get('name'))
+    else:
+        label=text(x)
+
+    if not 2<=len(label)<=180:
+        return None
+
+    if len(label.split())>15:
+        return None
+
+    if any(v in label for v in ('\n','\r','://','@')):
+        return None
+
+    if sum(c.isalpha() for c in label)<2:
+        return None
+
+    if norm(label) in {
+        'unknown','none','null','not known',
+        'n a','αγνωστο','αγνωστη'
+    }:
+        return None
+
+    if isinstance(x,dict):
+        return {
+            'label':label,
+            'kind':text(x.get('kind')),
+            'id':x.get('id')
+        }
+
+    return label
+
+
+def extract_structured(d,kind,collection):
+
+    if not isinstance(d,dict):
+        return None
+
+    nested=d.get('relation')
+
+    explicit=(
+        kind=='relation' or
+        d.get('kind')=='relation' or
+        isinstance(nested,dict)
+    )
+
+    graph_collection=collection in {
+        'master:ekt_relations',
+        'master:dfih_greek_financial_links'
+    }
+
+    if not explicit and not graph_collection:
+        return None
+
+    if isinstance(nested,dict):
+        d=nested
+
+    fields=[
+        ('subject','predicate','object'),
+        ('subject','action','object'),
+        ('source_name','relation_type','target_name'),
+        ('from','predicate','to'),
+        ('source','predicate','target'),
+        ('source','relation_type','target')
+    ]
+
+    for a,p,b in fields:
+
+        x=extract_endpoint(d.get(a))
+        y=extract_endpoint(d.get(b))
+        verb=text(d.get(p))
+
+        if (
+            x and y and verb and
+            len(verb)<=100 and
+            '://' not in verb and
+            '\n' not in verb
+        ):
+            return x,verb,y,d,','.join((a,p,b))
+
+    return None
+
+
+TEXT_RULES={
+    'was a member of':(
+        'member_of','person','organization'
+    ),
+    'was president of':(
+        'president_of','person','organization'
+    ),
+    'was chairman of':(
+        'chairman_of','person','organization'
+    ),
+    'was a shareholder of':(
+        'shareholder_of','person','organization'
+    ),
+    'was a shareholder in':(
+        'shareholder_in','person','organization'
+    ),
+    'was a subsidiary of':(
+        'subsidiary_of','organization','organization'
+    ),
+    'was the son of':(
+        'son_of','person','person'
+    ),
+    'was the daughter of':(
+        'daughter_of','person','person'
+    ),
+    'was married to':(
+        'married_to','person','person'
+    ),
+    'ήταν μέλος του':(
+        'member_of','person','organization'
+    ),
+    'ήταν μέλος της':(
+        'member_of','person','organization'
+    ),
+    'διετέλεσε πρόεδρος της':(
+        'president_of','person','organization'
+    ),
+    'διετέλεσε πρόεδρος του':(
+        'president_of','person','organization'
+    )
+}
+
+TEXT_RULES={
+    norm(k):v for k,v in TEXT_RULES.items()
+}
+
+
+def extract_text(value,known,allowed):
+
+    if not isinstance(value,str):
+        return
+
+    # Whole statements only. No relation inferred
+    # from simple co-occurrence of names.
+
+    for segment in value[:16000].splitlines():
+
+        segment=segment.strip()
+
+        if not segment or len(segment)>450:
+            continue
+
+        sentence=segment.rstrip('.').strip()
+
+        if any(x in sentence for x in (
+            '?','!',';','·','"', '«','»',
+            '“','”','→','(',')',':','.'
+        )):
+            continue
+
+        s=norm(sentence)
+
+        for phrase,(predicate,ka,kb) in TEXT_RULES.items():
+
+            sep=' '+phrase+' '
+
+            if s.count(sep)!=1:
+                continue
+
+            a,b=s.split(sep)
+
+            if a==b or a not in allowed or b not in allowed:
+                continue
+
+            if known.get(a,{}).get('kinds')!={ka}:
+                continue
+
+            if known.get(b,{}).get('kinds')!={kb}:
+                continue
+
+            yield (
+                known[a]['label'],
+                predicate,
+                known[b]['label'],
+                segment
+            )
+
+
+def candidate_put(
+    c,row,a,p,b,raw,method,
+    literal=None,record_kind='relation'
+):
+
+    namespace='candidate:collection:'+row['collection']
+
+    subject=entity(c,namespace,a)
+
+    object_=(
+        entity(c,namespace,b)
+        if b is not None else None
+    )
+
+    if not subject or (
+        b is not None and not object_
+    ):
+        return False
+
+    original=dict(raw)
+
+    original['_extraction']={
+        'method':method,
+        'review_status':'unreviewed',
+        'identity_status':'not_resolved',
+        'source_pk':row['pk'],
+        'source_collection':row['collection']
+    }
+
+    original['_atlas_record']={
+        'label':row['label'],
+        'year':row['year'],
+        'end_year':row['end_year'],
+        'status':row['status'],
+        'source_id':row['source_id']
+    }
+
+    return put(
+        c,
+        dataset='candidate_303',
+        collection=row['collection'],
+        record_id=str(row['source_id'])+':'+method,
+        raw=original,
+        subject=subject,
+        predicate=p,
+        object_=object_,
+        literal=literal,
+        pk=row['pk'],
+        url=row['source'],
+        locator=(
+            text(raw.get('locator')) or
+            text(raw.get('archive_ref')) or
+            'Atlas record pk='+str(row['pk'])
+        ),
+        record_kind=record_kind,
+        polarity=-1 if raw.get('polarity')==-1 else 1
+    )
+
+
+_base_query=query
+
+
+def query(c,p):
+
+    if p.get('mode')!='candidate_name':
+        return _base_query(c,p)
+
+    c.row_factory=sqlite3.Row
+
+    q=norm(p.get('q',''))
+
+    if not q:
+        return {'total':0,'rows':[]}
+
+    offset=max(0,int(p.get('offset',0)))
+
+    base='''
+        FROM claim c
+        JOIN import_record i ON i.claim_id=c.id
+        WHERE i.dataset='candidate_303'
+        AND (
+            c.subject IN (
+                SELECT entity_id
+                FROM entity_origin
+                WHERE name_key=?
+            )
+            OR c.object IN (
+                SELECT entity_id
+                FROM entity_origin
+                WHERE name_key=?
+            )
+        )
+    '''
+
+    total=c.execute(
+        'SELECT count(*)'+base,
+        (q,q)
+    ).fetchone()[0]
+
+    rows=c.execute(
+        '''
+        SELECT c.*,i.dataset,i.collection,i.pk,
+               i.raw,i.url,i.record_kind,i.locator
+        '''+base+
+        '''
+        ORDER BY i.pk,c.id
+        LIMIT 40 OFFSET ?
+        ''',
+        (q,q,offset)
+    ).fetchall()
+
+    result=[]
+
+    for r in rows:
+
+        d=dict(r)
+
+        d['subject']=info(c,d['subject'])
+
+        d['object']=(
+            info(c,d['object'])
+            if d['object'] else None
+        )
+
+        d['raw']=json.loads(d['raw'])
+
+        result.append(d)
+
+    return {
+        'total':total,
+        'rows':result
+    }
+
+
+# ATLAS FINANCIAL AND INSTITUTIONAL INTELLIGENCE 3.0.5
+
+DBNAME='atlas_knowledge_305.sqlite'
+
+ADAPTER_COLLECTIONS=(
+    'master:ekt_relations',
+    'master:dfih_greek_financial_links',
+    'master:dfih_issuer_2391_balance_sheets',
+    'master:eie'
+)
+
+ADAPTER_SCHEMA='''
+CREATE TABLE adapter_name(
+    entity_id TEXT NOT NULL REFERENCES entity(id),
+    name_key TEXT NOT NULL,
+    PRIMARY KEY(entity_id,name_key)
+);
+
+CREATE INDEX adapter_name_lookup
+ON adapter_name(name_key);
+'''
+
+def adapter_entity(c,spec):
+
+    ns,external,kind,label=spec
+
+    eid='adapter:'+digest(ns,str(external))
+
+    c.execute(
+        'INSERT OR IGNORE INTO entity VALUES(?,?,?)',
+        (eid,kind,label)
+    )
+
+    actual=c.execute(
+        'SELECT kind FROM entity WHERE id=?',(eid,)
+    ).fetchone()[0]
+
+    if actual!=kind:
+        raise ValueError('Adapter entity kind collision')
+
+    c.execute(
+        'INSERT OR IGNORE INTO entity_origin VALUES(?,?,?,?)',
+        (
+            eid,'adapter:'+ns,
+            str(external),norm(label)
+        )
+    )
+
+    c.execute(
+        'INSERT OR IGNORE INTO alias VALUES(?,?,?)',
+        (eid,label,'und')
+    )
+
+    c.execute(
+        'INSERT OR IGNORE INTO adapter_name VALUES(?,?)',
+        (eid,norm(label))
+    )
+
+    return eid
+
+
+def adapter(row):
+
+    try:
+        p=json.loads(row['payload'])
+    except (ValueError,TypeError):
+        return None
+
+    if not isinstance(p,dict):
+        return None
+
+    label=row['label']
+    detail=row['detail']
+    sid=row['source_id']
+    url=row['source']
+    status=row['status']
+    col=row['collection']
+
+    raw=dict(p)
+
+    raw.update(
+        date=None,
+        source_status=status,
+        source_label=label,
+        source_detail=detail
+    )
+
+    def node(ns,id,kind,label):
+        return (ns,id,kind,label.strip())
+
+    def pair():
+        parts=label.split(' — ')
+
+        return (
+            parts if len(parts)==2
+            and all(x.strip() for x in parts)
+            else None
+        )
+
+    if col=='master:ekt_relations':
+
+        pat=r'https?://semantics\.gr/authorities/organizations/(\d+)'
+
+        urls=re.findall(
+            pat,str(p.get('keywords',''))
+        )
+
+        source=re.fullmatch(pat,url)
+
+        predicates={
+            'hasCorporateParentAuthority':
+                'institutional_parent_authority',
+            'hasCorporateSubsidiaryAuthority':
+                'institutional_subunit_authority'
+        }
+
+        rel=re.findall(
+            r'https?://www\.loc\.gov/mads/rdf/v1#(\w+)',
+            str(p.get('keywords',''))
+        )
+
+        parts=pair()
+
+        if (
+            status!='source_record'
+            or not parts
+            or not source
+            or len(urls)!=2
+            or source[1]!=urls[0]
+            or len(rel)!=1
+            or rel[0] not in predicates
+        ):
+            return None
+
+        raw['limit']=(
+            'Authority catalogue relation; '
+            'not equity or dated control.'
+        )
+
+        return (
+            node('ekt',urls[0],'organization',parts[0]),
+            predicates[rel[0]],
+            node('ekt',urls[1],'organization',parts[1]),
+            'relation',
+            raw
+        )
+
+    if col=='master:dfih_greek_financial_links':
+
+        m=re.fullmatch(
+            r'dfih_greek_financial_links:(\d+):(persons|securities):(\d+)',
+            sid
+        )
+
+        parts=pair()
+
+        if (
+            not m or not parts
+            or url!=f'https://dfih.fr/issuers/{m[1]}/{m[2]}'
+        ):
+            return None
+
+        if (
+            f'https://dfih.fr/{m[2]}/{m[3]}'
+            not in str(p.get('keywords','')).split()
+        ):
+            return None
+
+        if (
+            m[2]=='persons'
+            and status=='person_catalogue_role'
+        ):
+
+            kind='person'
+            pred='catalogued_role_at'
+
+            raw['role_as_reported']=detail.split(
+                ' · ',1
+            )[0]
+
+            raw['limit']=(
+                'Catalogue role; not ownership; '
+                'no inferred tenure.'
+            )
+
+        elif (
+            m[2]=='securities'
+            and status=='listed_security'
+        ):
+
+            kind='security'
+            pred='catalogued_security_of'
+
+            raw['limit']=(
+                'Catalogue listing; no holder, price, '
+                'guarantee or transaction inferred.'
+            )
+
+        else:
+            return None
+
+        return (
+            node(
+                'dfih:'+m[2],m[3],
+                kind,parts[0]
+            ),
+            pred,
+            node(
+                'dfih:issuer',m[1],
+                'organization',parts[1]
+            ),
+            'relation',
+            raw
+        )
+
+    if col=='master:dfih_issuer_2391_balance_sheets':
+
+        m=re.fullmatch(
+            r'dfih_issuer_2391_balance_sheets:DFIH:2391:(\d{4}-\d{2}-\d{2}):(assets|liabilities):(\d+):\1',
+            sid
+        )
+
+        parts=pair()
+
+        if (
+            not m or not parts
+            or url!=f'https://dfih.fr/issuers/2391/balance-sheets?date={m[1]}'
+            or row['year']!=int(m[1][:4])
+        ):
+            return None
+
+        metric=re.fullmatch(
+            r'(.+) \('+m[2]+r', '+
+            m[1][:4]+r'\) · '+m[1],
+            parts[1]
+        )
+
+        if not metric:
+            return None
+
+        raw.update(
+            date=m[1],
+            metric=metric[1],
+            accounting_side=m[2],
+            line_id=m[3],
+            value=None,
+            unit='',
+            limit=(
+                'Original unit and accounting line; '
+                'not a transfer; no aggregation.'
+            )
+        )
+
+        if status=='reported_value':
+
+            v=re.fullmatch(
+                r'([+-]?\d+(?:\.\d+)?) (.+) · reported_value',
+                detail
+            )
+
+            if not v:
+                return None
+
+            raw.update(
+                value=v[1],
+                unit=v[2]
+            )
+
+        return (
+            node(
+                'dfih:issuer','2391',
+                'organization',parts[0]
+            ),
+            'balance_sheet_line',
+            None,
+            'financial_observation',
+            raw
+        )
+
+    if col=='master:eie':
+
+        if (
+            sid!='eie:'+url
+            or not url.startswith(
+                'https://greek-parliament-members.anavathmis.eu/'
+            )
+            or detail!='Βιογραφικός κατάλογος ΕΙΕ'
+            or not label.strip()
+        ):
+            return None
+
+        raw['limit']=(
+            'Biographical catalogue entry; '
+            'no additional office or term inferred.'
+        )
+
+        return (
+            node('eie',url,'person',label),
+            'biographical_catalogue_entry',
+            None,
+            'catalogue_statement',
+            raw
+        )
+
+    return None
+
+
+def import_adapter(c,row):
+
+    result=adapter(row)
+
+    if result is None:
+        return None
+
+    a,p,b,kind,raw=result
+
+    subject=adapter_entity(c,a)
+
+    object_=(
+        adapter_entity(c,b)
+        if b is not None else None
+    )
+
+    raw['_extraction']={
+        'method':'collection_adapter_305',
+        'source_pk':row['pk'],
+        'source_collection':row['collection'],
+        'review_status':'unreviewed'
+    }
+
+    raw['_atlas_record']={
+        'source_id':row['source_id'],
+        'label':row['label'],
+        'year':row['year'],
+        'end_year':row['end_year'],
+        'status':row['status']
+    }
+
+    ok=put(
+        c,
+        dataset='adapter_305',
+        collection=row['collection'],
+        record_id=row['source_id'],
+        raw=raw,
+        subject=subject,
+        predicate=p,
+        object_=object_,
+        literal=packed(raw) if b is None else None,
+        pk=row['pk'],
+        url=row['source'],
+        locator='Atlas record pk='+str(row['pk']),
+        record_kind=kind
+    )
+
+    return p if ok else False
+
+
+_query303=query
+
+
+def query(c,p):
+
+    mode=p.get('mode','stats')
+
+    if mode not in ('adapter_name','search'):
+        return _query303(c,p)
+
+    c.row_factory=sqlite3.Row
+
+    q=norm(p.get('q',''))
+
+    offset=max(0,int(p.get('offset',0)))
+
+    if mode=='search':
+
+        kind=p.get('kind','')
+
+        base='''
+            FROM entity e
+            JOIN entity_origin o ON o.entity_id=e.id
+            WHERE (
+                ?='' OR instr(o.name_key,?)>0
+                OR EXISTS(
+                    SELECT 1 FROM adapter_name a
+                    WHERE a.entity_id=e.id
+                    AND instr(a.name_key,?)>0
+                )
+            )
+            AND (?='' OR e.kind=?)
+        '''
+
+        args=(q,q,q,kind,kind)
+
+        total=c.execute(
+            'SELECT count(*)'+base,args
+        ).fetchone()[0]
+
+        rows=c.execute(
+            'SELECT e.*,o.namespace,o.external_id'+base+
+            ' ORDER BY o.name_key,e.id LIMIT 60 OFFSET ?',
+            args+(offset,)
+        )
+
+        return {
+            'total':total,
+            'rows':[dict(r) for r in rows]
+        }
+
+    if not q:
+        return {
+            'total':0,'rows':[],
+            'counts':{}
+        }
+
+    ids={
+        r[0] for r in c.execute(
+            '''
+            SELECT entity_id FROM entity_origin
+            WHERE name_key=?
+            UNION
+            SELECT entity_id FROM adapter_name
+            WHERE name_key=?
+            ''',
+            (q,q)
+        )
+    }
+
+    if not ids:
+        return {
+            'total':0,'rows':[],
+            'counts':{}
+        }
+
+    base='''
+        FROM claim c
+        JOIN import_record i ON i.claim_id=c.id
+
+        WHERE (
+            i.dataset='adapter_305'
+            OR i.record_kind='financial_observation'
+        )
+
+        AND (
+            c.subject IN (
+                SELECT entity_id FROM entity_origin
+                WHERE name_key=?
+                UNION
+                SELECT entity_id FROM adapter_name
+                WHERE name_key=?
+            )
+
+            OR (
+                i.record_kind='relation'
+                AND c.object IN (
+                    SELECT entity_id FROM entity_origin
+                    WHERE name_key=?
+                    UNION
+                    SELECT entity_id FROM adapter_name
+                    WHERE name_key=?
+                )
+            )
+        )
+    '''
+
+    args=(q,q,q,q)
+
+    counts=dict(c.execute(
+        '''
+        SELECT i.record_kind,count(*)
+        '''+base+
+        ' GROUP BY i.record_kind',
+        args
+    ).fetchall())
+
+    kind=p.get('filter','')
+
+    if kind:
+
+        if kind not in (
+            'relation',
+            'financial_observation',
+            'catalogue_statement'
+        ):
+            raise ValueError('Invalid adapter filter')
+
+        base+=' AND i.record_kind=?'
+        args+=(kind,)
+
+    total=c.execute(
+        'SELECT count(*)'+base,args
+    ).fetchone()[0]
+
+    rows=c.execute(
+        '''
+        SELECT c.*,i.dataset,i.collection,i.pk,
+               i.raw,i.url,i.record_kind,i.locator
+        '''+base+
+        ' ORDER BY i.pk,c.id LIMIT 20 OFFSET ?',
+        args+(offset,)
+    ).fetchall()
+
+    result=[]
+
+    for r in rows:
+
+        d=dict(r)
+
+        d['subject']=info(c,d['subject'])
+
+        d['object']=(
+            info(c,d['object'])
+            if d['object'] else None
+        )
+
+        d['raw']=json.loads(d['raw'])
+
+        result.append(d)
+
+    return {
+        'total':total,
+        'rows':result,
+        'counts':counts
+    }
+
+
+# ATLAS DATA RECOVERY 3.0.6.1
+
+_old_adapter=adapter
+DBNAME='atlas_knowledge_3061.sqlite'
+
+def adapter(row):
+
+    result=_old_adapter(row)
+
+    if result is not None:
+        return result
+
+    col=row['collection']
+
+    try:
+        p=json.loads(row['payload'])
+    except (ValueError,TypeError):
+        return None
+
+    if not isinstance(p,dict):
+        return None
+
+    label=row['label']
+    detail=row['detail']
+    sid=row['source_id']
+    url=row['source']
+    status=row['status']
+
+    raw=dict(p)
+
+    raw.update(
+        date=None,
+        source_status=status,
+        source_label=label,
+        source_detail=detail,
+        recovery_adapter='3.0.6.1'
+    )
+
+    if col=='master:dfih_issuer_2391_balance_sheets':
+
+        m=re.fullmatch(
+            r'dfih_issuer_2391_balance_sheets:DFIH:2391:(\d{4}-\d{2}-\d{2}):(assets|liabilities):(\d+):\1',
+            sid
+        )
+
+        if not m or status!='reported_value':
+            return None
+
+        date,side,line=m.groups()
+
+        parts=label.split(' — ',1)
+
+        if (
+            len(parts)!=2
+            or not parts[0].strip()
+            or row['year']!=int(date[:4])
+            or url!=f'https://dfih.fr/issuers/2391/balance-sheets?date={date}'
+        ):
+            return None
+
+        metric=re.fullmatch(
+            r'(.+) \('+side+r', '+
+            date[:4]+r'\) · '+re.escape(date),
+            parts[1]
+        )
+
+        v=re.fullmatch(
+            r'([+-]?\d+(?:\.\d+)?) (.+) · reported_value',
+            detail
+        )
+
+        if not metric or not v:
+            return None
+
+        raw.update(
+            date=date,
+            metric=metric[1],
+            accounting_side=side,
+            line_id=line,
+            value=v[1],
+            unit=v[2],
+            limit=(
+                'Original accounting line and unit; '
+                'not a transfer; no aggregation.'
+            )
+        )
+
+        return (
+            (
+                'dfih:issuer','2391',
+                'organization',parts[0].strip()
+            ),
+            'balance_sheet_line',
+            None,
+            'financial_observation',
+            raw
+        )
+
+    if col=='master:ekt_relations':
+
+        pat=r'https?://semantics\.gr/authorities/organizations/(\d+)'
+
+        keywords=str(p.get('keywords',''))
+
+        ids=re.findall(pat,keywords)
+        source=re.fullmatch(pat,url)
+        parts=label.split(' — ')
+
+        mapping={
+            'http://www.loc.gov/mads/rdf/v1#hasEarlierEstablishedForm':
+                'institutional_earlier_form',
+
+            'http://www.loc.gov/mads/rdf/v1#hasLaterEstablishedForm':
+                'institutional_later_form',
+
+            'https://www.semantics.gr/authorities/schemanamespaces/ekt#hadCorporateParentAuthority':
+                'institutional_former_parent',
+
+            'https://www.semantics.gr/authorities/schemanamespaces/ekt#hadCorporateSubsidiaryAuthority':
+                'institutional_former_subunit',
+
+            'https://www.semantics.gr/authorities/schemanamespaces/ekt#productOfSplit':
+                'institutional_product_of_split'
+        }
+
+        predicates=[
+            u for u in keywords.split()
+            if u in mapping
+        ]
+
+        if (
+            status!='source_record'
+            or len(parts)!=2
+            or not all(x.strip() for x in parts)
+            or not source
+            or len(ids)!=2
+            or source[1]!=ids[0]
+            or len(predicates)!=1
+        ):
+            return None
+
+        raw.update(
+            authority_predicate=predicates[0],
+            limit=(
+                'Source authority relation; '
+                'no legal identity merger, dates '
+                'or equity inferred.'
+            )
+        )
+
+        return (
+            (
+                'ekt',ids[0],
+                'organization',parts[0].strip()
+            ),
+            mapping[predicates[0]],
+            (
+                'ekt',ids[1],
+                'organization',parts[1].strip()
+            ),
+            'relation',
+            raw
+        )
+
+    return None
+
+
+# ATLAS FINAL AUTHORITY RECOVERY 3.0.6.2
+
+DBNAME='atlas_knowledge_3062.sqlite'
+
+_adapter3061=adapter
+
+def adapter(row):
+
+    old=_adapter3061(row)
+
+    if old is not None:
+        return old
+
+    if row['collection']!='master:ekt_relations':
+        return None
+
+    if row['status']!='source_record':
+        return None
+
+    try:
+        raw=json.loads(row['payload'])
+    except (ValueError,TypeError):
+        return None
+
+    if not isinstance(raw,dict):
+        return None
+
+    pat=r'https?://semantics\.gr/authorities/organizations/(\d+)'
+
+    keywords=str(raw.get('keywords',''))
+
+    ids=re.findall(pat,keywords)
+    source=re.fullmatch(pat,row['source'])
+    parts=row['label'].split(' — ')
+
+    prefix='https://www.semantics.gr/authorities/schemanamespaces/ekt#'
+
+    mapping={
+        prefix+'splitInto':
+            'institutional_split_into',
+        prefix+'absordedBy':
+            'institutional_absorbed_by',
+        prefix+'absorbedBy':
+            'institutional_absorbed_by',
+        prefix+'componentΟfΜerger':
+            'institutional_component_of_merger',
+        prefix+'componentOfMerger':
+            'institutional_component_of_merger'
+    }
+
+    predicates=[
+        x for x in keywords.split()
+        if x in mapping
+    ]
+
+    if (
+        len(ids)!=2
+        or not source
+        or source[1]!=ids[0]
+        or len(parts)!=2
+        or not all(x.strip() for x in parts)
+        or len(predicates)!=1
+    ):
+        return None
+
+    raw.update(
+        date=None,
+        source_status=row['status'],
+        source_label=row['label'],
+        source_detail=row['detail'],
+        authority_predicate=predicates[0],
+        recovery_adapter='3.0.6.2',
+        limit=(
+            'Authority catalogue relationship. '
+            'No inferred legal identity, ownership '
+            'or effective date.'
+        )
+    )
+
+    return (
+        ('ekt',ids[0],'organization',parts[0].strip()),
+        mapping[predicates[0]],
+        ('ekt',ids[1],'organization',parts[1].strip()),
+        'relation',
+        raw
+    )
+
+
+# ATLAS NETWORK COMPARISON 3.0.7
+
+import re
+from collections import defaultdict
+from contextlib import closing
+
+_read3062=read
+
+def network_year(value):
+
+    m=re.fullmatch(
+        r'(\d{4})(?:-\d{2}(?:-\d{2})?)?',
+        str(value or '').strip()
+    )
+
+    if not m:
+        return None
+
+    y=int(m[1])
+
+    return y if 1<=y<=9999 else None
+
+
+def network_period(raw):
+
+    start=network_year(
+        raw.get('date') or
+        raw.get('start') or
+        raw.get('year')
+    )
+
+    end=network_year(
+        raw.get('end') or
+        raw.get('end_year')
+    )
+
+    return start,end
+
+
+def network_at(raw,y):
+
+    if y is None:
+        return True
+
+    a,b=network_period(raw)
+
+    if a is None:
+        return False
+
+    if b is not None:
+
+        if b<a:
+            return False
+
+        return a<=y<=b
+
+    return a==y
+
+
+def network_compare(c,decisions,p):
+
+    import atlas_ownership as ownership
+
+    c.row_factory=sqlite3.Row
+
+    eid=p.get('id','')
+    seed=info(c,eid)
+
+    if not seed:
+        raise ValueError('Unknown entity')
+
+    a=network_year(p.get('a'))
+    b=network_year(p.get('b'))
+
+    if p.get('a') and a is None:
+        raise ValueError('Invalid first year')
+
+    if p.get('b') and b is None:
+        raise ValueError('Invalid second year')
+
+    if b is not None and a is None:
+        raise ValueError('First year required for comparison')
+
+    category=p.get('category','all')
+
+    if category not in ('all','ownership'):
+        raise ValueError('Invalid network category')
+
+    offset=max(0,int(p.get('offset',0)))
+    limit=30
+
+    groups_a=defaultdict(list)
+    groups_b=defaultdict(list)
+
+    inspected=0
+    excluded=0
+    undated=0
+
+    rows=c.execute("""
+        SELECT c.*,i.dataset,i.collection,i.pk,
+               i.raw,i.url,i.record_kind,i.locator
+        FROM claim c
+        JOIN import_record i ON i.claim_id=c.id
+        WHERE c.subject=? OR c.object=?
+        ORDER BY c.id
+    """,(eid,eid))
+
+    for row in rows:
+
+        inspected+=1
+
+        raw=json.loads(row['raw'])
+
+        state=decisions.get(
+            row['id'],'unreviewed'
+        )
+
+        if (
+            row['record_kind']!='relation'
+            or row['polarity']!=1
+            or not row['object']
+            or row['subject']==row['object']
+            or raw.get('graph_eligible') is False
+            or state in ('rejected','contested')
+        ):
+
+            excluded+=1
+            continue
+
+        if (
+            p.get('accepted')=='1'
+            and state!='accepted'
+        ):
+
+            excluded+=1
+            continue
+
+        if (
+            category=='ownership'
+            and not ownership.classify(row,raw)
+        ):
+
+            excluded+=1
+            continue
+
+        if network_period(raw)[0] is None:
+            undated+=1
+
+        peer=(
+            row['object']
+            if row['subject']==eid
+            else row['subject']
+        )
+
+        item={
+            'id':row['id'],
+            'predicate':row['predicate'],
+            'direction':(
+                'out'
+                if row['subject']==eid
+                else 'in'
+            ),
+            'decision':state,
+            'date':raw.get('date') or raw.get('start'),
+            'end':raw.get('end'),
+            'percent':(
+                ownership.percent(raw)
+                if ownership.classify(row,raw)
+                else None
+            ),
+            'summary':raw.get('summary'),
+            'limit':raw.get('limit'),
+            'pk':row['pk'],
+            'url':row['url'],
+            'locator':row['locator'],
+            'collection':row['collection']
+        }
+
+        if network_at(raw,a):
+            groups_a[peer].append(item)
+
+        if b is not None and network_at(raw,b):
+            groups_b[peer].append(item)
+
+    ids_a=set(groups_a)
+    ids_b=set(groups_b)
+
+    peers=[]
+
+    for peer in ids_a|ids_b:
+
+        n=info(c,peer)
+
+        if not n:
+            continue
+
+        left=groups_a.get(peer,[])
+        right=groups_b.get(peer,[])
+
+        peers.append({
+            'node':n,
+            'count_a':len(left),
+            'count_b':len(right),
+            'claims_a':left[:5],
+            'claims_b':right[:5],
+            'predicates_a':sorted({
+                r['predicate'] for r in left
+            }),
+            'predicates_b':sorted({
+                r['predicate'] for r in right
+            })
+        })
+
+    peers.sort(key=lambda r:(
+        -(bool(r['count_a']) and bool(r['count_b'])),
+        -(r['count_a']+r['count_b']),
+        r['node']['label'].casefold(),
+        r['node']['id']
+    ))
+
+    return {
+        'node':seed,
+        'a':a,
+        'b':b,
+        'inspected':inspected,
+        'excluded':excluded,
+        'undated':undated,
+        'peers_a':len(ids_a),
+        'peers_b':len(ids_b),
+        'common':len(ids_a&ids_b),
+        'only_a':len(ids_a-ids_b),
+        'only_b':len(ids_b-ids_a),
+        'claims_a':sum(map(len,groups_a.values())),
+        'claims_b':sum(map(len,groups_b.values())),
+        'total':len(peers),
+        'rows':peers[offset:offset+limit]
+    }
+
+
+def read(data,p):
+
+    if p.get('mode')!='network_compare':
+        return _read3062(data,p)
+
+    import atlas_ownership as ownership
+
+    with closing(
+        ownership.readonly(Path(data)/DBNAME)
+    ) as c:
+
+        with closing(
+            ownership.readonly(
+                Path(data)/'atlas_review_304.sqlite'
+            )
+        ) as rc:
+
+            return network_compare(
+                c,ownership.latest(rc),p
+            )

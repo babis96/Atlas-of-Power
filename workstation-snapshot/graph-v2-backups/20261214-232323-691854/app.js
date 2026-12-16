@@ -1,0 +1,3916 @@
+'use strict';const $=id=>document.getElementById(id);let token='',active='atlas-people',offset=0,last=0,cols=[],series=[];const E=(tag,text,cls)=>{let x=document.createElement(tag);if(text!=null)x.textContent=String(text);if(cls)x.className=cls;return x};const fmt=x=>Number(x||0).toLocaleString('el-GR');function urlLink(u){try{let x=new URL(u);if(!['http:','https:'].includes(x.protocol))return E('span',u);let a=E('a','Πηγή ↗');a.href=x.href;a.target='_blank';a.rel='noopener noreferrer';return a}catch{return E('span',u||'Χωρίς URL')}}async function api(path,method='GET',body){let r=await fetch('/api/'+path,{method,headers:method==='POST'?{'X-Atlas-Token':token,'Content-Type':'application/json'}:undefined,body:body===undefined?undefined:JSON.stringify(body)});let d=await r.json();if(!r.ok)throw Error(d.error||r.status);return d}function err(e){$('notice').textContent=String(e.message||e)}function clear(){ $('notice').textContent='' }async function stats(){let s=await api('stats');$('live').textContent=s.paused?'Σε παύση':s.jobs.running?'Εισαγωγή…':'Τοπική σύνδεση';$('metrics').replaceChildren(...[['Pilot',s.pilot],['Κεντρικές εγγραφές',s.master],['FRUS έγγραφα',s.frus],['Εισαγμένες συλλογές',s.collections],['Αρχεία (MiB)',Math.round(s.bytes/1048576)],['Αποτυχίες',s.jobs.failed||0]].map(([k,v])=>{let a=E('div',null,'metric');a.append(E('strong',fmt(v)),E('small',k));return a}));$('statusline').textContent=`Συλλογές καταλόγου: ${s.catalogued} · εκκρεμείς εργασίες: ${s.jobs.queued||0} · επιτυχίες: ${s.jobs.done||0} · Node.js: ${s.node?'διαθέσιμο':'λείπει — οι εργασίες master περιμένουν'}`}
+async function collections(){cols=await api('collections');let selected=$('collection').value;$('collection').replaceChildren(new Option('Όλες',''),...cols.filter(c=>c.status==='indexed').map(c=>new Option(c.label,c.id)));$('collection').value=selected;renderCols()}
+function renderCols(){let q=$('col-filter').value.toLowerCase();$('col-list').replaceChildren(...cols.filter(c=>(c.label+' '+c.id+' '+c.domain).toLowerCase().includes(q)).map(c=>{let a=E('article',null,'card');a.append(E('span',c.status,'tag'),E('span',c.domain,'tag'),E('h3',c.label),E('p',`${c.actual==null?'—':fmt(c.actual)} / ${c.expected==null?'άγνωστο':fmt(c.expected)} · ${c.rights}`),urlLink(c.origin));return a}))}
+function params(){return new URLSearchParams({q:$('q').value,collection:$('collection').value,kind:$('kind').value,from:$('from').value,to:$('to').value,offset})}async function search(){clear();let d=await api('records?'+params());last=d.total;$('results-count').textContent=`${fmt(d.total)} εγγραφές · ${d.total?offset+1:0}–${Math.min(d.total,offset+d.rows.length)}`;$('prev').disabled=offset===0;$('next').disabled=offset+60>=last;$('results').replaceChildren(...d.rows.map(r=>{let a=E('article',null,'card');a.append(E('span',r.collection,'tag'),E('span',r.status,'tag'),E('h3',r.label),E('p',r.detail),E('p',`${r.year??'Άγνωστο έτος'}${r.end_year&&r.end_year!==r.year?'–'+r.end_year:''} · ${r.rights}`));let b=E('button','Πλήρης εγγραφή');b.onclick=()=>detail(r.pk).catch(err);a.append(b,E('span',' '),urlLink(r.source));return a}))}
+async function detail(pk){let r=await api('record?id='+pk);$('detail-body').replaceChildren(E('h2',r.label),urlLink(r.source),E('pre',JSON.stringify(JSON.parse(r.payload),null,2)));let n=E('button','Σύνδεση με σημείωση');n.onclick=()=>{$('detail').close();noteRef={collection:r.collection,source_id:r.source_id};$('note-ref').textContent=r.collection+' / '+r.source_id;view('notes').catch(err)};if(r.pdf)$('detail-body').prepend(netButton('Άνοιγμα τοπικής σελίδας PDF',async()=>{$('detail').close();await view('pages');await pdfOpen(r.pdf.id,r.pdf.page)}));$('detail-body').prepend(n);$('detail').showModal()}
+async function jobs(){let d=await api('jobs');$('job-list').replaceChildren(...d.filter(j=>!$('job-filter').value||j.status===$('job-filter').value).map(j=>{let a=E('article',null,'card');a.append(E('span',j.status,'tag'),E('h3',j.label),E('p',`${j.kind} · προσπάθειες ${j.attempts} · ${j.updated}`));if(j.error)a.append(E('pre',j.error));return a}))}
+async function economic(){series=await api('economics');$('series').replaceChildren(new Option('Επιλογή σειράς',''),...series.map((s,i)=>new Option(s.label,i)));$('plot').replaceChildren();$('series-table').replaceChildren()}
+function draw(){let s=series[$('series').value];if(!s)return;let p=s.points,lo=Math.min(...p.map(x=>x.value)),hi=Math.max(...p.map(x=>x.value)),min=Math.min(...p.map(x=>x.year)),max=Math.max(...p.map(x=>x.year)),ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 720 260');let X=x=>50+(x-min)/(max-min||1)*630,Y=y=>215-(y-lo)/(hi-lo||1)*175;function shape(t,attrs){let z=document.createElementNS(ns,t);for(let [k,v] of Object.entries(attrs))z.setAttribute(k,v);svg.append(z);return z}shape('line',{x1:50,y1:215,x2:680,y2:215,stroke:'#778b99'});for(let x of p)shape('circle',{cx:X(x.year),cy:Y(x.value),r:5,fill:'#116b73'});for(let [x,y,t] of [[50,245,min],[640,245,max],[4,45,hi],[4,215,lo]]){let a=shape('text',{x,y,fill:'#526879','font-size':12});a.textContent=t}$('plot').replaceChildren(svg);let table=E('table'),head=E('tr');for(let t of ['Έτος','Τιμή','Τεκμήριο'])head.append(E('th',t));table.append(head);for(let x of p){let r=E('tr'),src=E('td');src.append(urlLink(x.source));r.append(E('td',x.year),E('td',x.value),src);table.append(r)}$('series-table').replaceChildren(table)}
+async function refresh(){await stats();if(active==='jobs')await jobs();if(active==='collections')await collections()}
+async function view(v){active=v;document.querySelectorAll('.view').forEach(x=>x.hidden=x.id!==v);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===v));$('title').textContent=document.querySelector(`nav button[data-view="${v}"]`).textContent;clear();if(v==='search'){await collections();offset=0;await search()}if(v==='collections')await collections();if(v==='jobs')await jobs();if(v==='economic')await economic();if(v==='library')await libraryView();if(v==='pages')await pdfSearch();if(v==='subjects')await subjectView();if(v==='newspapers')await paperSearch();if(v==='period')await periodView();if(v==='register')await registerView();if(v==='history')await historyView();if(v==='network'&&!$('net-names').childElementCount)await network();if(v==='claims')await claimView();if(v==='notes')await notesView()}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>view(b.dataset.view).catch(err));document.querySelectorAll('[data-action]').forEach(b=>b.onclick=async()=>{try{clear();let r=await api(b.dataset.action,'POST');if(r.path)$('notice').textContent='Αντίγραφο: '+r.path;await refresh()}catch(e){err(e)}});$('filters').onsubmit=e=>{e.preventDefault();offset=0;search().catch(err)};$('prev').onclick=()=>{offset=Math.max(0,offset-60);search().catch(err)};$('next').onclick=()=>{if(offset+60<last)offset+=60;search().catch(err)};$('export').onclick=async()=>{try{let d=await api('export?'+params()),u=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'})),a=E('a');a.href=u;a.download='atlas-search.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}catch(e){err(e)}};$('col-filter').oninput=renderCols;$('series').onchange=draw;$('close-detail').onclick=()=>$('detail').close();$('run-qa').onclick=async()=>{try{$('qa-result').textContent=JSON.stringify(await api('qa'),null,2)}catch(e){err(e)}};(async()=>{token=(await api('session')).token;await refresh();setInterval(()=>refresh().catch(err),4000)})().catch(err);
+
+let libraryOffset=0,libraryTotal=0,noteRef={};
+async function libraryView(){let d=await api('library?'+new URLSearchParams({q:$('library-q').value,offset:libraryOffset}));libraryTotal=d.total;$('library-count').textContent=fmt(d.total)+' πρωτότυπα αρχεία';$('library-prev').disabled=libraryOffset===0;$('library-next').disabled=libraryOffset+60>=libraryTotal;$('library-list').replaceChildren(...d.rows.map(r=>{let a=E('article',null,'card');a.append(E('h3',r.title||r.url||r.sha256),E('p',fmt(r.bytes)+' bytes · '+r.created),E('pre',r.sha256),urlLink(r.url));let b=E('button','Προέλευση και τοπική διαδρομή');b.onclick=async()=>{try{let x=await api('object?sha='+r.sha256);$('detail-body').replaceChildren(E('h2','Αρχείο'),E('pre',JSON.stringify(x,null,2)));$('detail').showModal()}catch(e){err(e)}};a.append(b);return a}))}
+$('library-search').onclick=()=>{libraryOffset=0;libraryView().catch(err)};$('library-prev').onclick=()=>{libraryOffset=Math.max(0,libraryOffset-60);libraryView().catch(err)};$('library-next').onclick=()=>{if(libraryOffset+60<libraryTotal)libraryOffset+=60;libraryView().catch(err)};$('library-qa').onclick=async()=>{try{$('library-check').textContent='Έλεγχος…';$('library-check').textContent=JSON.stringify(await api('object-qa'),null,2)}catch(e){err(e)}};
+async function claimView(){let d=await api('claims?'+new URLSearchParams({q:$('claim-q').value,from:$('claim-from').value,to:$('claim-to').value}));$('claim-count').textContent=fmt(d.total)+' ισχυρισμοί · έως 200 ανά προβολή';$('claim-list').replaceChildren(...d.rows.map(r=>{let a=E('article',null,'card');a.append(E('span',r.grade,'tag'),E('h3',r.subject+' → '+r.object),E('p',(r.predicate||'')+' · '+(r.date||'Άγνωστο')),E('p',r.limit),urlLink(r.source));return a}))}
+$('claim-search').onclick=()=>claimView().catch(err);
+async function notesView(){let d=await api('notes');$('note-list').replaceChildren(...d.map(n=>{let a=E('article',null,'card');a.append(E('h3',n.title),E('pre',n.body),E('p',n.created+(n.collection?' · '+n.collection+' / '+n.source_id:'')));return a}))}
+$('note-clear').onclick=()=>{noteRef={};$('note-ref').textContent=''};$('note-save').onclick=async()=>{try{await api('note','POST',{title:$('note-title').value,body:$('note-body').value,...noteRef});$('note-title').value='';$('note-body').value='';$('note-clear').click();await notesView()}catch(e){err(e)}};$('job-filter').onchange=()=>jobs().catch(err);
+
+async function harvestStatus(){try{const d=await api("stats");$("harvest-status").textContent=JSON.stringify(d.harvest,null,2)}catch(e){err(e)}}
+harvestStatus();setInterval(harvestStatus,5000);
+let netRequest=0;
+function netButton(label,action){
+  const b=E('button',label);
+  b.onclick=()=>Promise.resolve(action()).catch(err);
+  return b;
+}
+function netRecord(r){
+  const card=E('article',null,'card');
+  card.append(E('small',[r.year,r.collection].filter(Boolean).join(' · ')),
+    E('h3',r.label),E('p',r.excerpt||''),netButton('Πλήρης εγγραφή',()=>detail(r.pk)),urlLink(r.source));
+  return card;
+}
+async function network(name='',q='',start=0){
+  const ticket=++netRequest;
+  clear();
+  $('net-q').value=name||q;
+  const d=await api('network?'+new URLSearchParams({name,q,offset:start}));
+  if(ticket!==netRequest)return;
+  const list=$('net-names'),focus=$('net-focus'),hits=$('net-hits');
+  list.replaceChildren(E('small',fmt(d.names.length)+' από '+fmt(d.total)+' ονομασίες'));
+  const options=E('div',null,'actions');
+  list.append(options);
+  let index=0;
+  function expand(){
+    for(const [key,n] of d.names.slice(index,index+20))
+      options.append(netButton(key+' · '+fmt(n),()=>network(key)));
+    index+=20;
+    if(index>=d.names.length)more.remove();
+  }
+  const more=netButton('Περισσότερες ονομασίες',expand);
+  list.append(more);expand();
+  focus.replaceChildren();hits.replaceChildren();
+  if(name){
+    focus.append(E('h2',name),E('p',fmt(d.timeline.length)+' εγγραφές · '+fmt(d.urls)+' διαφορετικές διευθύνσεις πηγών'));
+    focus.append(netButton('Αναζήτηση ονομασίας στα πρόσωπα και τους θεσμούς',()=>goRegister(name)));
+    entityGraph(focus,name,d.timeline);
+    const peers=new Map();
+    for(const r of d.timeline){
+      for(const key of new Set([r.subject,r.object].map(x=>String(x||'').trim())))
+        if(key&&key!==name)peers.set(key,(peers.get(key)||0)+1);
+    }
+    const links=E('div',null,'actions');
+    for(const [k,n] of [...peers].sort((a,b)=>b[1]-a[1]))
+      links.append(netButton(k+' · '+n,()=>network(k)));
+    if(peers.size)focus.append(E('h3','Άλλα μέρη των εγγραφών'),links);
+    if(d.docs.length){
+      const box=E('details');
+      box.append(E('summary','Έγγραφα με ίδια διεύθυνση πηγής · '+d.docs.length),...d.docs.map(netRecord));
+      focus.append(box);
+    }
+    focus.append(E('h3','Χρονολόγιο ανά έτος'));
+    const filter=E('select');
+    filter.setAttribute('aria-label','Τύπος εγγραφής');
+    filter.append(new Option('Όλες οι εγγραφές',''),new Option('Σχέσεις','relation'),new Option('Οικονομικές παρατηρήσεις','financial_observation'));
+    const events=E('div');
+    focus.append(filter,events);
+    function render(){
+      events.replaceChildren();
+      for(const r of d.timeline){
+        if(filter.value&&filter.value!==r.kind)continue;
+        const card=E('article',null,'card');
+        card.append(E('span',r.date||r.year||'Χωρίς χρονολογία','tag'),
+          E('small',[r.kind==='relation'?'Σχέση':'Οικονομική παρατήρηση',r.grade,r.evidence_status].filter(Boolean).join(' · ')),
+          E('h3',[r.subject,r.predicate,r.object].filter(Boolean).join(' → ')));
+        if(r.value!=null)card.append(E('strong',r.value+' '+(r.unit||'')));
+        if(r.description)card.append(E('p',r.description));
+        if(r.limit)card.append(E('p','Όριο ερμηνείας — '+r.limit));
+        if(r.archive_ref)card.append(E('p',r.archive_ref));
+        const related=d.docs.filter(doc=>doc.source===r.source);
+        if(related.length){
+          const refs=E('details');
+          refs.append(E('summary','Ίδια διεύθυνση πηγής · '+related.length),...related.map(netRecord));
+          card.append(refs);
+        }
+        card.append(netButton('Τεκμήριο & σημείωση',()=>detail(r.pk)),urlLink(r.source));
+        events.append(card);
+      }
+      if(!events.childElementCount)events.append(E('p','Δεν υπάρχουν εγγραφές αυτού του τύπου.'));
+    }
+    filter.onchange=render;render();
+  }
+  if((name||q).length>=3){
+    hits.append(E('h2','Αναφορές σε έγγραφα και συλλογές'),E('p','Αντιστοιχίες φράσης στο κείμενο ή στα μεταδεδομένα του ευρετηρίου. Δεν αποδεικνύουν σχέση. Τα αποσπάσματα εμφανίζονται χωρίς τόνους.'),...d.hits.map(netRecord));
+    if(!d.hits.length)hits.append(E('p','Δεν βρέθηκε η φράση. Δοκίμασε άλλη γραφή ή επώνυμο.'));
+    for(const [label,step] of [['Προηγούμενες',-25],['Επόμενες',25]])
+      if(step<0?start:d.more)hits.append(netButton(label,async()=>{await network(name,q,start+step);hits.scrollIntoView()}));
+  }else if(name||q)hits.append(E('p','Για αναζήτηση στις άλλες συλλογές χρειάζονται τουλάχιστον 3 χαρακτήρες.'));
+}
+$('net-form').onsubmit=e=>{e.preventDefault();network('',$('net-q').value.trim()).catch(err)};
+$('net-reset').onclick=()=>network().catch(err);
+let histTicket=0;
+async function historyView(kind='',offset=0){
+  const ticket=++histTicket,year=$('hist-year').value,category=$('hist-category').value;
+  clear();
+  const data=await api('history?'+new URLSearchParams({year,category,kind,offset}));
+  if(ticket!==histTicket)return;
+  const years=E('select');
+  years.setAttribute('aria-label','Έτη με διαθέσιμο υλικό');
+  years.append(new Option('Έτη με διαθέσιμο υλικό · πλήθος',''));
+  for(const y of data.years)years.append(new Option((y.yr||'Χωρίς έτος')+' · '+fmt(y.n),y.yr||0));
+  years.onchange=()=>{if(years.value){$('hist-year').value=years.value;historyView().catch(err)}};
+  $('hist-years').replaceChildren(years);
+  $('hist-info').textContent={
+    base:'Το έτος αφορά την εγγραφή ή την αρχή περιόδου. Περιλαμβάνονται στατιστικές σειρές και κατάλογοι.',
+    frus:'Έτος εγγράφου FRUS. Λεκτικές αντιστοιχίες για Ελλάδα, Έλληνες και επιλεγμένα τοπωνύμια. Έλεγξε το πρωτότυπο για αμφίσημες αναφορές.',
+    mention:'Ημερομηνίες μέσα σε περιγραφές χωρίς καταχωρισμένο έτος. Χρειάζονται επιβεβαίωση.',
+    multiple:'Το κείμενο περιέχει διαφορετικές ημερομηνίες. Κάθε αναφορά εμφανίζεται χωριστά.',
+    catalog:'Το έτος ανήκει στον κατάλογο. Η χρονολογία κάθε σελίδας παραμένει αβέβαιη.'
+  }[category];
+  const labels={archive_metadata:'Αρχεία',document:'Έγγραφα',economic:'Οικονομία',economics:'Οικονομικοί δείκτες',economy:'Οικονομικές σειρές',financial_observation:'Οικονομικές παρατηρήσεις',geopolitics:'Γεωπολιτική',historical:'Ιστορία',institutional:'Θεσμοί',political:'Πολιτική',press:'Τύπος',relation:'Σχέσεις',social:'Κοινωνία'};
+  const types=$('hist-kinds'),rows=$('hist-rows');
+  types.replaceChildren();rows.replaceChildren();
+  for(const t of data.counts.filter(x=>x.category===category))
+    types.append(netButton((labels[t.kind]||t.kind)+' · '+fmt(t.n),()=>historyView(t.kind)));
+  if(kind)types.append(netButton('Όλα',()=>historyView()));
+  rows.append(E('h2',(Number(year)||'Χωρίς έτος')+' · '+(labels[kind]||'Όλο το υλικό της επιλογής')));
+  if(kind==='press')rows.append(E('p','Οι καταλογογραφικές εγγραφές βοηθούν στον εντοπισμό φύλλων. Η χρονολογία δεν τεκμηριώνει κάλυψη συγκεκριμένου γεγονότος.'));
+  if(category==='base')rows.append(netButton('Πρόσωπα και θεσμοί του έτους',()=>goRegister('',Number(year)||-1)));
+  if(!Number(year)||(+year>=1943&&+year<=1981))rows.append(netButton('Θέματα FRUS',()=>openSubjects(year)));
+  if(Number(year))rows.append(netButton('Μνείες του έτους σε PDF',async()=>{
+    $('pdf-q').value='';$('pdf-year').value=year;await view('pages');$('pdf-form').scrollIntoView();
+  }));
+  if(!data.rows.length)rows.append(E('p','Δεν βρέθηκαν εγγραφές. Δες τα έτη με διαθέσιμο υλικό.'));
+  for(const r of data.rows){
+    const card=netRecord({...r,year:r.stamp||r.yr,excerpt:r.excerpt||r.detail});
+    card.prepend(E('small',[labels[r.kind],r.status,r.pos!=null?'Θέση αναφοράς '+r.pos:'',category==='base'&&r.end_year>r.yr?'έως '+r.end_year:''].filter(Boolean).join(' · ')));
+    rows.append(card);
+  }
+  for(const [label,step] of [['Προηγούμενα',-30],['Επόμενα',30]])
+    if(step<0?offset:data.more)rows.append(netButton(label,async()=>{await historyView(kind,offset+step);rows.scrollIntoView()}));
+}
+$('hist-form').onsubmit=e=>{e.preventDefault();historyView().catch(err)};
+$('hist-category').onchange=()=>historyView().catch(err);
+let regTicket=0,regNode='';
+async function goRegister(q='',year=''){
+  $('reg-form').reset();
+  $('reg-q').value=q;
+  $('reg-year').value=year;
+  regNode='';
+  await view('register');
+  $('reg-form').scrollIntoView();
+}
+async function registerView(offset=0){
+  const ticket=++regTicket;
+  clear();
+  const args=new URLSearchParams({node:regNode,q:$('reg-q').value,year:$('reg-year').value,status:$('reg-status').value,offset});
+  const d=await api('register?'+args);
+  if(ticket!==regTicket)return;
+  const list=$('reg-list');
+  const kinds={person:'Πρόσωπο',organization:'Φορέας',government:'Κυβέρνηση',event:'Γεγονός',archive:'Αρχείο',publication:'Έκδοση'};
+  function person(n){
+    const b=netButton(n.label,async()=>{
+      $('reg-form').reset();regNode=n.id;
+      await registerView();list.scrollIntoView();
+    });
+    b.title=kinds[n.kind]+' · '+n.id+' · Όλα τα έτη';
+    return b;
+  }
+  list.replaceChildren(E('h2',d.node?d.node.label+' · '+d.node.id:'Ιστορικές σχέσεις'),
+    E('p',fmt(d.total)+' εγγραφές · '+fmt(d.urls)+' διευθύνσεις πηγών. Επίλεξε όνομα για όλες τις εγγραφές του συγκεκριμένου αναγνωριστικού.'));
+  if(d.node)list.append(netButton('Άνοιγμα προφίλ και γράφου',()=>AG.open(d.node)));
+  if(d.node)list.append(netButton('Αναζήτηση ονομασίας στις υπόλοιπες συλλογές',async()=>{await view('network');await network('',d.node.label);$('net-form').scrollIntoView()}));
+  for(const n of d.identities){
+    const b=person(n);b.textContent+=' · '+n.id;list.append(b);
+  }
+  for(const r of d.events){
+    const card=E('article',null,'card'),pair=E('div',null,'actions');
+    pair.append(person(r.subject),E('strong',r.action),person(r.object));
+    card.append(E('span',r.status==='reported'?'Αναφερόμενη':'Τεκμηριωμένη στην πηγή','tag'),
+      E('strong',(r.date||'Άγνωστη αρχή')+(r.end?' – '+r.end:'')),pair);
+    if(r.note)card.append(E('p',r.note));
+    card.append(E('p',[r.sourceKind,r.locator,r.ref,r.predicate].filter(Boolean).join(' · ')),
+      urlLink(r.source),netButton('Εγγραφή & σημείωση',()=>detail(r.pk)));
+    list.append(card);
+  }
+  for(const [label,step] of [['Προηγούμενα',-40],['Επόμενα',40]])
+    if(step<0?offset:offset+40<d.total)list.append(netButton(label,async()=>{await registerView(offset+step);list.scrollIntoView()}));
+}
+$('reg-form').onsubmit=e=>{e.preventDefault();regNode='';registerView().catch(err)};
+$('reg-all').onclick=()=>goRegister().catch(err);
+let periodTicket=0;
+function periodCard(e){
+  const card=E('article',null,'card'),refs=E('details');
+  if(e.publication){
+    card.append(E('small',(e.eventDate?'Γεγονός ή πράξη '+e.eventDate+' · ':'')+'Ελληνικός Τηλέγραφος · φύλλο '+e.publication));
+    const pages=E('div',null,'actions');
+    for(const p of e.paperPages)pages.append(netButton('Σελίδα '+p.n,async()=>{
+      $('paper-year').replaceChildren(new Option(p.stamp.slice(0,4),p.stamp.slice(0,4)));
+      $('paper-title').value='';$('paper-q').value='';
+      await view('newspapers');await paperPage(p.id);
+    }));
+    card.append(pages);
+  }else if(e.date&&e.date.length>4)card.append(E('small',e.date));
+  refs.append(E('summary','Εγγραφές και πηγές · '+e.refs.length));
+  refs.ontoggle=()=>{
+    if(refs.open&&refs.childElementCount===1){
+      for(const r of e.refs)refs.append(netRecord({...r,collection:r.source_id,excerpt:r.detail}));
+    }
+  };
+  card.append(E('h3',e.title),E('p',e.text));
+  if(e.rows){
+    const wrap=E('div',null,'source-table'),table=E('table');
+    for(const [i,row] of [e.headers||['Μέγεθος','Κατηγορία','Τιμή','Μονάδα','Έλεγχος'],...e.rows].entries()){
+      const tr=E('tr');
+      for(const field of row)tr.append(E(i?'td':'th',field));
+      table.append(tr);
+    }
+    wrap.append(table);card.append(wrap);
+    if(!e.pdfDoc)for(const page of e.pages)card.append(netButton('USDA · σελ. '+page,async()=>{await view('pages');await pdfOpen('usda-pl480',page)}));
+  }
+  if(e.pdfDoc)for(const page of e.pages)card.append(netButton(e.pdfDoc+' · σελ. '+page,async()=>{await view('pages');await pdfOpen(e.pdfDoc,page)}));
+  if(e.links){
+    const links=E('div',null,'actions');
+    for(const [label,url] of e.links){
+      const a=urlLink(url);a.textContent=label+' ↗';links.append(a);
+    }
+    card.append(links);
+  }
+  if(e.refs.length)card.append(refs);
+  return card;
+}
+async function periodView(){
+  clear();
+  const t=++periodTicket,body=$('period-body');
+  body.replaceChildren();
+  const d=await api('period?'+new URLSearchParams({from:$('period-from').value,to:$('period-to').value}));
+  if(t!==periodTicket)return;
+  body.append(...d.overview.map(periodCard));
+  for(const [year,events] of Object.entries(d.years)){
+    const section=E('details',null,'card');
+    section.append(E('summary',year+' · '+(events.length?events.length+' ενότητες':'Κενό στις επιλεγμένες σειρές')));
+    section.ontoggle=()=>{
+      if(section.open&&section.childElementCount===1){
+        if([1821,1822,1828,1829,1830,1831,1832,1833,1834,1835,1836].includes(+year))section.append(netButton('Ανάγνωση Τύπου',async()=>{
+          $('paper-year').replaceChildren(new Option(year,year));$('paper-title').value='';$('paper-q').value='';
+          await view('newspapers');$('paper-form').scrollIntoView();
+        }));
+        if(d.press[year])section.append(netButton('Κατάλογος Τύπου · '+fmt(d.press[year]),async()=>{
+          $('hist-year').value=year;$('hist-category').value='base';
+          await view('history');await historyView('press');$('hist-form').scrollIntoView();
+        }));
+        if(+year>=1943&&+year<=1981)section.append(netButton('Θέματα FRUS',()=>openSubjects(year)));
+        section.append(netButton('Όλα τα τεκμήρια του έτους',async()=>{
+          $('hist-year').value=year;$('hist-category').value='base';await view('history');$('hist-form').scrollIntoView();
+        }),netButton('Πρόσωπα & θεσμοί',()=>goRegister('',year)),...events.map(periodCard));
+      }
+    };
+    body.append(section);
+    if(year===$('period-from').value)section.open=true;
+  }
+}
+$('period-form').onsubmit=e=>{e.preventDefault();periodView().catch(err)};
+for(const [a,b] of [[1821,1832],[1878,1898],[1918,1928],[1946,1962],[1963,1979],[1833,1862],[1863,1912],[1913,1922],[1923,1940],[1941,1949],[1950,1966],[1967,1974],[1974,1981],[1982,2009],[2010,2019],[2020,2026]]){
+  $('period-quick').append(netButton(a+'–'+b,()=>{$('period-from').value=a;$('period-to').value=b;return periodView()}));
+}
+let pdfTicket=0;
+async function pdfSearch(){
+  clear();
+  const ticket=++pdfTicket;
+  $('pdf-reader').replaceChildren();$('pdf-results').replaceChildren();
+  const d=await api('pages?'+new URLSearchParams({q:$('pdf-q').value,year:$('pdf-year').value}));
+  if(ticket!==pdfTicket)return;
+  const list=$('pdf-results');
+  list.append(E('h2',fmt(d.hits.length)+' σελίδες'));
+  for(const doc of d.docs){
+    const hits=d.hits.filter(h=>h.id===doc.id),box=E('details',null,'card');
+    box.append(E('summary',doc.title+' · '+hits.length+' / '+doc.pages));
+    for(const h of hits){
+      box.append(netButton('Σελ. '+h.page,()=>pdfOpen(doc.id,h.page)),E('p',h.short?'Ελάχιστο κείμενο · δες την εικόνα':h.excerpt));
+    }
+    list.append(box);
+  }
+}
+async function pdfOpen(id,page){
+  const ticket=++pdfTicket,args=new URLSearchParams({id,page}),d=await api('pages?'+args);
+  if(ticket!==pdfTicket)return;
+  const reader=$('pdf-reader'),pic=E('img'),tools=E('div',null,'actions'),text=E('details'),links=E('details');
+  pic.src='/api/page-image?'+args;pic.alt=d.doc.title+' · σελίδα '+page;
+  pic.onerror=()=>err(Error('Αδυναμία φόρτωσης εικόνας'));
+  for(const [label,step] of [['Προηγούμενη',-1],['Επόμενη',1]])
+    if(page+step>0&&page+step<=d.doc.pages)tools.append(netButton(label,()=>pdfOpen(id,page+step)));
+  tools.append(urlLink(d.doc.source+'#page='+page),netButton('Επιστροφή στα αποτελέσματα',()=>{reader.replaceChildren();$('pdf-results').scrollIntoView()}));
+  text.append(E('summary','Εξαγόμενο κείμενο'),E('pre',d.body||'Δεν ανακτήθηκε κείμενο.'));
+  links.append(E('summary','Παραπομπές του Pilot · '+d.refs.length));
+  for(const r of d.refs)links.append(netRecord({...r,collection:r.source_id,excerpt:r.detail}));
+  reader.replaceChildren(E('h2',d.doc.title+' · '+page+' / '+d.doc.pages),tools,E('small',d.doc.rights),links,text,pic);
+  reader.scrollIntoView();
+}
+$('pdf-form').onsubmit=e=>{e.preventDefault();pdfSearch().catch(err)};
+let subjectTicket=0;
+for(let y=1943;y<=1981;y++)$('sub-year').append(new Option(y,y));
+$('sub-year').append(new Option('Χωρίς ημερομηνία',0));
+$('sub-year').value='1947';
+async function openSubjects(year){
+  $('sub-year').value=String(+year);
+  $('sub-q').value='';
+  await view('subjects');
+  $('sub-form').scrollIntoView();
+}
+async function subjectView(topic='',offset=0){
+  clear();
+  const ticket=++subjectTicket,year=$('sub-year').value;
+  const d=await api('frus-subjects?'+new URLSearchParams({year,topic,offset,q:$('sub-q').value}));
+  if(ticket!==subjectTicket)return;
+  const tags=$('sub-tags'),list=$('sub-results');
+  tags.replaceChildren(netButton('Όλα',()=>subjectView()));
+  for(const [name,n] of Object.entries(d.counts))tags.append(netButton(name+' · '+fmt(n),()=>subjectView(name)));
+  list.replaceChildren(E('h2',topic||'Όλα τα αποσπάσματα'),E('p',fmt(d.total)+' αποσπάσματα από '+fmt(d.documents)+' έγγραφα'));
+  for(const r of d.rows){
+    const card=netRecord({...r,collection:r.source_id});
+    card.prepend(E('small',r.tags.join(' · ')));
+    list.append(card);
+  }
+  for(const [label,step] of [['Προηγούμενα',-25],['Επόμενα',25]])
+    if(step<0?offset:offset+25<d.total)list.append(netButton(label,async()=>{await subjectView(topic,offset+step);list.scrollIntoView()}));
+}
+$('sub-form').onsubmit=e=>{e.preventDefault();subjectView().catch(err)};
+$('sub-year').onchange=()=>subjectView().catch(err);
+
+function entityGraph(root,name,rows){
+ const box=E('section'),filter=E('select'),plot=E('div'),info=E('div');
+ root.append(box);box.append(E('h3','Γράφος σχέσεων'),filter,plot,info);
+ const edges=rows.flatMap(r=>{
+  const a=String(r.subject||'').trim(),b=String(r.object||'').trim();
+  return a&&b&&(a===name||b===name)?[{r,out:a===name,key:a===name?b:a,type:r.predicate||'Χωρίς τύπο'}]:[];
+ });
+ filter.add(new Option('Όλες οι σχέσεις',''));
+ for(const t of new Set(edges.map(e=>e.type)))filter.add(new Option(t,t));
+ let page=0;
+ function draw(){
+  plot.replaceChildren();info.replaceChildren();
+  const map=new Map();
+  for(const e of edges){
+   if(filter.value&&filter.value!==e.type)continue;
+   const id=JSON.stringify([e.out,e.type,e.key]);
+   if(!map.has(id))map.set(id,[]);
+   map.get(id).push(e);
+  }
+  const groups=[...map.values()].sort((a,b)=>b.length-a.length);
+  if(!groups.length){plot.append(E('p','Δεν υπάρχουν σχέσεις με δύο άκρα.'));return}
+  const part=groups.slice(page,page+6),h=part.length*90;
+  const canvas=E('div');
+  canvas.style.cssText='position:relative;height:'+h+'px;background:#eff6f6;border-radius:12px;margin:12px 0';
+  plot.append(canvas);
+  function node(x,y,w,label,fn){
+   const b=netButton(label,fn);
+   b.style.cssText='position:absolute;left:'+x+'%;top:'+y+'px;width:'+w+'%;transform:translateY(-50%);max-height:84px;overflow:auto;overflow-wrap:anywhere;padding:5px;font-size:13px';
+   canvas.append(b);return b
+  }
+  part.forEach((g,i)=>{
+   const {key,out,type}=g[0],y=45+i*90;
+   const line=E('div');
+   canvas.append(line);
+   line.style.cssText='position:absolute;inset:0;pointer-events:none;background:#529694;clip-path:polygon(25% '+(h/2-1)+'px,30% '+(y-1)+'px,70% '+(y-1)+'px,70% '+(y+1)+'px,30% '+(y+1)+'px,25% '+(h/2+1)+'px)';
+   node(70,y,30,key,()=>network(key));
+   node(29,y,38,(out?'→ ':'← ')+type+' ×'+g.length,()=>{
+    info.replaceChildren(E('h3',out?name+' → '+key:key+' → '+name));
+    for(const {r} of g)info.append(E('p',[r.date||r.year,r.predicate,r.grade,r.evidence_status,r.description,r.limit].filter(Boolean).join(' · ')),netButton('Εγγραφή '+r.pk,()=>detail(r.pk)),urlLink(r.source));
+    info.scrollIntoView({block:'nearest'});
+   });
+  });
+  node(0,h/2,25,name,()=>info.replaceChildren()).style.cssText+=';background:#116b73;color:white';
+  if(page)plot.append(netButton('←',()=>{page-=6;draw()}));
+  plot.append(E('span',' '+(page+1)+'–'+(page+part.length)+' / '+groups.length+' '));
+  if(page+6<groups.length)plot.append(netButton('→',()=>{page+=6;draw()}));
+ }
+ filter.onchange=()=>{page=0;draw()};draw();
+}
+let paperTicket=0;
+$('paper-year').append(new Option('1821','1821'));
+async function paperSearch(offset=0){
+  clear();
+  const ticket=++paperTicket,year=$('paper-year').value,title=$('paper-title').value,list=$('paper-list');
+  $('paper-page').replaceChildren();list.replaceChildren();
+  const d=await api('newspapers?'+new URLSearchParams({year,title,q:$('paper-q').value,offset}));
+  if(ticket!==paperTicket)return;
+  $('paper-year').replaceChildren(new Option('Όλα',''),...d.years.map(y=>new Option(y,y)));
+  $('paper-title').replaceChildren(new Option('Όλα',''),...d.titles.map(t=>new Option(t,t)));
+  $('paper-year').value=year;$('paper-title').value=title;
+  list.append(E('h2',fmt(d.total)+' σελίδες · '+fmt(d.issues)+' φύλλα'));
+  for(const r of d.rows){
+    const a=E('article',null,'card');
+    a.append(E('h3',r.title+' · '+r.stamp),E('p',r.excerpt),netButton('Ανάγνωση σελίδας '+r.n,()=>paperPage(r.id)));
+    list.append(a);
+  }
+  for(const [label,step] of [['Προηγούμενα',-25],['Επόμενα',25]])
+    if(step<0?offset:offset+25<d.total)list.append(netButton(label,async()=>{await paperSearch(offset+step);list.scrollIntoView()}));
+}
+async function paperPage(id){
+  const ticket=++paperTicket,d=await api('newspapers?id='+id);
+  if(ticket!==paperTicket)return;
+  const reader=$('paper-page'),nav=E('div',null,'actions'),links=E('div',null,'actions'),info=E('details');
+  for(const item of d.pages){
+    const b=netButton('Σελ. '+item.n,()=>paperPage(item.id));b.disabled=item.id===id;nav.append(b);
+  }
+  for(const [name,url] of [['Εικόνα σελίδας στην ÖNB',d.scan],['Φύλλο στη Europeana',d.url],['Σύνολο BigLAM',d.dataset]]){
+    if(url){const a=urlLink(url);a.textContent=name+' ↗';links.append(a)}
+  }
+  links.append(netButton('Κατάλογος & σημείωση',()=>detail(d.pk)));
+  info.append(E('summary','Προέλευση και έλεγχος κειμένου'),E('p','Συμφωνία SHA-256 με το κείμενο του καταλόγου · '+d.sha));
+  if(d.original)info.append(E('p',d.sameLetters?'Η έκδοση EDM της Europeana συμφωνεί μετά την αφαίρεση κενών και αλλαγών γραμμής.':'Απόκλιση από την έκδοση EDM της Europeana.'),E('pre',d.original));
+  reader.replaceChildren(E('h2',d.title+' · '+d.stamp+' · σελ. '+d.n),nav,links,
+    ...d.stories.flatMap(s=>[E('h3',s.title),E('p',s.text)]),
+    E('h3','Αυτόματη αναγνώριση κειμένου'),E('p',d.body,'paper-text'),info,
+    netButton('Επιστροφή στα αποτελέσματα',()=>{reader.replaceChildren();$('paper-list').scrollIntoView()}));
+  reader.scrollIntoView();
+}
+$('paper-form').onsubmit=e=>{e.preventDefault();paperSearch().catch(err)};
+
+
+/* ATLAS GRAPH 2.1 */
+
+
+/* ATLAS ENTITY INTELLIGENCE 2.3 */
+
+
+/* ATLAS FAMILY EXPLORER 2.5 */
+
+const AG25 = (() => {
+    const titles={
+        parents:'Γονείς',
+        siblings:'Αδέλφια',
+        partners:'Σύζυγοι και σύντροφοι',
+        children:'Παιδιά',
+        other:'Λοιποί συγγενείς',
+        uncertain:'Μη προσδιορισμένη συγγενική θέση'
+    };
+
+    function norm(s){
+        return String(s||'').normalize('NFD')
+            .replace(/\p{M}/gu,'')
+            .toLowerCase()
+            .replace(/ς/g,'σ')
+            .replace(/[_-]/g,' ')
+            .replace(/\s+/g,' ')
+            .trim();
+    }
+
+    const negative=s=>
+        /\b(not|alleged|possible|suspected|denied|former)\b/.test(norm(s))
+        || /δεν |πιθαν|φερομεν|ανεπιβεβαιωτ/.test(norm(s));
+
+    function role(e){
+        const r=e.event||{};
+        const values=[r.predicate,r.action,e.type]
+            .filter(Boolean).map(norm);
+
+        if(values.some(negative))return 'uncertain';
+
+        if(e.dir==='self')return 'uncertain';
+
+        const out=e.dir==='out';
+
+        if(!out&&e.dir!=='in')return 'uncertain';
+
+        const matches=terms=>values.some(
+            v=>terms.map(norm).includes(v)
+        );
+
+        if(matches([
+            'father of','mother of','parent of',
+            'is father of','is mother of','is parent of',
+            'πατέρας του','μητέρα του','γονέας του',
+            'πατέρας της','μητέρα της','γονέας της'
+        ])){
+            return out?'children':'parents';
+        }
+
+        if(matches([
+            'son of','daughter of','child of',
+            'is son of','is daughter of','is child of',
+            'has father','has mother','has parent',
+            'γιος του','υιός του','κόρη του',
+            'γιος της','κόρη της','τέκνο του','τέκνο της'
+        ])){
+            return out?'parents':'children';
+        }
+
+        if(matches([
+            'has child','has son','has daughter'
+        ])){
+            return out?'children':'parents';
+        }
+
+        if(matches([
+            'brother','brother of','sister','sister of',
+            'sibling','sibling of',
+            'has brother','has sister','has sibling',
+            'αδελφός','αδελφή','αδερφός','αδερφή',
+            'αδελφός του','αδελφή του',
+            'αδελφός της','αδελφή της'
+        ])){
+            return 'siblings';
+        }
+
+        if(matches([
+            'spouse','spouse of','wife','wife of',
+            'husband','husband of','married',
+            'married to','marriage','marriage to',
+            'σύζυγος','σύζυγος του','σύζυγος της',
+            'παντρεμένος με','παντρεμένη με',
+            'γάμος με'
+        ])){
+            return 'partners';
+        }
+
+        if(matches([
+            'cousin','cousin of','uncle','uncle of',
+            'aunt','aunt of','nephew','niece',
+            'grandfather','grandmother','grandchild',
+            'relative','relative of',
+            'ξάδελφος','ξαδέλφη','ξάδερφος',
+            'θείος','θεία','ανιψιός','ανιψιά',
+            'παππούς','γιαγιά','εγγόνι',
+            'συγγενής','πεθερός','πεθερά'
+        ])){
+            return 'other';
+        }
+
+        return 'uncertain';
+    }
+
+    const K=n=>JSON.stringify([
+        n.kind||'unknown',String(n.id),n.label
+    ]);
+
+    function groups(edges){
+        const m=new Map();
+
+        for(const e of edges){
+            const id=K(e.peer);
+
+            if(!m.has(id)){
+                m.set(id,{id,peer:e.peer,edges:[]});
+            }
+
+            m.get(id).edges.push(e);
+        }
+
+        return [...m.values()].map(g=>{
+            const roles=new Set(
+                g.edges.map(role)
+            );
+
+            roles.delete('uncertain');
+
+            return {
+                ...g,
+                role:roles.size===1?
+                    [...roles][0]:'uncertain',
+                conflict:roles.size>1
+            };
+        }).sort((a,b)=>
+            a.peer.label.localeCompare(b.peer.label,'el')
+        );
+    }
+
+    function B(t,f,c){
+        const b=E('button',t,c);
+        b.type='button';
+        b.onclick=()=>Promise.resolve().then(f).catch(err);
+        return b;
+    }
+
+    function S(tag,attrs={},text){
+        const el=document.createElementNS(
+            'http://www.w3.org/2000/svg',tag
+        );
+
+        for(const [k,v] of Object.entries(attrs)){
+            el.setAttribute(k,String(v));
+        }
+
+        if(text!=null)el.textContent=text;
+        return el;
+    }
+
+    function split(text){
+        const lines=[];
+        let line='';
+
+        for(const w of String(text).split(/\s+/)){
+            if(line&&(line+' '+w).length>24){
+                lines.push(line);
+                line=w;
+            }else{
+                line+=(line?' ':'')+w;
+            }
+        }
+
+        if(line)lines.push(line);
+
+        return lines.slice(0,2).map((s,i)=>
+            s.length>27||(i===1&&lines.length>2)?
+                s.slice(0,26)+'…':s
+        );
+    }
+
+    function render(host,n,edges,openPeer,evidence,pilot=false){
+        const peers=groups(edges);
+
+        const by=new Map(
+            Object.keys(titles).map(k=>[k,[]])
+        );
+
+        for(const g of peers){
+            by.get(g.role).push(g);
+        }
+
+        const box=E('section',null,'af-box');
+
+        box.append(
+            E('small','ATLAS / FAMILY EXPLORER'),
+            E('h2','Οικογενειακό δίκτυο'),
+            E('p',
+                pilot?
+                'Ονομασίες Pilot χωρίς επιβεβαιωμένη ταυτοποίηση.':
+                'Καταγεγραμμένες συγγένειες της επιλεγμένης ταυτότητας.'
+            ),
+            E('p',
+                peers.length+' συνδεδεμένες οντότητες · '+
+                edges.length+' εγγραφές. '+
+                'Δεν συμπληρώνονται αυτόματα συγγενικά κενά.'
+            )
+        );
+
+        host.append(box);
+
+        const info=E('div',null,'af-inspector');
+        const stage=E('div',null,'af-stage');
+        const tools=E('div',null,'actions');
+        const counts=E('div',null,'af-counts');
+
+        function inspect(g){
+            info.replaceChildren(
+                E('small','ΤΕΚΜΗΡΙΑ ΣΥΓΓΕΝΕΙΑΣ'),
+                E('h3',g.peer.label),
+                E('p',titles[g.role]),
+                B(
+                    'Μετάβαση στο προφίλ και τον γράφο →',
+                    ()=>openPeer(g.peer),
+                    'ag-primary'
+                )
+            );
+
+            if(g.conflict){
+                info.append(E('p',
+                    'Οι εγγραφές δηλώνουν διαφορετικές '+
+                    'συγγενικές θέσεις. Απαιτείται έλεγχος.'
+                ));
+            }
+
+            for(const e of g.edges){
+                info.append(evidence(e.event));
+            }
+
+            info.scrollIntoView({block:'nearest'});
+        }
+
+        for(const [k,title] of Object.entries(titles)){
+            const c=E('div',null,'af-stat');
+            c.append(
+                E('strong',by.get(k).length),
+                E('small',title)
+            );
+            counts.append(c);
+        }
+
+        box.append(counts);
+
+        if(!peers.length){
+            box.append(E('p',
+                'Δεν υπάρχουν ταξινομημένες οικογενειακές '+
+                'σχέσεις στις φορτωμένες εγγραφές.'
+            ));
+            return;
+        }
+
+        let zoom=1;
+
+        const visible=new Map(
+            [...by].map(([k,a])=>[k,a.slice(0,6)])
+        );
+
+        const width=Math.max(
+            1000,
+            visible.get('parents').length*200+100,
+            visible.get('children').length*200+100,
+            visible.get('other').length*200+100,
+            visible.get('uncertain').length*200+100,
+            (visible.get('siblings').length+
+             visible.get('partners').length+1)*200+100
+        );
+
+        const cx=width/2;
+        const cy=300;
+        const height=890;
+
+        const svg=S('svg',{
+            viewBox:`0 0 ${width} ${height}`,
+            role:'group',
+            'aria-label':'Γενεαλογικός γράφος'
+        });
+
+        function applyZoom(){
+            svg.setAttribute('width',width*zoom);
+            svg.setAttribute('height',height*zoom);
+        }
+
+        tools.append(
+            B('−',()=>{
+                zoom=Math.max(.4,zoom/1.2);
+                applyZoom();
+            }),
+            B('+',()=>{
+                zoom=Math.min(2.5,zoom*1.2);
+                applyZoom();
+            }),
+            B('Προσαρμογή',()=>{
+                zoom=Math.max(.4,
+                    Math.min(1,stage.clientWidth/width)
+                );
+                applyZoom();
+            }),
+            B('100%',()=>{
+                zoom=1;
+                applyZoom();
+            }),
+            E('small','Κλικ στο όνομα: μετάβαση · Κλικ στη γραμμή: τεκμήρια')
+        );
+
+        box.append(tools,stage);
+
+        stage.append(svg);
+
+        const edgesLayer=S('g');
+        const nodesLayer=S('g');
+
+        svg.append(edgesLayer,nodesLayer);
+
+        function text(x,y,t,cls){
+            return S('text',{
+                x,y,
+                'text-anchor':'middle',
+                class:cls
+            },t);
+        }
+
+        function interactive(el,label,fn){
+            el.setAttribute('role','button');
+            el.setAttribute('tabindex','0');
+            el.setAttribute('aria-label',label);
+
+            el.addEventListener('click',fn);
+
+            el.addEventListener('keydown',ev=>{
+                if(ev.key==='Enter'||ev.key===' '){
+                    ev.preventDefault();
+                    fn();
+                }
+            });
+        }
+
+        function node(entity,x,y,g){
+            const el=S('g',{
+                transform:`translate(${x} ${y})`,
+                class:'af-node '+(g?'':'af-center')
+            });
+
+            el.append(S('rect',{
+                x:-85,y:-34,width:170,height:68,rx:14
+            }));
+
+            const lines=split(entity.label);
+
+            lines.forEach((s,i)=>{
+                el.append(text(
+                    0,-8+i*16,s,'af-name'
+                ));
+            });
+
+            el.append(
+                text(
+                    0,25,
+                    g?titles[g.role]:'Κεντρικό πρόσωπο',
+                    'af-node-role'
+                ),
+                S('title',{},entity.label)
+            );
+
+            if(g){
+                interactive(
+                    el,entity.label,
+                    ()=>Promise.resolve()
+                        .then(()=>openPeer(entity))
+                        .catch(err)
+                );
+            }
+
+            nodesLayer.append(el);
+        }
+
+        function connection(g,x,y){
+            const dx=x-cx,dy=y-cy;
+            const d=Math.hypot(dx,dy)||1;
+            const ux=dx/d,uy=dy/d;
+
+            const trim=Math.min(
+                85/Math.max(Math.abs(ux),.0001),
+                34/Math.max(Math.abs(uy),.0001)
+            );
+
+            const x1=cx+ux*trim;
+            const y1=cy+uy*trim;
+            const x2=x-ux*trim;
+            const y2=y-uy*trim;
+
+            const reported=g.edges.every(
+                e=>e.event?.status==='reported'
+            );
+
+            const el=S('g',{class:'af-edge'});
+
+            const attrs={x1,y1,x2,y2};
+
+            el.append(
+                S('line',{
+                    ...attrs,
+                    class:'af-line '+(
+                        reported||pilot?'af-reported':''
+                    )
+                }),
+                S('line',{...attrs,class:'af-hit'}),
+                S('title',{},
+                    g.edges.map(e=>e.type).join(' · ')
+                )
+            );
+
+            const mx=(x1+x2)/2,my=(y1+y2)/2;
+
+            el.append(
+                S('circle',{
+                    cx:mx,cy:my,r:12,class:'af-badge'
+                }),
+                text(mx,my+4,g.edges.length,'af-number')
+            );
+
+            interactive(
+                el,'Τεκμήρια: '+g.peer.label,
+                ()=>inspect(g)
+            );
+
+            edgesLayer.append(el);
+            node(g.peer,x,y,g);
+        }
+
+        function band(role,y,titleY){
+            const items=visible.get(role);
+
+            if(!items.length)return;
+
+            nodesLayer.append(text(
+                cx,titleY,titles[role].toUpperCase(),
+                'af-band'
+            ));
+
+            items.forEach((g,i)=>{
+                connection(
+                    g,
+                    cx+(i-(items.length-1)/2)*200,
+                    y
+                );
+            });
+        }
+
+        band('parents',105,40);
+
+        const siblings=visible.get('siblings');
+        const partners=visible.get('partners');
+
+        const midCount=Math.max(
+            siblings.length,partners.length
+        );
+
+        const available=(width/2-110);
+
+        const step=Math.min(
+            200,
+            available/Math.max(midCount,1)
+        );
+
+        // Expand horizontal spacing by drawing excess
+        // peers in the full clickable list below.
+        const sideCap=Math.max(
+            1,Math.floor(available/185)
+        );
+
+        siblings.slice(0,sideCap).forEach((g,i)=>{
+            connection(g,cx-(i+1)*Math.max(185,step),cy);
+        });
+
+        partners.slice(0,sideCap).forEach((g,i)=>{
+            connection(g,cx+(i+1)*Math.max(185,step),cy);
+        });
+
+        band('children',490,425);
+        band('other',650,585);
+        band('uncertain',810,745);
+
+        node(n,cx,cy,null);
+
+        applyZoom();
+
+        requestAnimationFrame(()=>{
+            if(stage.isConnected){
+                zoom=Math.max(
+                    .4,Math.min(1,stage.clientWidth/width)
+                );
+                applyZoom();
+                stage.scrollLeft=
+                    Math.max(0,(stage.scrollWidth-stage.clientWidth)/2);
+            }
+        });
+
+        box.append(
+            E('p',
+                'Οι γραμμές δηλώνουν καταγεγραμμένες σχέσεις, '+
+                'όχι πλήρες βιολογικό οικογενειακό δέντρο. '+
+                'Η διάταξη δεν συνδέει αυτομάτως τους γονείς '+
+                'μεταξύ τους ούτε αποδίδει κοινή γονεϊκότητα.',
+                'af-note'
+            ),
+            E('p',
+                'Ο γράφος περιορίζει τους κόμβους ανά κατηγορία. '+
+                'Ο πλήρης κατάλογος ακολουθεί.',
+                'af-note'
+            )
+        );
+
+        const cards=E('div',null,'af-groups');
+
+        for(const [k,title] of Object.entries(titles)){
+            const list=by.get(k);
+
+            if(!list.length)continue;
+
+            const card=E('div',null,'af-group');
+
+            card.append(
+                E('h3',title+' · '+list.length)
+            );
+
+            for(const g of list){
+                const row=E('div',null,'af-row');
+
+                row.append(
+                    B(
+                        g.peer.label+' →',
+                        ()=>openPeer(g.peer),
+                        'af-link'
+                    ),
+                    E('small',
+                        [...new Set(
+                            g.edges.map(e=>
+                                [
+                                    e.type,
+                                    e.event?.date||e.event?.year
+                                ].filter(Boolean).join(' · ')
+                            )
+                        )].join(' / ')
+                    ),
+                    B(
+                        'Τεκμήρια ('+g.edges.length+')',
+                        ()=>inspect(g)
+                    )
+                );
+
+                card.append(row);
+            }
+
+            cards.append(card);
+        }
+
+        info.append(
+            E('h3','Τεκμηρίωση συγγενικών σχέσεων'),
+            E('p','Επίλεξε σύνδεση για να δεις τις εγγραφές της.')
+        );
+
+        box.append(cards,info);
+    }
+
+    function qa(){
+        function check(expected,predicate,dir='out'){
+            const actual=role({
+                dir,type:predicate,
+                event:{predicate}
+            });
+
+            if(actual!==expected){
+                throw Error(
+                    predicate+' '+dir+
+                    ': '+actual+' != '+expected
+                );
+            }
+        }
+
+        check('children','father of');
+        check('parents','father of','in');
+        check('parents','daughter of');
+        check('children','daughter of','in');
+        check('parents','has father');
+        check('children','has child');
+        check('siblings','brother of');
+        check('partners','married to');
+        check('other','cousin');
+        check('uncertain','not father of');
+        check('uncertain','possible father of');
+        check('uncertain','father');
+        check('uncertain','same surname');
+        check('uncertain','father of','self');
+        check('parents','γιος του');
+        check('children','μητέρα του');
+
+        const peer={id:'2',kind:'person',label:'B'};
+
+        const conflict=groups([
+            {peer,dir:'out',type:'father of'},
+            {peer,dir:'out',type:'son of'}
+        ]);
+
+        if(conflict.length!==1||
+           conflict[0].role!=='uncertain'||
+           !conflict[0].conflict){
+            throw Error('Conflicting roles QA failed');
+        }
+
+        return true;
+    }
+
+    return {role,render,qa,negative};
+})();
+
+AG25.qa();
+
+const AG23 = (() => {
+
+    const defs = [
+        ['family','Οικογένεια','Συγγενικές σχέσεις','ΟΙΚ'],
+        ['ownership','Ιδιοκτησίες και κεφάλαιο','Μετοχές, περιουσία, ιδιοκτησία','ΚΕΦ'],
+        ['orgs','Οργανισμοί','Όλοι οι συνδεδεμένοι φορείς','ΟΡΓ'],
+        ['management','Διοικήσεις','Διοικητικές και διευθυντικές θέσεις','ΔΣ'],
+        ['finance','Οικονομικές σχέσεις','Δάνεια, χρηματοδοτήσεις, εγγυήσεις','ΟΙΚΟΝ'],
+        ['membership','Θεσμικές συμμετοχές','Μέλη και συμμετοχές σε φορείς','ΜΕΛ'],
+        ['career','Εργασία και εκπαίδευση','Επαγγελματική και ακαδημαϊκή πορεία','ΕΡΓ'],
+        ['public','Διορισμοί και δημόσιες πράξεις','Δημόσιες και διοικητικές σχέσεις','ΔΗΜ'],
+        ['other','Λοιπές σχέσεις','Σχέσεις χωρίς ασφαλή ταξινόμηση','ΛΟΙ']
+    ];
+
+    function norm(x){
+        return String(x||'')
+            .normalize('NFD')
+            .replace(/\p{M}/gu,'')
+            .toLowerCase()
+            .replace(/ς/g,'σ')
+            .replace(/[_-]/g,' ');
+    }
+
+    function classify(edge){
+        
+        const r=edge.event||{};
+
+        if([r.action,r.predicate].filter(Boolean)
+            .some(AG25.negative)){
+            return 'other';
+        }
+
+        if(r.subject?.kind==='person'&&
+           r.object?.kind==='person'&&
+           AG25.role(edge)!=='uncertain'){
+            return 'family';
+        }
+        
+        const text=norm([
+            r.action,r.predicate
+        ].filter(Boolean).join(' '));
+
+        const words=text.match(/\p{L}+/gu)||[];
+
+        const has=(...roots)=>words.some(
+            w=>roots.some(root=>w.startsWith(norm(root)))
+        );
+
+        const exact=(...items)=>words.some(
+            w=>items.map(norm).includes(w)
+        );
+
+        const a=r.subject?.kind;
+        const b=r.object?.kind;
+
+        const persons=a==='person'&&b==='person';
+
+        const institution=['organization','government'];
+
+        const org= institution.includes(a) ||
+                   institution.includes(b);
+
+        if(!org && (
+            has(
+                'συγγεν','συζυγ','αδελφ','αδερφ',
+                'πατερα','μητερα','θυγατερα',
+                'εγγον','ξαδελφ','ξαδερφ',
+                'γονε','ανιψ','πεθερ','γαμπρ',
+                'νυφ','οικογενεια',
+                'spouse','married','marriage',
+                'husband','wife','father','mother',
+                'brother','sister','daughter',
+                'cousin','nephew','niece',
+                'grandfather','grandmother',
+                'grandchild','kinship','sibling'
+            ) ||
+            exact('υιοσ','γιοσ','son') ||
+            (persons && has('parent','child','children','family'))
+        )){
+            return 'family';
+        }
+
+        if(
+            has(
+                'ιδιοκτη','μετοχ','μετοχικ',
+                'μετοχολογ','ακινητ','περιουσ',
+                'shareholder','shareholding',
+                'ownership','owner','owned',
+                'property','realestate','equity',
+                'subsidiary','θυγατρικ'
+            ) ||
+            text.includes('συμμετοχη στο κεφαλαιο') ||
+            text.includes('parent company') ||
+            text.includes('capital stake') ||
+            text.includes('beneficial owner')
+        ){
+            return 'ownership';
+        }
+
+        if(has(
+            'δανει','πιστωσ','χρηματοδοτ',
+            'εγγυη','χορηγι','δωρε',
+            'επιχορηγ','πληρωμ','εκταμιευ',
+            'οφειλ','υποθηκ',
+            'loan','lending','borrow',
+            'financ','credit','guarant',
+            'donat','grant','payment',
+            'mortgage','debt','disburse'
+        )){
+            return 'finance';
+        }
+
+        if(has(
+            'προεδρ','αντιπροεδρ','διοικητ',
+            'διευθυντ','διαχειριστ',
+            'chairman','chairperson','chairwoman',
+            'president','director','executive',
+            'manager','management','trustee'
+        ) ||
+            text.includes('board member') ||
+            text.includes('board of directors') ||
+            text.includes('διοικητικο συμβουλιο')
+        ){
+            return 'management';
+        }
+
+        if(has(
+            'διορισ','εκλογ','κυβερνητικ',
+            'υπουργ','βουλευτ','πρεσβευτ',
+            'appoint','election','elected',
+            'minister','ambassador','parliament'
+        )){
+            return 'public';
+        }
+
+        if(has(
+            'εργαζ','εργοδοτ','απασχολ',
+            'σπουδ','αποφοιτ','καθηγητ',
+            'διδασκ','φοιτητ','εκπαιδευ',
+            'employ','worked','studied',
+            'graduat','professor','student',
+            'teacher','education'
+        )){
+            return 'career';
+        }
+
+        if(has(
+            'μελοσ','μελη','εγγραφη',
+            'membership','member','affiliat',
+            'joined'
+        )){
+            return 'membership';
+        }
+
+        return 'other';
+    }
+
+    const orgPeer=e=>[
+        'organization','government'
+    ].includes(e.peer?.kind);
+
+    const K=n=>JSON.stringify([
+        n.kind||'unknown',String(n.id),n.label
+    ]);
+
+    function B(text,fn,cls){
+        const b=E('button',text,cls);
+        b.type='button';
+        b.onclick=()=>Promise.resolve().then(fn).catch(err);
+        return b;
+    }
+
+    function peerGroups(edges){
+        const map=new Map();
+
+        for(const e of edges){
+            const id=K(e.peer);
+
+            if(!map.has(id)){
+                map.set(id,{peer:e.peer,edges:[]});
+            }
+
+            map.get(id).edges.push(e);
+        }
+
+        return [...map.values()].sort(
+            (a,b)=>b.edges.length-a.edges.length ||
+                a.peer.label.localeCompare(b.peer.label,'el')
+        );
+    }
+
+    function relationText(e){
+        const r=e.event||{};
+
+        const arrow=e.dir==='out'?'→':
+                    e.dir==='in'?'←':'↔';
+
+        const date=[
+            r.date||r.year,
+            r.end
+        ].filter(Boolean).join('–');
+
+        return [
+            arrow,
+            r.action||r.predicate||e.type,
+            date
+        ].filter(Boolean).join(' ');
+    }
+
+    function mount(host,n,edges,options){
+        const groups=new Map(
+            defs.map(([id])=>[id,[]])
+        );
+
+        for(const e of edges){
+            groups.get(classify(e)).push(e);
+
+            if(orgPeer(e)){
+                groups.get('orgs').push(e);
+            }
+        }
+
+        groups.set('all',edges);
+
+        const header=E('div',null,'ai-profile-head');
+
+        header.append(
+            E('small','ATLAS / ENTITY INTELLIGENCE'),
+            E('h2','Χάρτης σχέσεων'),
+            E('p',
+                peerGroups(edges).length+
+                ' συνδεδεμένες οντότητες · '+
+                edges.length+' καταγεγραμμένες σχέσεις'
+            )
+        );
+
+        const summary=E('div',null,'ai-metrics');
+
+        for(const [id,title] of [
+            ['family','Οικογενειακές συνδέσεις'],
+            ['ownership','Ιδιοκτησία και κεφάλαιο'],
+            ['orgs','Συνδεδεμένοι οργανισμοί'],
+            ['finance','Οικονομικές συνδέσεις']
+        ]){
+            const m=B('',()=>select(id,true),'ai-metric');
+
+            m.append(
+                E('strong',peerGroups(groups.get(id)).length),
+                E('span',title)
+            );
+
+            summary.append(m);
+        }
+
+        const note=E('p',
+            'Τα πλήθη αφορούν τη φορτωμένη τεκμηρίωση. '+
+            'Μηδενική καταχώριση δεν σημαίνει ανυπαρξία σχέσης. '+
+            'Οι οργανισμοί εμφανίζονται και στις επιμέρους κατηγορίες.',
+            'ai-note'
+        );
+
+        const cards=E('div',null,'ai-cards');
+
+        const graphSection=E('section',null,'ai-graph-section');
+        const graphTitle=E('div',null,'ai-graph-title');
+        const graphHost=E('div');
+
+        graphSection.append(graphTitle,graphHost);
+
+        let selected=options.selected||'all';
+
+        function select(id,scroll=false){
+            if(!groups.has(id))id='all';
+
+            selected=id;
+
+            if(options.onSelect)options.onSelect(id);
+
+            const def=defs.find(d=>d[0]===id);
+
+            graphTitle.replaceChildren(
+                E('small','ΕΠΙΛΕΓΜΕΝΗ ΟΨΗ ΔΙΚΤΥΟΥ'),
+                E('h2',def?def[1]:'Πλήρες δίκτυο'),
+                B('Πλήρες δίκτυο',()=>select('all',true)),
+                B('Επιστροφή στις κατηγορίες',()=>{
+                    header.scrollIntoView({block:'start'});
+                })
+            );
+
+            graphHost.replaceChildren();
+
+            options.draw(graphHost,groups.get(id),id);
+
+            for(const card of cards.children){
+                card.classList.toggle(
+                    'ai-active',
+                    card.dataset.category===id
+                );
+            }
+
+            if(scroll){
+                graphSection.scrollIntoView({block:'start'});
+            }
+        }
+
+        function peerRow(g){
+            const row=E('div',null,'ai-peer');
+
+            const button=B(
+                g.peer.label+' →',
+                ()=>options.openPeer(g.peer),
+                'ai-peer-button'
+            );
+
+            const rels=[...new Set(
+                g.edges.map(relationText)
+            )];
+
+            row.append(
+                button,
+                E('small',rels.slice(0,2).join(' · '))
+            );
+
+            if(rels.length>2){
+                row.append(E('small',
+                    '+'+(rels.length-2)+' ακόμη περιγραφές'
+                ));
+            }
+
+            row.append(
+                E('small',
+                    g.edges.length+' εγγραφές'
+                )
+            );
+
+            return row;
+        }
+
+        for(const [id,title,description,icon] of defs){
+            const rows=groups.get(id);
+            const peers=peerGroups(rows);
+
+            const card=E('section',null,'ai-card');
+            card.dataset.category=id;
+
+            const titleRow=E('div',null,'ai-card-title');
+
+            titleRow.append(
+                E('span',icon,'ai-icon'),
+                E('h3',title),
+                E('strong',peers.length,'ai-count')
+            );
+
+            card.append(
+                titleRow,
+                E('p',description,'ai-description')
+            );
+
+            if(peers.length){
+                card.append(
+                    B(
+                        'Άνοιγμα γράφου →',
+                        ()=>select(id,true),
+                        'ai-graph-button'
+                    )
+                );
+
+                for(const g of peers.slice(0,4)){
+                    card.append(peerRow(g));
+                }
+
+                if(peers.length>4){
+                    const more=E('details');
+
+                    more.append(
+                        E('summary',
+                            'Άλλες '+(peers.length-4)+' οντότητες'
+                        )
+                    );
+
+                    more.ontoggle=()=>{
+                        if(more.open && more.childElementCount===1){
+                            for(const g of peers.slice(4)){
+                                more.append(peerRow(g));
+                            }
+                        }
+                    };
+
+                    card.append(more);
+                }
+            }else{
+                card.append(
+                    E('p',
+                        'Δεν υπάρχουν ταξινομημένες εγγραφές στη φορτωμένη προβολή.',
+                        'ai-empty'
+                    )
+                );
+            }
+
+            cards.append(card);
+        }
+
+        const controls=E('div',null,'actions');
+
+        controls.append(
+            B(
+                'Προβολή όλων των σχέσεων στον γράφο',
+                ()=>select('all',true),
+                'ag-primary'
+            )
+        );
+
+        if(options.loaded<options.total){
+            controls.append(
+                E('span',
+                    'Μερική κάλυψη: '+
+                    options.loaded+' / '+options.total,
+                    'tag'
+                )
+            );
+        }
+
+        host.append(
+            header,summary,note,cards,
+            controls,graphSection
+        );
+
+        select(selected,false);
+
+        return {graphSection};
+    }
+
+    function qa(){
+        function check(expected,predicate,a='person',b='person'){
+            const edge={
+                peer:{kind:b,id:'2',label:'B'},
+                event:{
+                    predicate,
+                    subject:{kind:a},
+                    object:{kind:b}
+                }
+            };
+
+            const actual=classify(edge);
+
+            if(actual!==expected){
+                throw Error(
+                    predicate+': '+actual+' != '+expected
+                );
+            }
+        }
+
+        check('family','Σύζυγος');
+        check('family','father of');
+        check('family','parent of');
+        check('ownership','parent company','organization','organization');
+        check('ownership','shareholder','person','organization');
+        check('ownership','Ιδιοκτήτης','person','organization');
+        check('finance','Δανειοδότηση','organization','organization');
+        check('finance','loan guarantee');
+        check('management','board member','person','organization');
+        check('management','Πρόεδρος','person','organization');
+        check('membership','Μέλος','person','organization');
+        check('career','Καθηγητής','person','organization');
+        check('public','Διορισμός');
+        check('other','met with');
+        check('other','mentioned');
+
+        const r={
+            peer:{id:'B',label:'B',kind:'person'},
+            event:{
+                predicate:'mentioned',
+                note:'brother and shareholder'
+            }
+        };
+
+        if(classify(r)!=='other'){
+            throw Error('Free-text inference QA failed');
+        }
+
+        const groups=peerGroups([
+            {...r,dir:'in'},
+            {...r,dir:'out'}
+        ]);
+
+        if(groups.length!==1||groups[0].edges.length!==2){
+            throw Error('Peer grouping QA failed');
+        }
+
+        return true;
+    }
+
+    return {mount,classify,qa};
+})();
+
+AG23.qa();
+
+
+/* ATLAS CONNECTED PROFILES 2.4 */
+
+const AG24 = (() => {
+    const categories = [
+        ['family','Οικογένεια'],
+        ['ownership','Ιδιοκτησίες και κεφάλαιο'],
+        ['finance','Οικονομικές σχέσεις'],
+        ['management','Διοικήσεις'],
+        ['membership','Θεσμικές συμμετοχές'],
+        ['career','Εργασία και εκπαίδευση'],
+        ['public','Δημόσιες σχέσεις'],
+        ['other','Λοιπές σχέσεις']
+    ];
+
+    const clean=x=>String(x??'').trim();
+
+    function B(text,fn,cls){
+        const b=E('button',text,cls);
+        b.type='button';
+        b.onclick=()=>Promise.resolve().then(fn).catch(err);
+        return b;
+    }
+
+    function partition(name,rows){
+        const edges=[],observations=[],other=[];
+
+        for(const r of rows){
+            const a=clean(r.subject);
+            const b=clean(r.object);
+
+            if(a!==name&&b!==name)continue;
+
+            if(r.kind==='financial_observation'){
+                observations.push(r);
+                continue;
+            }
+
+            if(r.kind!=='relation'||!a||!b){
+                other.push(r);
+                continue;
+            }
+
+            const peer=a===name?b:a;
+
+            edges.push({
+                peer:{
+                    id:peer,label:peer,kind:'unknown'
+                },
+                dir:a===b?'self':a===name?'out':'in',
+                type:r.predicate||'Χωρίς τύπο',
+                event:r
+            });
+        }
+
+        return {edges,observations,other};
+    }
+
+    function category(e){
+        const text=clean(e.type).toLowerCase();
+
+        if(/\b(not|alleged|possible|suspected|denied)\b/i.test(text)
+            || /δεν |πιθαν|φερομεν|ανεπιβεβαιωτ/i.test(text)){
+            return 'other';
+        }
+
+        return AG23.classify(e);
+    }
+
+    function grouped(edges){
+        const groups=new Map(
+            categories.map(([k])=>[k,[]])
+        );
+
+        for(const e of edges){
+            const k=category(e);
+            (groups.get(k)||groups.get('other')).push(e);
+        }
+
+        return groups;
+    }
+
+    function peers(edges){
+        const m=new Map();
+
+        for(const e of edges){
+            const k=e.peer.label;
+
+            if(!m.has(k)){
+                m.set(k,{
+                    label:k,edges:[]
+                });
+            }
+
+            m.get(k).edges.push(e);
+        }
+
+        return [...m.values()].sort(
+            (a,b)=>b.edges.length-a.edges.length ||
+                a.label.localeCompare(b.label,'el')
+        );
+    }
+
+    async function jump(name){
+        await view('network');
+        await network(name);
+
+        $('net-focus').scrollIntoView({
+            block:'start'
+        });
+    }
+
+    function record(r){
+        const card=E('article',null,'ac-record');
+
+        card.append(
+            E('small',[
+                r.date||r.year||'Χωρίς χρονολογία',
+                r.grade,r.evidence_status
+            ].filter(Boolean).join(' · ')),
+            E('h3',[
+                r.subject,r.predicate,r.object
+            ].filter(Boolean).join(' → '))
+        );
+
+        if(r.value!==null&&
+           r.value!==undefined&&
+           r.value!==''){
+
+            card.append(
+                E('strong',
+                    String(r.value)+' '+(r.unit||''),
+                    'ac-amount'
+                )
+            );
+        }
+
+        for(const t of [
+            r.description,r.note,r.archive_ref,
+            r.limit?'Όριο ερμηνείας: '+r.limit:''
+        ]){
+            if(t)card.append(E('p',t));
+        }
+
+        const tools=E('div',null,'actions');
+
+        if(r.pk!=null){
+            tools.append(
+                B('Πλήρες τεκμήριο',()=>detail(r.pk))
+            );
+        }
+
+        if(r.source){
+            tools.append(urlLink(r.source));
+        }
+
+        card.append(tools);
+        return card;
+    }
+
+    function financial(host,rows){
+        const box=E('section',null,'ac-financial');
+
+        box.append(
+            E('h2','Οικονομικές παρατηρήσεις'),
+            E('p',
+                rows.length+' εγγραφές. Τα ποσά παρουσιάζονται '+
+                'όπως καταγράφηκαν, χωρίς αυτόματη άθροιση '+
+                'ή μετατροπή νομίσματος.'
+            )
+        );
+
+        if(!rows.length){
+            box.append(
+                E('p','Δεν βρέθηκαν οικονομικές παρατηρήσεις.')
+            );
+        }
+
+        const sorted=[...rows].sort(
+            (a,b)=>clean(a.date||a.year)
+                .localeCompare(clean(b.date||b.year))
+        );
+
+        const details=E('details');
+
+        details.append(
+            E('summary',
+                'Προβολή οικονομικών εγγραφών · '+rows.length
+            )
+        );
+
+        let rendered=false;
+
+        details.ontoggle=()=>{
+            if(details.open&&!rendered){
+                rendered=true;
+
+                for(const r of sorted){
+                    details.append(record(r));
+                }
+            }
+        };
+
+        box.append(details);
+        host.append(box);
+    }
+
+    function preview(host,name,data){
+        const groups=grouped(data.edges);
+        const grid=E('div',null,'ac-grid');
+
+        for(const [id,title] of categories){
+            const entries=peers(groups.get(id));
+
+            if(!entries.length)continue;
+
+            const card=E('div',null,'ac-category');
+
+            card.append(
+                E('h3',title),
+                E('small',
+                    entries.length+' ονομασίες · '+
+                    groups.get(id).length+' εγγραφές'
+                )
+            );
+
+            function item(p){
+                const row=E('div',null,'ac-peer');
+
+                const descriptions=[...new Set(
+                    p.edges.map(e=>{
+                        const r=e.event;
+
+                        return [
+                            e.dir==='out'?'→':'←',
+                            e.type,
+                            r.date||r.year
+                        ].filter(Boolean).join(' ');
+                    })
+                )];
+
+                row.append(
+                    B(p.label+' →',()=>jump(p.label),'ac-link'),
+                    E('small',descriptions.slice(0,2).join(' · '))
+                );
+
+                return row;
+            }
+
+            for(const p of entries.slice(0,4)){
+                card.append(item(p));
+            }
+
+            if(entries.length>4){
+                const more=E('details');
+                more.append(E('summary',
+                    'Άλλες '+(entries.length-4)+' ονομασίες'
+                ));
+
+                more.ontoggle=()=>{
+                    if(more.open&&more.childElementCount===1){
+                        for(const p of entries.slice(4)){
+                            more.append(item(p));
+                        }
+                    }
+                };
+
+                card.append(more);
+            }
+
+            grid.append(card);
+        }
+
+        host.append(grid);
+    }
+
+    async function profile(host,n,isCurrent){
+        const panel=E('section',null,'ac-profile');
+
+        panel.append(
+            E('small','ΠΡΟΣΘΕΤΟ ΙΣΤΟΡΙΚΟ ΥΛΙΚΟ'),
+            E('h3','Συνδέσεις στο Pilot'),
+            E('p',
+                'Αναζήτηση εγγραφών με την ίδια ακριβή ονομασία. '+
+                'Δεν θεωρούνται αυτομάτως η ίδια ιστορική ταυτότητα.',
+                'ac-warning'
+            )
+        );
+
+        const status=E('p','Ανάκτηση πρόσθετων εγγραφών…');
+        const actions=E('div',null,'actions');
+        const content=E('div');
+
+        panel.append(status,actions,content);
+        host.append(panel);
+
+        actions.append(
+            B('Άνοιγμα δικτύου Pilot',()=>jump(n.label))
+        );
+
+        try{
+            const d=await api(
+                'network?'+new URLSearchParams({
+                    name:n.label,q:'',offset:0
+                })
+            );
+
+            if(!isCurrent()||!panel.isConnected)return;
+
+            if(!Array.isArray(d.timeline)){
+                throw Error('Μη έγκυρη απόκριση Pilot');
+            }
+
+            const data=partition(n.label,d.timeline);
+
+            status.textContent=
+                peers(data.edges).length+' συνδεδεμένες ονομασίες · '+
+                data.edges.length+' σχέσεις · '+
+                data.observations.length+' οικονομικές παρατηρήσεις · '+
+                data.other.length+' λοιπές εγγραφές '+
+                'στην επιστρεφόμενη προβολή.';
+
+            if(data.edges.length){
+                const details=E('details');
+
+                details.append(
+                    E('summary','Εξερεύνηση πρόσθετων συνδέσεων')
+                );
+
+                preview(details,n.label,data);
+                content.append(details);
+                details.open=true;
+            }
+
+            if(data.observations.length){
+                financial(content,data.observations);
+            }
+
+            if(!data.edges.length&&!data.observations.length){
+                content.append(
+                    E('p',
+                        'Δεν βρέθηκαν πρόσθετες αντιστοιχίσεις '+
+                        'στη συγκεκριμένη απόκριση.'
+                    )
+                );
+            }
+
+        }catch(e){
+            if(isCurrent()){
+                status.textContent=
+                    'Αδυναμία ανάκτησης Pilot: '+e.message;
+            }
+        }
+    }
+
+    function pilot(host,name,rows,draw){
+        const data=partition(name,rows);
+        const groups=grouped(data.edges);
+
+        const box=E('section',null,'ac-pilot');
+
+        box.append(
+            E('small','ATLAS / PILOT NETWORK'),
+            E('h2','Κατηγορίες σχέσεων'),
+            E('p',
+                'Οι κατηγορίες βασίζονται στους καταγεγραμμένους '+
+                'τύπους σχέσεων. Οι ονομασίες δεν έχουν '+
+                'αυτομάτως ταυτοποιηθεί.'
+            )
+        );
+
+        const controls=E('div',null,'ac-tabs');
+        const canvas=E('div');
+        const graphTitle=E('h3');
+
+        let current='all';
+
+        function select(id){
+            current=id;
+
+            const edges=id==='all'?
+                data.edges:(groups.get(id)||[]);
+
+            const def=categories.find(d=>d[0]===id);
+
+            graphTitle.textContent=
+                (def?def[1]:'Πλήρες δίκτυο')+
+                ' · '+peers(edges).length+' ονομασίες';
+
+            canvas.replaceChildren();
+            draw(canvas,edges,id);
+
+            for(const b of controls.children){
+                b.classList.toggle(
+                    'ac-active',
+                    b.dataset.category===current
+                );
+            }
+        }
+
+        function tab(id,title,edges){
+            const b=B(
+                title+' · '+peers(edges).length,
+                ()=>select(id)
+            );
+
+            b.dataset.category=id;
+            controls.append(b);
+        }
+
+        tab('all','Όλες',data.edges);
+
+        for(const [id,title] of categories){
+            tab(id,title,groups.get(id));
+        }
+
+        box.append(controls);
+        preview(box,name,data);
+        box.append(graphTitle,canvas);
+        host.append(box);
+
+        select('all');
+
+        financial(host,data.observations);
+
+        if(data.other.length){
+            const other=E('details');
+
+            other.append(
+                E('summary',
+                    'Λοιπές εγγραφές · '+data.other.length
+                )
+            );
+
+            other.ontoggle=()=>{
+                if(other.open&&other.childElementCount===1){
+                    for(const r of data.other){
+                        other.append(record(r));
+                    }
+                }
+            };
+
+            host.append(other);
+        }
+    }
+
+    function qa(){
+        const rows=[
+            {
+                kind:'relation',
+                subject:'A',object:'B',
+                predicate:'shareholder'
+            },
+            {
+                kind:'relation',
+                subject:'C',object:'A',
+                predicate:'brother'
+            },
+            {
+                kind:'financial_observation',
+                subject:'A',object:'Assets',
+                value:500,unit:'USD'
+            },
+            {
+                kind:'relation',
+                subject:'X',object:'Y',
+                predicate:'member'
+            },
+            {
+                kind:'relation',
+                subject:'A',object:'D',
+                predicate:'not owner'
+            }
+        ];
+
+        const d=partition('A',rows);
+
+        if(d.edges.length!==3||
+           d.observations.length!==1){
+            throw Error('Pilot separation QA failed');
+        }
+
+        const g=grouped(d.edges);
+
+        if(g.get('ownership').length!==1){
+            throw Error('Ownership QA failed');
+        }
+
+        if(g.get('family').length!==1){
+            throw Error('Family QA failed');
+        }
+
+        if(g.get('other').length!==1){
+            throw Error('Negative relation QA failed');
+        }
+
+        if(d.edges[1].dir!=='in'){
+            throw Error('Direction QA failed');
+        }
+
+        if(partition('Z',rows).edges.length!==0){
+            throw Error('Exact-name QA failed');
+        }
+
+        return true;
+    }
+
+    return {profile,pilot,qa,jump};
+})();
+
+AG24.qa();
+
+const AG = (() => {
+    const labels = {
+        person: 'Φυσικό πρόσωπο',
+        organization: 'Οργανισμός',
+        government: 'Κρατικός φορέας',
+        event: 'Γεγονός',
+        archive: 'Αρχείο',
+        publication: 'Έκδοση',
+        unknown: 'Μη ταξινομημένη ονομασία'
+    };
+
+    const kind = n => n.kind || 'unknown';
+    const group = n => kind(n) === 'person' ? 'people' :
+        ['organization','government'].includes(kind(n)) ? 'orgs' : 'other';
+    const key = n => JSON.stringify([kind(n),String(n.id),n.label]);
+    const valid = n => n && n.id != null && typeof n.label === 'string';
+    const sections = {
+        people:'atlas-people',
+        orgs:'atlas-orgs',
+        other:'atlas-other'
+    };
+    const titles = {
+        people:'Φυσικά πρόσωπα',
+        orgs:'Οργανισμοί',
+        other:'Άλλες οντότητες'
+    };
+    const states = {};
+    for(const g of Object.keys(sections)){
+        states[g] = {
+            q:'',offset:0,nodes:new Map(),done:false,total:0
+        };
+    }
+
+    let generation=0, current=null, trail=[];
+    const mount=()=>document.getElementById('ag-workspace');
+    const baseView=view;
+
+    function B(text,fn,cls){
+        const b=E('button',text,cls);
+        b.type='button';
+        b.onclick=()=>Promise.resolve().then(fn).catch(err);
+        return b;
+    }
+
+    function S(tag,attrs={},text){
+        const el=document.createElementNS(
+            'http://www.w3.org/2000/svg',tag
+        );
+        for(const [k,v] of Object.entries(attrs)){
+            el.setAttribute(k,String(v));
+        }
+        if(text!=null)el.textContent=text;
+        return el;
+    }
+
+    const query=args=>api('register?'+new URLSearchParams(args));
+
+    function addNode(map,n,g){
+        if(!valid(n)||group(n)!==g)return;
+        if(!map.has(key(n)))map.set(key(n),n);
+    }
+
+    async function directory(g,load=true){
+        const t=++generation;
+        const s=states[g],r=mount();
+        current=null;
+        trail=[];
+
+        const intro=E('div',null,'ag-intro');
+        intro.append(
+            E('small','ATLAS / ΕΥΡΕΤΗΡΙΟ ΟΝΤΟΤΗΤΩΝ'),
+            E('h2',titles[g]),
+            E('p','Επίλεξε μια οντότητα για να εξερευνήσεις το προφίλ και το δίκτυό της.')
+        );
+
+        const form=E('form',null,'ag-search');
+        const input=E('input');
+        input.value=s.q;
+        input.placeholder=g==='people'?'Όνομα ή επώνυμο…':'Ονομασία οργανισμού…';
+        form.append(input,E('button','Αναζήτηση'));
+        form.onsubmit=e=>{
+            e.preventDefault();
+            s.q=input.value.trim();
+            s.offset=0;
+            s.done=false;
+            s.nodes.clear();
+            directory(g).catch(err);
+        };
+
+        const status=E('p',null,'ag-status');
+        const cards=E('div',null,'ag-cards');
+        const tools=E('div',null,'actions');
+
+        r.replaceChildren(intro,form,status,cards,tools);
+
+        function render(){
+            cards.replaceChildren();
+            tools.replaceChildren();
+
+            const nodes=[...s.nodes.values()].sort(
+                (a,b)=>a.label.localeCompare(b.label,'el')
+            );
+
+            for(const n of nodes){
+                const card=B('',()=>open(n),'ag-card');
+                card.append(
+                    E('small',labels[kind(n)]||kind(n)),
+                    E('strong',n.label),
+                    E('span',String(n.id),'ag-id'),
+                    E('span','Προφίλ και δίκτυο →','ag-card-link')
+                );
+                cards.append(card);
+            }
+
+            status.textContent=
+                nodes.length+' οντότητες στη φορτωμένη προβολή · '+
+                Math.min(s.offset,s.total)+' / '+s.total+
+                ' εγγραφές μητρώου εξετασμένες.'+
+                (s.done?'':' Η προβολή δεν είναι ακόμη πλήρης.');
+
+            if(!nodes.length){
+                cards.append(E('p','Δεν βρέθηκαν οντότητες στις φορτωμένες εγγραφές.'));
+            }
+
+            if(!s.done){
+                tools.append(B(
+                    'Φόρτωση περισσότερων',
+                    ()=>directory(g),
+                    'ag-primary'
+                ));
+            }
+
+            tools.append(B(
+                'Αναζήτηση στο αρχείο σχέσεων',
+                ()=>goRegister(s.q)
+            ));
+
+            tools.append(B(
+                'Αναφορές ονομασιών / Pilot',
+                async()=>{
+                    await view('network');
+                    await network('',s.q);
+                }
+            ));
+        }
+
+        render();
+
+        if(!load||s.done)return;
+        status.textContent='Ανάκτηση οντοτήτων…';
+
+        const before=s.nodes.size;
+
+        try{
+            for(let i=0;i<8;i++){
+                const d=await query({q:s.q,offset:s.offset});
+                if(t!==generation)return;
+
+                s.total=Number(d.total)||0;
+                const rows=d.events||[];
+
+                for(const n of d.identities||[]){
+                    addNode(s.nodes,n,g);
+                }
+                for(const e of rows){
+                    addNode(s.nodes,e.subject,g);
+                    addNode(s.nodes,e.object,g);
+                }
+
+                s.offset+=40;
+                s.done=s.offset>=s.total||!rows.length;
+
+                if(s.done||s.nodes.size-before>=24)break;
+            }
+        }catch(e){
+            if(t===generation){
+                render();
+                status.append(E('span',' Σφάλμα: '+e.message));
+            }
+            return;
+        }
+
+        if(t===generation)render();
+    }
+
+    function evidence(e){
+        const card=E('article',null,'ag-evidence');
+
+        const status=e.status==='reported'?'Αναφερόμενη':
+            e.status==='documented'?'Τεκμηριωμένη στην πηγή':
+            e.status||'';
+
+        card.append(
+            E('small',[
+                e.date||e.year||'Χωρίς χρονολογία',
+                status,e.grade,e.evidence_status
+            ].filter(Boolean).join(' · ')),
+            E('h3',[
+                e.subject?.label||e.subject,
+                e.action||e.predicate,
+                e.object?.label||e.object
+            ].filter(Boolean).join(' → '))
+        );
+
+        if(e.value!=null){
+            card.append(E('strong',e.value+' '+(e.unit||'')));
+        }
+
+        for(const text of [
+            e.note,e.description,
+            e.limit?'Όριο ερμηνείας: '+e.limit:'',
+            [e.locator,e.ref,e.archive_ref,e.sourceKind]
+                .filter(Boolean).join(' · ')
+        ]){
+            if(text)card.append(E('p',text));
+        }
+
+        const tools=E('div',null,'actions');
+        if(e.pk!=null){
+            tools.append(B('Πλήρης εγγραφή',()=>detail(e.pk)));
+        }
+        if(e.source)tools.append(urlLink(e.source));
+
+        card.append(tools);
+        return card;
+    }
+
+    function typedEdges(n,events){
+        return events.flatMap(e=>{
+            if(!valid(e.subject)||!valid(e.object))return [];
+
+            const a=key(e.subject),b=key(e.object),k=key(n);
+            if(a!==k&&b!==k)return [];
+
+            return [{
+                peer:a===k?e.object:e.subject,
+                dir:a===b?'self':a===k?'out':'in',
+                type:e.action||e.predicate||'Χωρίς τύπο',
+                event:e
+            }];
+        });
+    }
+
+    function year(e){
+        const m=String(e.date||e.year||'').match(/^\d{4}/);
+        return m?Number(m[0]):null;
+    }
+
+    function wrap(text,max=22){
+        let lines=[],line='';
+        for(let word of String(text).split(/\s+/)){
+            while(word.length>max){
+                if(line){
+                    lines.push(line);
+                    line='';
+                }
+                lines.push(word.slice(0,max));
+                word=word.slice(max);
+            }
+
+            if(line&&line.length+word.length+1>max){
+                lines.push(line);
+                line=word;
+            }else{
+                line+=(line?' ':'')+word;
+            }
+        }
+        if(line)lines.push(line);
+        return lines.length>3?
+            [...lines.slice(0,2),lines[2].slice(0,max-1)+'…']:
+            lines;
+    }
+
+    function graph(host,center,edges,openPeer,pilot=false){
+        const shell=E('section',null,'ag-graph');
+        const head=E('div',null,'ag-graph-head');
+
+        head.append(
+            E('small','ATLAS / NETWORK EXPLORER'),
+            E('h2','Δίκτυο σχέσεων'),
+            E('p',pilot?
+                'Ακριβείς ονομασίες Pilot. Δεν αποτελούν ταυτοποιημένες οντότητες.':
+                'Άμεσες σχέσεις της επιλεγμένης οντότητας του μητρώου.')
+        );
+
+        const controls=E('div',null,'ag-controls');
+
+        const type=E('select');
+        type.append(
+            new Option('Όλοι οι τύποι',''),
+            ...[...new Set(edges.map(e=>e.type))].sort()
+                .map(t=>new Option(t,t))
+        );
+
+        const dir=E('select');
+        dir.append(
+            new Option('Κάθε κατεύθυνση',''),
+            new Option('Εξερχόμενες','out'),
+            new Option('Εισερχόμενες','in'),
+            new Option('Αυτοσχέσεις','self')
+        );
+
+        const stat=E('select');
+        stat.append(
+            new Option('Όλες οι καταστάσεις',''),
+            new Option('Τεκμηριωμένη στην πηγή','documented'),
+            new Option('Αναφερόμενη','reported')
+        );
+
+        const from=E('input'),to=E('input');
+        from.type=to.type='number';
+
+        for(const [label,el] of [
+            ['Τύπος σχέσης',type],
+            ['Κατεύθυνση',dir],
+            ['Τεκμηρίωση',stat],
+            ['Από έτος',from],
+            ['Έως έτος',to]
+        ]){
+            const l=E('label',label);
+            l.append(el);
+            controls.append(l);
+        }
+
+        if(pilot)stat.parentElement.hidden=true;
+
+        const meta=E('p',null,'ag-status');
+        const toolbar=E('div',null,'ag-toolbar');
+        const stage=E('div',null,'ag-stage');
+        const inspector=E('div',null,'ag-inspector');
+        const pager=E('div',null,'actions');
+        const body=E('div',null,'ag-graph-body');
+        const list=E('div',null,'ag-peer-list');
+        const alternative=E('details');
+
+        alternative.append(
+            E('summary','Κατάλογος συνδεδεμένων οντοτήτων'),
+            list
+        );
+
+        body.append(stage,inspector);
+
+        shell.append(
+            head,controls,meta,toolbar,
+            E('p',
+                'Μπλε: πρόσωπα · Πράσινο: οργανισμοί · Μωβ: λοιπά · Διακεκομμένη γραμμή: αναφερόμενη σχέση',
+                'ag-legend'
+            ),
+            body,pager,alternative
+        );
+
+        host.append(shell);
+
+        let page=0,selected='',zoom=1,panX=0,panY=0;
+        let svg=null,canvas=null;
+
+        function transform(){
+            if(canvas){
+                canvas.setAttribute(
+                    'transform',
+                    `translate(${600+panX} ${410+panY}) scale(${zoom}) translate(-600 -410)`
+                );
+            }
+        }
+
+        function zoomBy(f){
+            zoom=Math.max(.5,Math.min(3,zoom*f));
+            transform();
+        }
+
+        function reset(){
+            zoom=1;
+            panX=panY=0;
+            transform();
+        }
+
+        toolbar.append(
+            B('−',()=>zoomBy(1/1.2)),
+            B('+',()=>zoomBy(1.2)),
+            B('Επαναφορά',reset),
+            E('small','Σύρε το φόντο · Ctrl + ροδέλα · Διπλό κλικ για μετάβαση')
+        );
+
+        function inspect(g){
+            selected=g.id;
+            inspector.replaceChildren(
+                E('small','ΕΠΙΛΕΓΜΕΝΗ ΣΥΝΔΕΣΗ'),
+                E('h3',g.peer.label),
+                E('p',g.edges.length+' εγγραφές · '+(labels[kind(g.peer)]||kind(g.peer)))
+            );
+
+            if(g.id!==key(center)){
+                inspector.append(B(
+                    'Άνοιγμα προφίλ και δικτύου →',
+                    ()=>openPeer(g.peer),
+                    'ag-primary'
+                ));
+            }
+
+            for(const e of g.edges){
+                const card=evidence(e.event);
+                card.prepend(E('small',
+                    e.dir==='out'?'Εξερχόμενη σχέση →':
+                    e.dir==='in'?'Εισερχόμενη σχέση ←':'Αυτοσχέση'
+                ));
+                inspector.append(card);
+            }
+
+            if(svg){
+                for(const el of svg.querySelectorAll('[data-ag-peer]')){
+                    el.classList.toggle(
+                        'ag-selected',
+                        el.getAttribute('data-ag-peer')===selected
+                    );
+                }
+            }
+        }
+
+        function draw(){
+            const filtered=edges.filter(e=>{
+                const y=year(e.event);
+                return (!type.value||e.type===type.value)&&
+                    (!dir.value||e.dir===dir.value)&&
+                    (!stat.value||e.event.status===stat.value)&&
+                    (!from.value||(y!=null&&y>=+from.value))&&
+                    (!to.value||(y!=null&&y<=+to.value));
+            });
+
+            const groups=new Map();
+
+            for(const e of filtered){
+                const id=key(e.peer);
+                if(!groups.has(id)){
+                    groups.set(id,{id,peer:e.peer,edges:[]});
+                }
+                groups.get(id).edges.push(e);
+            }
+
+            const all=[...groups.values()].sort(
+                (a,b)=>b.edges.length-a.edges.length||
+                    a.peer.label.localeCompare(b.peer.label,'el')
+            );
+
+            const size=10;
+            page=Math.max(0,Math.min(page,Math.ceil(all.length/size)-1));
+            const part=all.slice(page*size,(page+1)*size);
+
+            meta.textContent=
+                all.length+' συνδεδεμένες οντότητες · '+
+                filtered.length+' / '+edges.length+
+                ' εγγραφές της φορτωμένης προβολής';
+
+            stage.replaceChildren();
+            pager.replaceChildren();
+            list.replaceChildren();
+
+            inspector.replaceChildren(
+                E('small','ΤΕΚΜΗΡΙΑ ΣΥΝΔΕΣΗΣ'),
+                E('h3','Επίλεξε κόμβο ή γραμμή'),
+                E('p','Οι σχέσεις και οι πρωτογενείς παραπομπές εμφανίζονται εδώ.')
+            );
+
+            svg=S('svg',{
+                viewBox:'0 0 1200 820',
+                role:'group',
+                'aria-label':'Διαδραστικός γράφος σχέσεων'
+            });
+
+            const defs=S('defs');
+
+            for(const [id,fill] of [
+                ['ag-arrow','#64748b'],
+                ['ag-arrow-report','#a16207']
+            ]){
+                const marker=S('marker',{
+                    id,viewBox:'0 0 10 10',
+                    refX:9,refY:5,
+                    markerWidth:7,markerHeight:7,
+                    orient:'auto-start-reverse'
+                });
+                marker.append(S('path',{d:'M0 0L10 5L0 10z',fill}));
+                defs.append(marker);
+            }
+
+            svg.append(defs);
+            canvas=S('g');
+            svg.append(canvas);
+            stage.append(svg);
+
+            const cx=600,cy=410,rx=420,ry=290;
+
+            const positions=part.map((g,i)=>{
+                const a=-Math.PI/2+2*Math.PI*i/Math.max(part.length,1);
+                return {
+                    g,
+                    x:cx+rx*Math.cos(a),
+                    y:cy+ry*Math.sin(a)
+                };
+            });
+
+            function interactive(el,g,action){
+                el.setAttribute('tabindex','0');
+                el.setAttribute('role','button');
+                el.setAttribute('aria-label',g.peer.label);
+                el.setAttribute('data-ag-peer',g.id);
+
+                el.addEventListener('click',ev=>{
+                    ev.stopPropagation();
+                    action();
+                });
+
+                el.addEventListener('keydown',ev=>{
+                    if(ev.key==='Enter'||ev.key===' '){
+                        ev.preventDefault();
+                        action();
+                    }
+                });
+            }
+
+            for(const {g,x,y} of positions){
+                const dx=x-cx,dy=y-cy,dist=Math.hypot(dx,dy);
+                const ux=dx/dist,uy=dy/dist;
+
+                const trim=(w,h)=>Math.min(
+                    w/Math.max(Math.abs(ux),.0001),
+                    h/Math.max(Math.abs(uy),.0001)
+                );
+
+                const r1=trim(110,52),r2=trim(103,46);
+                const x1=cx+ux*r1,y1=cy+uy*r1;
+                const x2=x-ux*r2,y2=y-uy*r2;
+
+                const reported=g.edges.every(e=>e.event.status==='reported');
+                const out=g.edges.some(e=>e.dir==='out');
+                const inc=g.edges.some(e=>e.dir==='in');
+
+                const edge=S('g',{class:'ag-edge'});
+                const attrs={
+                    x1,y1,x2,y2,
+                    class:reported?'ag-line reported':'ag-line'
+                };
+
+                const arrow='url(#ag-arrow'+(reported?'-report':'')+')';
+
+                if(out)attrs['marker-end']=arrow;
+                if(inc)attrs['marker-start']=arrow;
+
+                edge.append(
+                    S('line',attrs),
+                    S('line',{x1,y1,x2,y2,class:'ag-hit'})
+                );
+
+                const mx=(x1+x2)/2,my=(y1+y2)/2;
+
+                edge.append(
+                    S('circle',{cx:mx,cy:my,r:17,class:'ag-count'}),
+                    S('text',{
+                        x:mx,y:my+5,
+                        'text-anchor':'middle',
+                        class:'ag-count-text'
+                    },g.edges.length),
+                    S('title',{},
+                        [...new Set(g.edges.map(e=>e.type))].join(' · ')
+                    )
+                );
+
+                
+        if(part.length<=6){
+            const types=[...new Set(
+                g.edges.map(e=>e.type)
+            )];
+
+            const label=String(types[0]||'');
+
+            const short=label.length>24?
+                label.slice(0,23)+'…':label;
+
+            edge.append(S('text',{
+                x:mx,y:my+33,
+                'text-anchor':'middle',
+                class:'ag-edge-caption'
+            },short+(types.length>1?' +':'')));
+        }
+
+        interactive(edge,g,()=>inspect(g));
+        
+                canvas.append(edge);
+            }
+
+            function node(n,x,y,g){
+                const el=S('g',{
+                    class:'ag-node '+(g?'ag-kind-'+group(n):'ag-center'),
+                    transform:`translate(${x} ${y})`
+                });
+
+                const w=g?206:220,h=g?92:104;
+
+                el.append(S('rect',{
+                    x:-w/2,y:-h/2,width:w,height:h,
+                    rx:kind(n)==='person'?28:9,
+                    class:'ag-node-box'
+                }));
+
+                const lines=wrap(n.label);
+
+                lines.forEach((s,i)=>{
+                    el.append(S('text',{
+                        x:0,y:-((lines.length-1)*9)+i*18-4,
+                        'text-anchor':'middle',
+                        class:'ag-node-label'
+                    },s));
+                });
+
+                el.append(
+                    S('text',{
+                        x:0,y:h/2-9,
+                        'text-anchor':'middle',
+                        class:'ag-node-kind'
+                    },g?(labels[kind(n)]||kind(n)):'Κεντρική οντότητα'),
+                    S('title',{},n.label)
+                );
+
+                if(g){
+                    interactive(el,g,()=>inspect(g));
+                    el.addEventListener('dblclick',ev=>{
+                        ev.stopPropagation();
+                        if(g.id!==key(center)){
+                            Promise.resolve(openPeer(n)).catch(err);
+                        }
+                    });
+                }
+
+                canvas.append(el);
+            }
+
+            node(center,cx,cy,null);
+
+            for(const p of positions){
+                node(p.g.peer,p.x,p.y,p.g);
+            }
+
+            if(!part.length){
+                canvas.append(S('text',{
+                    x:600,y:600,
+                    'text-anchor':'middle',
+                    class:'ag-empty'
+                },'Δεν υπάρχουν σχέσεις με αυτά τα φίλτρα.'));
+            }
+
+            let drag=null;
+
+            svg.addEventListener('pointerdown',ev=>{
+                if(ev.target.closest('[data-ag-peer]'))return;
+
+                drag={
+                    x:ev.clientX,y:ev.clientY,
+                    a:panX,b:panY
+                };
+
+                svg.setPointerCapture(ev.pointerId);
+            });
+
+            svg.addEventListener('pointermove',ev=>{
+                if(!drag)return;
+
+                const rect=svg.getBoundingClientRect();
+                const scale=Math.min(
+                    rect.width/1200,rect.height/820
+                )||1;
+
+                panX=drag.a+(ev.clientX-drag.x)/scale;
+                panY=drag.b+(ev.clientY-drag.y)/scale;
+
+                transform();
+            });
+
+            for(const name of [
+                'pointerup','pointercancel','lostpointercapture'
+            ]){
+                svg.addEventListener(name,()=>drag=null);
+            }
+
+            svg.addEventListener('wheel',ev=>{
+                if(ev.ctrlKey){
+                    ev.preventDefault();
+                    zoomBy(ev.deltaY>0?1/1.1:1.1);
+                }
+            },{passive:false});
+
+            transform();
+
+            const prev=B('← Προηγούμενοι',()=>{page--;draw()});
+            const next=B('Επόμενοι →',()=>{page++;draw()});
+
+            prev.disabled=page===0;
+            next.disabled=(page+1)*size>=all.length;
+
+            pager.append(
+                prev,
+                E('span',all.length?
+                    `${page*size+1}–${Math.min((page+1)*size,all.length)} / ${all.length}`:
+                    '0'),
+                next
+            );
+
+            for(const g of part){
+                list.append(B(
+                    g.peer.label+' · '+g.edges.length+' εγγραφές',
+                    ()=>inspect(g)
+                ));
+            }
+
+            const keep=part.find(g=>g.id===selected);
+            if(keep)inspect(keep);
+            else selected='';
+        }
+
+        for(const el of [type,dir,stat,from,to]){
+            el.addEventListener('change',()=>{
+                page=0;
+                selected='';
+                draw();
+            });
+        }
+
+        draw();
+    }
+
+    async function open(n,push=true,focusGraph=false){
+        if(!valid(n))return;
+
+        const g=group(n);
+
+        if(push&&current&&key(current)!==key(n)){
+            trail.push(current);
+        }
+
+        current=n;
+        const t=++generation;
+
+        await baseView(sections[g]);
+        if(t!==generation)return;
+
+        document.getElementById(sections[g]).append(mount());
+
+        const r=mount();
+        const nav=E('div',null,'actions ag-crumb');
+        const intro=E('div',null,'ag-intro');
+        const status=E('p','Ανάκτηση σχέσεων…','ag-status');
+        const content=E('div');
+
+        nav.append(B('← Κατάλογος',()=>directory(g,false)));
+        nav.append(B('Εξερεύνηση ευρύτερου δικτύου',()=>AX.open(n),'ag-primary'));
+
+        if(trail.length){
+            nav.append(B(
+                '← '+trail[trail.length-1].label,
+                ()=>open(trail.pop(),false)
+            ));
+        }
+
+        
+        nav.append(B('Pilot · ίδια ονομασία',async()=>{
+            await view('network');
+            await network(n.label);
+        }));
+
+        nav.append(B('Αναφορές σε πηγές',async()=>{
+        
+            await view('network');
+            await network('',n.label);
+        }));
+
+        intro.append(
+            E('small',labels[kind(n)]||kind(n)),
+            E('h2',n.label),
+            E('p','Αναγνωριστικό μητρώου: '+n.id)
+        );
+
+        
+        const supplemental=E('div');
+
+        r.replaceChildren(
+            nav,intro,status,content,supplemental
+        );
+
+        AG24.profile(
+            supplemental,n,
+            ()=>t===generation
+        ).catch(err);
+        
+
+        let events=[],total=0,offset=0;
+        let selectedCategory='all';
+
+        async function more(){
+            status.textContent='Ανάκτηση σχέσεων…';
+            const limit=offset+400;
+
+            try{
+                while(offset<limit){
+                    const d=await query({node:n.id,offset});
+                    if(t!==generation)return;
+
+                    total=Number(d.total)||0;
+                    const rows=d.events||[];
+
+                    events.push(...rows);
+                    offset+=40;
+
+                    if(offset>=total||!rows.length)break;
+                }
+            }catch(e){
+                if(t===generation){
+                    status.textContent='Σφάλμα ανάκτησης: '+e.message;
+                }
+                return;
+            }
+
+            if(t!==generation)return;
+
+            const es=typedEdges(n,events);
+
+            status.textContent=
+                events.length+' / '+total+
+                ' εγγραφές μητρώου · '+es.length+
+                ' ακριβείς αντιστοιχίσεις ταυτότητας.'+
+                (offset<total?' Η προβολή είναι μερική.':'');
+
+            content.replaceChildren();
+
+            if(offset<total){
+                content.append(B(
+                    'Φόρτωση άλλων έως 400 εγγραφών',
+                    more,'ag-primary'
+                ));
+            }
+
+            
+        const overview=AG23.mount(content,n,es,{
+            loaded:events.length,
+            total,
+            selected:selectedCategory,
+            onSelect:id=>{selectedCategory=id;},
+            openPeer:p=>open(p,true,true),
+            draw:(host,subset,category)=>{
+                if(category==='family'&&n.kind==='person'){
+                    AG25.render(
+                        host,n,subset,
+                        p=>open(p,true,true),evidence
+                    );
+                }else{
+                    graph(host,n,subset,p=>open(p,true,true));
+                }
+            }
+        });
+
+        if(focusGraph){
+            focusGraph=false;
+            requestAnimationFrame(()=>{
+                if(t===generation){
+                    overview.graphSection.scrollIntoView({
+                        block:'start'
+                    });
+                }
+            });
+        }
+        
+
+            const all=E('details',null,'ag-all');
+            all.append(E('summary',
+                'Όλες οι φορτωμένες εγγραφές προφίλ · '+events.length
+            ));
+
+            let rendered=false;
+
+            all.ontoggle=()=>{
+                if(all.open&&!rendered){
+                    rendered=true;
+                    for(const e of events)all.append(evidence(e));
+                }
+            };
+
+            content.append(all);
+        }
+
+        await more();
+    }
+
+    view=async function(v){
+        await baseView(v);
+
+        if(Object.values(sections).includes(v)){
+            document.getElementById(v).append(mount());
+
+            const g=Object.keys(sections).find(k=>sections[k]===v);
+            await directory(g,states[g].nodes.size===0);
+        }else{
+            generation++;
+            current=null;
+            trail=[];
+        }
+    };
+
+    function pilotGraph(host,name,rows){
+        const center={id:name,label:name,kind:'unknown'};
+
+        const edges=rows.flatMap(r=>{
+            const a=String(r.subject||'').trim();
+            const b=String(r.object||'').trim();
+
+            if(!a||!b||(a!==name&&b!==name))return [];
+
+            const p=a===name?b:a;
+
+            return [{
+                peer:{id:p,label:p,kind:'unknown'},
+                dir:a===b?'self':a===name?'out':'in',
+                type:r.predicate||'Χωρίς τύπο',
+                event:r
+            }];
+        });
+
+        
+        AG24.pilot(
+            host,name,rows,
+            (target,subset,category)=>{
+                if(category==='family'){
+                    AG25.render(
+                        target,center,subset,
+                        p=>AG24.jump(p.label),
+                        evidence,true
+                    );
+                }else{
+                    graph(
+                        target,center,subset,
+                        p=>AG24.jump(p.label),true
+                    );
+                }
+            }
+        );
+        
+    }
+
+    return {
+        start:()=>view('atlas-people'),
+        open:n=>open(n,false),
+        pilotGraph
+    };
+})();
+
+entityGraph=AG.pilotGraph;
+AG.start().catch(err);
+
+
+/* ATLAS GRAPH 2.2 - NETWORK EXPLORER */
+
+const AX = (() => {
+    const nodes=new Map();
+    const records=new Map();
+    const pages=new Set();
+    let offset=0,total=null,complete=false,busy=false;
+    let skipped=0,problem='',source='',target='';
+    let zoom=1,ui=null;
+
+    const K=n=>JSON.stringify([
+        n.kind||'unknown',String(n.id),n.label
+    ]);
+
+    const valid=n=>n&&n.id!=null&&typeof n.label==='string';
+
+    const labels={
+        person:'Πρόσωπο',
+        organization:'Οργανισμός',
+        government:'Κρατικός φορέας',
+        event:'Γεγονός',
+        archive:'Αρχείο',
+        publication:'Έκδοση'
+    };
+
+    const kind=n=>labels[n.kind]||n.kind||'Άλλη οντότητα';
+
+    const fold=x=>String(x||'').normalize('NFD')
+        .replace(/[\u0300-\u036f]/g,'').toLowerCase();
+
+    function B(t,f,c){
+        const b=E('button',t,c);
+        b.type='button';
+        b.onclick=()=>Promise.resolve().then(f).catch(err);
+        return b;
+    }
+
+    function S(t,a={},text){
+        const e=document.createElementNS(
+            'http://www.w3.org/2000/svg',t
+        );
+        for(const [k,v] of Object.entries(a)){
+            e.setAttribute(k,String(v));
+        }
+        if(text!=null)e.textContent=text;
+        return e;
+    }
+
+    function add(n){
+        if(valid(n))nodes.set(K(n),n);
+    }
+
+    function ingest(rows){
+        for(const r of rows){
+            if(!valid(r.subject)||!valid(r.object)){
+                skipped++;
+                continue;
+            }
+
+            add(r.subject);
+            add(r.object);
+
+            const id=JSON.stringify([
+                r.pk,K(r.subject),K(r.object),
+                r.action,r.predicate,r.date,r.end,
+                r.status,r.source,r.ref,r.locator,
+                r.note
+            ]);
+
+            records.set(id,r);
+        }
+    }
+
+    function coverage(){
+        return complete?
+            'Ολοκληρώθηκε η διαθέσιμη σελιδοποίηση του μητρώου.':
+            'Μερικό ευρετήριο: δεν έχουν εξεταστεί όλες οι εγγραφές.';
+    }
+
+    function progress(){
+        if(!ui)return;
+
+        ui.status.textContent=
+            nodes.size+' οντότητες · '+
+            records.size+' μοναδικές εγγραφές σχέσεων · '+
+            offset+' / '+(total??'…')+
+            ' θέσεις μητρώου · '+skipped+
+            ' εγγραφές χωρίς έγκυρα άκρα. '+
+            coverage()+(problem?' '+problem:'');
+
+        ui.load.disabled=busy||complete;
+        ui.load.textContent=busy?'Ανάκτηση…':
+            complete?'Το ευρετήριο φορτώθηκε':
+            'Φόρτωση επόμενων έως 2.000 εγγραφών';
+    }
+
+    async function load(){
+        if(busy||complete)return;
+
+        busy=true;
+        problem='';
+        progress();
+
+        try{
+            for(let i=0;i<50;i++){
+                const d=await api(
+                    'register?'+new URLSearchParams({offset})
+                );
+
+                if(!Array.isArray(d.events)){
+                    throw Error('Μη αναμενόμενη απόκριση μητρώου.');
+                }
+
+                const count=Number(d.total);
+
+                if(!Number.isInteger(count)||count<0){
+                    throw Error('Μη έγκυρο πλήθος μητρώου.');
+                }
+
+                if(total!==null&&total!==count){
+                    throw Error(
+                        'Το μητρώο άλλαξε κατά την ανάκτηση. '+
+                        'Χρειάζεται επαναφόρτωση ευρετηρίου.'
+                    );
+                }
+
+                total=count;
+
+                const rows=d.events;
+
+                if(!rows.length){
+                    if(offset>=total)complete=true;
+                    else throw Error('Πρόωρο τέλος σελιδοποίησης.');
+                    break;
+                }
+
+                const signature=JSON.stringify(rows);
+
+                if(pages.has(signature)){
+                    throw Error('Επαναλαμβανόμενη σελίδα API.');
+                }
+
+                pages.add(signature);
+
+                for(const n of d.identities||[])add(n);
+                ingest(rows);
+
+                offset+=rows.length;
+
+                if(offset>=total){
+                    complete=true;
+                    break;
+                }
+
+                if(rows.length!==40){
+                    throw Error('Μη αναμενόμενο μέγεθος σελίδας.');
+                }
+
+                progress();
+            }
+        }catch(e){
+            problem=e.message;
+        }finally{
+            busy=false;
+            progress();
+
+            if(ui){
+                ui.a.refresh();
+                ui.b.refresh();
+            }
+        }
+    }
+
+    function year(r){
+        const m=String(r.date||r.year||'').match(/^\d{4}/);
+        return m?Number(m[0]):null;
+    }
+
+    function dataset(){
+        const adj=new Map();
+        const edges=new Map();
+
+        function link(a,b){
+            if(!adj.has(a))adj.set(a,new Set());
+            adj.get(a).add(b);
+        }
+
+        for(const r of records.values()){
+            const y=year(r);
+
+            if(ui.statusFilter.value&&
+                r.status!==ui.statusFilter.value)continue;
+
+            if(ui.from.value&&
+                (y===null||y<+ui.from.value))continue;
+
+            if(ui.to.value&&
+                (y===null||y>+ui.to.value))continue;
+
+            if(ui.type.value&&
+                !fold(r.action||r.predicate).includes(
+                    fold(ui.type.value)
+                ))continue;
+
+            const a=K(r.subject),b=K(r.object);
+
+            link(a,b);
+            link(b,a);
+
+            const id=pair(a,b);
+
+            if(!edges.has(id)){
+                edges.set(id,{a,b,rows:[]});
+            }
+
+            edges.get(id).rows.push(r);
+        }
+
+        return {adj,edges};
+    }
+
+    function pair(a,b){
+        return JSON.stringify([a,b].sort());
+    }
+
+    function bfs(adj,start,maxDepth=Infinity,cap=Infinity){
+        const queue=[start];
+        const distance=new Map([[start,0]]);
+        const parent=new Map();
+
+        let truncated=false;
+
+        for(let i=0;i<queue.length;i++){
+            const a=queue[i];
+            const depth=distance.get(a);
+
+            if(depth>=maxDepth)continue;
+
+            for(const b of adj.get(a)||[]){
+                if(distance.has(b))continue;
+
+                if(queue.length>=cap){
+                    truncated=true;
+                    continue;
+                }
+
+                distance.set(b,depth+1);
+                parent.set(b,a);
+                queue.push(b);
+            }
+        }
+
+        return {queue,distance,parent,truncated};
+    }
+
+    function shortest(adj,a,b){
+        const search=bfs(adj,a);
+
+        if(!search.distance.has(b))return null;
+
+        const path=[b];
+
+        while(path[0]!==a){
+            path.unshift(search.parent.get(path[0]));
+        }
+
+        return path;
+    }
+
+    function picker(title,get,set){
+        const box=E('div',null,'ax-picker');
+        const input=E('input');
+        const select=E('select');
+
+        input.placeholder='Αναζήτηση ονομασίας…';
+        input.setAttribute('aria-label',title);
+
+        function refresh(){
+            const q=fold(input.value);
+            const current=get();
+
+            const matching=[...nodes.entries()]
+                .filter(([id,n])=>
+                    fold(n.label+' '+n.id).includes(q)
+                )
+                .sort((a,b)=>
+                    a[1].label.localeCompare(b[1].label,'el')
+                );
+
+            const rows=matching.slice(0,100);
+
+            if(current&&nodes.has(current)&&
+                !rows.some(([id])=>id===current)){
+                rows.unshift([current,nodes.get(current)]);
+            }
+
+            select.replaceChildren(
+                new Option('Επίλεξε οντότητα',''),
+                ...rows.map(([id,n])=>
+                    new Option(
+                        n.label+' · '+kind(n)+' · '+n.id,id
+                    )
+                )
+            );
+
+            select.value=current;
+
+            count.textContent=
+                matching.length+' αποτελέσματα'+
+                (matching.length>100?' · εμφανίζονται έως 100':'');
+        }
+
+        const count=E('small');
+        input.oninput=refresh;
+        select.onchange=()=>set(select.value);
+
+        box.append(
+            E('strong',title),input,select,count
+        );
+
+        return {box,refresh};
+    }
+
+    function evidence(r){
+        const a=E('article',null,'ag-evidence');
+
+        a.append(
+            E('small',[
+                r.date||'Χωρίς ημερομηνία',
+                r.status==='documented'?
+                    'Τεκμηριωμένη στην πηγή':
+                    r.status==='reported'?
+                    'Αναφερόμενη':r.status
+            ].filter(Boolean).join(' · ')),
+            E('h3',[
+                r.subject.label,
+                r.action||r.predicate,
+                r.object.label
+            ].join(' → '))
+        );
+
+        for(const t of [
+            r.note,r.description,r.limit,
+            [r.sourceKind,r.locator,r.ref]
+                .filter(Boolean).join(' · ')
+        ]){
+            if(t)a.append(E('p',t));
+        }
+
+        if(r.pk!=null){
+            a.append(B('Πλήρης εγγραφή',()=>detail(r.pk)));
+        }
+
+        if(r.source)a.append(urlLink(r.source));
+
+        return a;
+    }
+
+    function inspectEdge(g){
+        ui.info.replaceChildren(
+            E('small','ΤΕΚΜΗΡΙΑ ΣΧΕΣΗΣ'),
+            E('h3',
+                nodes.get(g.a).label+' / '+
+                nodes.get(g.b).label
+            ),
+            E('p',g.rows.length+' εγγραφές')
+        );
+
+        for(const r of g.rows){
+            ui.info.append(evidence(r));
+        }
+    }
+
+    function inspectNode(id,data){
+        const n=nodes.get(id);
+
+        ui.info.replaceChildren(
+            E('small',kind(n)),
+            E('h2',n.label),
+            E('p',String(n.id)),
+            E('p',(data.adj.get(id)?.size||0)+
+                ' γειτονικές οντότητες στο ευρετήριο'),
+            B('Άνοιγμα ατομικού προφίλ',()=>AG.open(n)),
+            B('Νέο κέντρο δικτύου',()=>{
+                source=id;
+                ui.a.refresh();
+                explore(false);
+            },'ag-primary'),
+            B('Ορισμός ως προορισμού',()=>{
+                target=id;
+                ui.b.refresh();
+            })
+        );
+
+        const neighbours=[...(data.adj.get(id)||[])]
+            .filter(x=>x!==id)
+            .sort((a,b)=>nodes.get(a).label.localeCompare(
+                nodes.get(b).label,'el'
+            ));
+
+        const list=E('div',null,'ax-neighbours');
+
+        for(const peer of neighbours){
+            const g=data.edges.get(pair(id,peer));
+
+            list.append(B(
+                nodes.get(peer).label+' · '+g.rows.length,
+                ()=>inspectEdge(g)
+            ));
+        }
+
+        ui.info.append(list);
+    }
+
+    function interactive(e,name,fn){
+        e.setAttribute('role','button');
+        e.setAttribute('tabindex','0');
+        e.setAttribute('aria-label',name);
+
+        e.addEventListener('click',fn);
+        e.addEventListener('keydown',ev=>{
+            if(ev.key==='Enter'||ev.key===' '){
+                ev.preventDefault();
+                fn();
+            }
+        });
+    }
+
+    function render(ids,levels,data,isPath){
+        ui.stage.replaceChildren();
+        ui.info.replaceChildren(
+            E('h3','Εξερεύνηση τεκμηρίων'),
+            E('p','Επίλεξε έναν κόμβο ή μια σύνδεση.')
+        );
+
+        const buckets=new Map();
+
+        for(const id of ids){
+            const level=levels.get(id)||0;
+
+            if(!buckets.has(level))buckets.set(level,[]);
+            buckets.get(level).push(id);
+        }
+
+        const depth=Math.max(0,...buckets.keys());
+        const height=Math.max(
+            440,...[...buckets.values()].map(a=>a.length*100+100)
+        );
+
+        const width=Math.max(820,(depth+1)*320+80);
+        const pos=new Map();
+
+        for(const [level,items] of buckets){
+            items.forEach((id,i)=>{
+                pos.set(id,{
+                    x:width/(depth+1)*(level+.5),
+                    y:(height-(items.length-1)*100)/2+i*100
+                });
+            });
+        }
+
+        const svg=S('svg',{
+            viewBox:`0 0 ${width} ${height}`,
+            role:'group',
+            'aria-label':'Ιστορικό δίκτυο'
+        });
+
+        function applyZoom(){
+            svg.style.width=(width*zoom)+'px';
+            svg.style.height=(height*zoom)+'px';
+        }
+
+        const defs=S('defs');
+
+        const marker=S('marker',{
+            id:'ax-arrow',
+            viewBox:'0 0 10 10',
+            refX:9,refY:5,
+            markerWidth:6,markerHeight:6,
+            orient:'auto-start-reverse'
+        });
+
+        marker.append(S('path',{
+            d:'M0 0L10 5L0 10Z',fill:'#64748b'
+        }));
+
+        defs.append(marker);
+        svg.append(defs);
+
+        for(let i=0;i<=depth;i++){
+            svg.append(S('text',{
+                x:width/(depth+1)*(i+.5),
+                y:30,'text-anchor':'middle',
+                class:'ax-column-label'
+            },i===0?'ΑΦΕΤΗΡΙΑ':
+                isPath&&i===depth?'ΠΡΟΟΡΙΣΜΟΣ':
+                'ΒΑΘΜΟΣ '+i));
+        }
+
+        const allowed=new Set(ids);
+
+        const pathPairs=new Set(
+            ids.slice(1).map((id,i)=>pair(ids[i],id))
+        );
+
+        for(const [id,g] of data.edges){
+            if(!allowed.has(g.a)||!allowed.has(g.b))continue;
+            if(g.a===g.b)continue;
+            if(isPath&&!pathPairs.has(id))continue;
+
+            const a=pos.get(g.a),b=pos.get(g.b);
+
+            const dx=b.x-a.x,dy=b.y-a.y;
+            const distance=Math.hypot(dx,dy)||1;
+            const ux=dx/distance,uy=dy/distance;
+
+            const trim=Math.min(
+                110/Math.max(Math.abs(ux),.0001),
+                32/Math.max(Math.abs(uy),.0001)
+            );
+
+            const x1=a.x+ux*trim,y1=a.y+uy*trim;
+            const x2=b.x-ux*trim,y2=b.y-uy*trim;
+
+            const attrs={x1,y1,x2,y2,
+                class:g.rows.every(r=>r.status==='reported')?
+                    'ax-edge reported':'ax-edge'
+            };
+
+            if(g.rows.some(r=>K(r.subject)===g.a)){
+                attrs['marker-end']='url(#ax-arrow)';
+            }
+
+            if(g.rows.some(r=>K(r.subject)===g.b)){
+                attrs['marker-start']='url(#ax-arrow)';
+            }
+
+            const edge=S('g',{class:'ax-interactive'});
+
+            edge.append(
+                S('line',attrs),
+                S('line',{x1,y1,x2,y2,class:'ax-hit'}),
+                S('title',{},
+                    [...new Set(g.rows.map(
+                        r=>r.action||r.predicate
+                    ))].join(' · ')
+                )
+            );
+
+            const mx=(x1+x2)/2,my=(y1+y2)/2;
+
+            edge.append(
+                S('circle',{
+                    cx:mx,cy:my,r:12,class:'ax-count'
+                }),
+                S('text',{
+                    x:mx,y:my+4,
+                    'text-anchor':'middle',
+                    class:'ax-count-text'
+                },g.rows.length)
+            );
+
+            interactive(edge,'Τεκμήρια σύνδεσης',()=>{
+                inspectEdge(g);
+            });
+
+            svg.append(edge);
+        }
+
+        for(const id of ids){
+            const n=nodes.get(id),p=pos.get(id);
+
+            const cls=id===source?'center':
+                n.kind==='person'?'person':
+                ['organization','government'].includes(n.kind)?
+                    'organization':'other';
+
+            const g=S('g',{
+                transform:`translate(${p.x} ${p.y})`,
+                class:'ax-node '+cls
+            });
+
+            g.append(S('rect',{
+                x:-110,y:-32,width:220,height:64,
+                rx:n.kind==='person'?22:8
+            }));
+
+            let lines=[],line='';
+
+            for(const word of n.label.split(/\s+/)){
+                if(line&&line.length+word.length>25){
+                    lines.push(line);
+                    line=word;
+                }else line+=(line?' ':'')+word;
+            }
+
+            if(line)lines.push(line);
+
+            const clipped=lines.length>2||
+                lines.slice(0,2).some(x=>x.length>29);
+
+            lines=lines.slice(0,2).map(x=>
+                x.length>29?x.slice(0,28)+'…':x
+            );
+
+            if(clipped&&lines.length===2&&!lines[1].endsWith('…')){
+                lines[1]=lines[1].slice(0,27)+'…';
+            }
+
+            lines.forEach((text,i)=>{
+                g.append(S('text',{
+                    x:0,y:-9+i*16,
+                    'text-anchor':'middle',
+                    class:'ax-node-label'
+                },text));
+            });
+
+            g.append(
+                S('text',{
+                    x:0,y:23,'text-anchor':'middle',
+                    class:'ax-node-kind'
+                },kind(n)),
+                S('title',{},n.label)
+            );
+
+            interactive(g,n.label,()=>inspectNode(id,data));
+
+            g.addEventListener('dblclick',()=>{
+                source=id;
+                ui.a.refresh();
+                explore(false);
+            });
+
+            svg.append(g);
+        }
+
+        ui.stage.append(svg);
+
+        ui.scale=applyZoom;
+        applyZoom();
+    }
+
+    function explore(pathMode){
+        if(!source||!nodes.has(source)){
+            ui.result.textContent='Επίλεξε αφετηρία.';
+            return;
+        }
+
+        if(ui.from.value&&ui.to.value&&
+            +ui.from.value>+ui.to.value){
+            ui.result.textContent='Μη έγκυρη χρονική περίοδος.';
+            return;
+        }
+
+        const data=dataset();
+
+        ui.stage.replaceChildren();
+        ui.info.replaceChildren();
+
+        if(pathMode){
+            if(!target||!nodes.has(target)){
+                ui.result.textContent='Επίλεξε προορισμό.';
+                return;
+            }
+
+            const path=shortest(data.adj,source,target);
+
+            if(!path){
+                ui.result.textContent=
+                    'Δεν βρέθηκε διαδρομή στις φορτωμένες '+
+                    'σχέσεις με τα συγκεκριμένα φίλτρα. '+
+                    coverage();
+
+                return;
+            }
+
+            ui.result.textContent=
+                'Συντομότερη διαδρομή στο φορτωμένο ευρετήριο: '+
+                (path.length-1)+' συνδέσεις. '+
+                'Τα βέλη δείχνουν την κατεύθυνση των εγγραφών. '+
+                'Η διαδρομή δεν αποδεικνύει αιτιότητα ή έλεγχο.';
+
+            render(
+                path,
+                new Map(path.map((id,i)=>[id,i])),
+                data,true
+            );
+        }else{
+            const depth=Number(ui.depth.value);
+            const result=bfs(data.adj,source,depth,30);
+
+            ui.result.textContent=
+                result.queue.length+' εμφανιζόμενες οντότητες · '+
+                depth+' βαθμοί εξερεύνησης. '+
+                (result.truncated?
+                    'Όριο 30 κόμβων: επίλεξε νέο κέντρο για συνέχεια. ':
+                    '')+coverage();
+
+            render(
+                result.queue,result.distance,data,false
+            );
+        }
+    }
+
+    async function mount(){
+        const root=$('atlas-paths');
+
+        const intro=E('div',null,'ag-intro');
+
+        intro.append(
+            E('small','ATLAS / NETWORK EXPLORER 2.2'),
+            E('h2','Εργαστήριο ιστορικών δικτύων'),
+            E('p',
+                'Εξερεύνησε σχέσεις πολλαπλών βαθμών ή '+
+                'αναζήτησε διαδρομές μεταξύ δύο οντοτήτων.'
+            )
+        );
+
+        const status=E('p',null,'ax-status');
+        const loadButton=B('Φόρτωση μητρώου',load,'ag-primary');
+
+        const a=picker('Αφετηρία',()=>source,v=>source=v);
+        const b=picker('Προορισμός',()=>target,v=>target=v);
+
+        const pickers=E('div',null,'ax-pickers');
+        pickers.append(a.box,b.box);
+
+        const depth=E('select');
+
+        for(const n of [1,2,3]){
+            depth.append(new Option(n+' βαθμοί',n));
+        }
+
+        depth.value='2';
+
+        const statusFilter=E('select');
+
+        statusFilter.append(
+            new Option('Όλες οι καταστάσεις',''),
+            new Option('Τεκμηριωμένες στην πηγή','documented'),
+            new Option('Αναφερόμενες','reported')
+        );
+
+        statusFilter.value='documented';
+
+        const from=E('input'),to=E('input'),type=E('input');
+        from.type=to.type='number';
+
+        type.placeholder='Δάνειο, διοίκηση, μετοχές…';
+
+        const filters=E('div',null,'ax-filters');
+
+        for(const [label,el] of [
+            ['Βάθος',depth],
+            ['Τεκμηρίωση',statusFilter],
+            ['Από έτος',from],
+            ['Έως έτος',to],
+            ['Τύπος σχέσης',type]
+        ]){
+            const l=E('label',label);
+            l.append(el);
+            filters.append(l);
+        }
+
+        const result=E('p',null,'ax-result');
+        const stage=E('div',null,'ax-stage');
+        const info=E('div',null,'ax-inspector');
+
+        ui={
+            status,load:loadButton,a,b,depth,statusFilter,
+            from,to,type,result,stage,info,scale:null
+        };
+
+        const actions=E('div',null,'actions');
+
+        actions.append(
+            B('Εξερεύνηση δικτύου',()=>explore(false),'ag-primary'),
+            B('Εύρεση διαδρομής A → B',()=>explore(true),'ag-primary'),
+            B('−',()=>{
+                zoom=Math.max(.4,zoom/1.2);
+                ui.scale?.();
+            }),
+            B('+',()=>{
+                zoom=Math.min(2.5,zoom*1.2);
+                ui.scale?.();
+            }),
+            B('100%',()=>{
+                zoom=1;
+                ui.scale?.();
+            })
+        );
+
+        const body=E('div',null,'ax-body');
+        body.append(stage,info);
+
+        root.replaceChildren(
+            intro,status,loadButton,
+            B('Επαναφόρτωση ευρετηρίου',async()=>{
+                if(busy)return;
+                records.clear();
+                pages.clear();
+                nodes.clear();
+                offset=skipped=0;
+                total=null;
+                complete=false;
+                source=target='';
+                stage.replaceChildren();
+                info.replaceChildren();
+                result.textContent='';
+                await load();
+            }),
+            pickers,filters,actions,result,
+            E('p',
+                'Μπλε: πρόσωπα · Πράσινο: οργανισμοί · '+
+                'Μωβ: λοιπά · Διακεκομμένες: αναφερόμενες σχέσεις. '+
+                'Οι αριθμοί στις ακμές μετρούν εγγραφές.',
+                'ag-legend'
+            ),
+            body,
+            E('p',
+                'Οι ταυτότητες ακολουθούν το υπάρχον μητρώο. '+
+                'Δεν συγχωνεύονται διαφορετικά ονόματα ή τύποι. '+
+                'Το εργαστήριο δεν περιλαμβάνει ακόμη τις '+
+                'αταυτοποίητες ονομασίες του Pilot. '+
+                'Η χρονική επιλογή αφορά το έτος έναρξης.'
+            )
+        );
+
+        a.refresh();
+        b.refresh();
+        progress();
+
+        if(!offset&&!busy&&!complete)await load();
+        if(source)explore(false);
+    }
+
+    async function open(n){
+        add(n);
+        source=K(n);
+        await view('atlas-paths');
+    }
+
+    function qa(){
+        const adj=new Map([
+            ['A',new Set(['B'])],
+            ['B',new Set(['A','C'])],
+            ['C',new Set(['B','D'])],
+            ['D',new Set(['C'])],
+            ['Z',new Set()]
+        ]);
+
+        if(shortest(adj,'A','D').join(',')!=='A,B,C,D')
+            throw Error('Path QA failed');
+
+        if(shortest(adj,'A','Z')!==null)
+            throw Error('Disconnected QA failed');
+
+        if(shortest(adj,'A','A').length!==1)
+            throw Error('Self QA failed');
+
+        if(bfs(adj,'A',2).queue.length!==3)
+            throw Error('Depth QA failed');
+
+        if(bfs(adj,'A',3,2).queue.length!==2)
+            throw Error('Cap QA failed');
+
+        if(pair('A','B')!==pair('B','A'))
+            throw Error('Pair QA failed');
+
+        return true;
+    }
+
+    return {open,mount,qa};
+})();
+
+const atlasView21=view;
+
+view=async function(v){
+    await atlasView21(v);
+
+    if(v==='atlas-paths'){
+        await AX.mount();
+    }
+};
+
+AX.qa();
