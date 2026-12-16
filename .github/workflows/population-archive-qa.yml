@@ -1,0 +1,50 @@
+name: Population archive integration QA
+on:
+  push:
+    branches: [atlas-population-discovery-20261216]
+    paths: ['.github/workflows/population-archive-qa.yml', 'tools/population_archive_fetch.py', 'tools/population_sources.py']
+permissions:
+  contents: read
+jobs:
+  archive:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/atlas-population-discovery-20261216'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Checkout exact commit
+        run: |
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Execute original archive fetcher
+        run: |
+          python3 -m py_compile tools/population_archive_fetch.py
+          timeout 300 python3 tools/population_archive_fetch.py --out "$RUNNER_TEMP/archive"
+      - name: Validate retrieved bytes and report
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])/'archive'
+          r=json.loads((p/'report.json').read_text())
+          seen=set()
+          n=0
+          for i in r['items']:
+              assert i['identifier'] not in seen
+              seen.add(i['identifier'])
+              if i['status']=='ocr_retrieved':
+                  b=(p/(i['sha256']+'.txt')).read_bytes()
+                  assert len(b)==i['bytes'] and hashlib.sha256(b).hexdigest()==i['sha256']
+                  n+=1
+          print(json.dumps({'reported_hits':r['reported_hits'],'examined':len(seen),'ocr_verified':n}))
+          assert n>0, 'No full OCR retrieval verified'
+          PY
+      - name: Additional source adapters
+        if: always()
+        run: |
+          if test -f tools/population_sources.py; then
+            python3 -m py_compile tools/population_sources.py
+            timeout 90 python3 tools/population_sources.py --self-test
+          fi
