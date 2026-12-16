@@ -1,0 +1,59 @@
+name: Population source adapters QA
+on:
+  push:
+    branches: [atlas-population-discovery-20261216]
+    paths: ['.github/workflows/population-sources-qa.yml', 'tools/population_sources.py']
+permissions:
+  contents: read
+jobs:
+  integration:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/atlas-population-discovery-20261216'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Checkout exact commit
+        run: |
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Offline parser QA
+        run: |
+          python3 -m py_compile tools/population_sources.py
+          python3 tools/population_sources.py --self-test
+      - name: Gallica SRU and OAI integration
+        run: timeout 120 python3 tools/population_sources.py --source sru --source oai --pages 2 --size 25 --out "$RUNNER_TEMP/bnf"
+      - name: Wikidata historical candidate integration
+        if: always()
+        run: timeout 120 python3 tools/population_sources.py --source wikidata --pages 2 --size 25 --out "$RUNNER_TEMP/wd"
+      - name: IIIF manifest integration
+        if: always()
+        run: timeout 60 python3 tools/population_sources.py --source iiif --ark ark:/12148/bpt6k62530371 --pages 1 --out "$RUNNER_TEMP/iiif"
+      - name: Validate reports and candidate provenance
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib
+          base=pathlib.Path(os.environ['RUNNER_TEMP'])
+          for name in ('bnf','wd','iiif'):
+              p=base/name
+              if not (p/'report.json').exists():
+                  print(name,'report missing')
+                  continue
+              report=json.loads((p/'report.json').read_text())
+              for req in report['requests']:
+                  b=(p/'raw'/req['sha256']).read_bytes()
+                  assert hashlib.sha256(b).hexdigest()==req['sha256']
+                  assert len(b)==req['bytes']
+              rows=[json.loads(x) for x in (p/'rows.jsonl').read_text().splitlines()]
+              assert len({(r['kind'],r['id']) for r in rows})==len(rows)
+              assert sum(report['counts'].values())==len(rows)
+              print(name,json.dumps(report['counts']), 'errors',len(report['errors']))
+              if name=='wd':
+                  for row in rows:
+                      assert row['license']=='CC0' and row['status']=='external_candidate'
+                  print('WD_CANDIDATES_JSONL_BEGIN')
+                  for row in rows: print(json.dumps(row,ensure_ascii=False))
+                  print('WD_CANDIDATES_JSONL_END')
+          PY
