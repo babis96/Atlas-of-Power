@@ -87,7 +87,7 @@ def run(root,output):
         with closing(sqlite3.connect(':memory:')) as db:
             db.execute('CREATE VIRTUAL TABLE probe USING fts5(body)')
         report['fts5']=True
-        for p in [*root.glob('*.py'),*root.glob('*.ps1'),*(root/'web').rglob('*')]:
+        for p in [*(p for p in root.iterdir() if p.suffix.lower() in {'.py','.ps1','.cjs','.js','.json','.toml'}), *(root/'web').rglob('*'), *(root/'tests').rglob('*.py')]:
             if p.is_file():
                 rel=p.relative_to(root)
                 target=output/'code'/rel
@@ -113,4 +113,5 @@ if __name__=='__main__':
     parser.add_argument('output',type=Path)
     args=parser.parse_args()
     run(args.root.resolve(),args.output.resolve())
+
 
