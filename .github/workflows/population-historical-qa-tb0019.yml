@@ -1,0 +1,128 @@
+name: Population TB0019 Eleni QA and licensed Wikidata discovery
+on:
+  push:
+    branches: [atlas-population-discovery-20261216]
+    paths: ['.github/workflows/population-historical-qa-tb0019.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/atlas-population-discovery-20261216'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact branch commit
+        run: |
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Validate existing data and run bounded secondary-source retrieval
+        run: |
+          python3 - <<'PY'
+          import collections,gzip,hashlib,json,pathlib,re,time,unicodedata,urllib.parse,urllib.request
+          out=pathlib.Path("population-discovery/qa/tb0019")
+          out.mkdir(parents=True,exist_ok=True)
+          base=pathlib.Path("population-discovery/eleni/ner-v1")
+          old=json.loads((base/"index/index-report.json").read_text())
+          items=[json.loads(l) for l in (base/"index/name-keys.jsonl").open(encoding="utf-8") if l.strip()]
+          keys={(r["kind"],r["search_key"]) for r in items}
+          def norm(s):return " ".join(re.sub(r"[^\w\s]"," ",unicodedata.normalize("NFD",s.upper()).replace("ς","Σ")).split())
+          def norm(s):
+              s="".join(c for c in unicodedata.normalize("NFD",s.upper()) if unicodedata.category(c)!="Mn")
+              return " ".join(re.sub(r"[^Α-ΩA-Z0-9 ]"," ",s).split())
+          qa=[]
+          for d in old["decades"]:
+              p=base/d["decade"]/"mentions.jsonl.gz"
+              digest=hashlib.sha256(p.read_bytes()).hexdigest()
+              count=0;bad=0;ids=set();dupes=0
+              with gzip.open(p,"rt",encoding="utf-8") as f:
+                  for l in f:
+                      r=json.loads(l);count+=1
+                      if "id" in r:
+                          if r["id"] in ids:dupes+=1
+                          ids.add(r["id"])
+                      if not str(r.get("source","")).startswith("https://eleni.ekke.gr/"):bad+=1
+              qa.append({"decade":d["decade"],"rows":count,"expected":d["mentions"],"hash_match":digest==d["sha256"],"duplicate_ids_if_present":dupes,"rows_with_ids":len(ids)+dupes,"invalid_or_missing_source":bad})
+          risk=[]
+          stop={"ΕΠΙ","ΥΠΟ","ΚΑΙ","ΤΩΝ","ΤΗΣ","ΤΟΥ","ΕΙΣ","ΔΙΑ","ΠΡΟΣ","ΗΚΟΛΟΥΘΗΣΕ","ΕΠΕΞΕΤΑΘΗ"}
+          for r in items:
+              if r["kind"]!="organization_mention":continue
+              tokens=r["search_key"].split()
+              if tokens and (tokens[-1] in stop or any(x in tokens for x in ("ΗΚΟΛΟΥΘΗΣΕ","ΕΠΕΞΕΤΑΘΗ")) or len(tokens[-1])<=3):
+                  risk.append({"key":r["search_key"],"count":r["mention_count"],"source":r["example_source"],"status":"boundary_risk_review_not_rejected"})
+          alias_pairs=[("ΕΘΝΙΚΗ ΤΡΑΠΕΖΑ","ΕΘΝΙΚΗΣ ΤΡΑΠΕΖΗΣ"),("ΑΓΡΟΤΙΚΗ ΤΡΑΠΕΖΑ","ΑΓΡΟΤΙΚΗΣ ΤΡΑΠΕΖΗΣ"),("ΕΜΠΟΡΙΚΗ ΤΡΑΠΕΖΑ","ΕΜΠΟΡΙΚΗΣ ΤΡΑΠΕΖΗΣ"),("ΙΟΝΙΚΗ ΤΡΑΠΕΖΑ","ΙΟΝΙΚΗΣ ΤΡΑΠΕΖΗΣ")]
+          by_key={r["search_key"]:r for r in items if r["kind"]=="organization_mention"}
+          aliases=[{"keys":[a,b],"mentions":[by_key[a]["mention_count"],by_key[b]["mention_count"]],"evidence":[by_key[a]["example_source"],by_key[b]["example_source"]],"status":"morphology_alias_review_only"} for a,b in alias_pairs if a in by_key and b in by_key]
+          matches=[]
+          person_index=collections.defaultdict(list)
+          for r in items:
+              if r["kind"]=="person_mention":person_index[norm(r["search_key"])].append(r)
+          patras=json.loads(pathlib.Path("population-discovery/patras-1910/manual-v1/mentions-tb0018.json").read_text())
+          for r in patras["records"]:
+              if r["kind"]!="person_mention":continue
+              k=norm(r["name"]); t=k.split();q={k}
+              if len(t)==2 and len(t[1])==1:q.add(" ".join(reversed(t)))
+              for candidate in sorted(q):
+                  for x in person_index.get(candidate,[]):
+                      matches.append({"patras_id":r["id"],"patras_name":r["name"],"patras_source":r["source"],"page":r["printed_page"],"eleni_key":x["search_key"],"eleni_source":x["example_source"],"status":"lexical_overlap_not_same_person"})
+          (out/"boundary-risk-review.json").write_text(json.dumps(risk,ensure_ascii=False,indent=2),encoding="utf-8")
+          (out/"alias-review.json").write_text(json.dumps(aliases,ensure_ascii=False,indent=2),encoding="utf-8")
+          (out/"patras-eleni-lexical-overlap.json").write_text(json.dumps(matches,ensure_ascii=False,indent=2),encoding="utf-8")
+          report={"tb":19,"declaration":"QA on actual current Eleni candidate corpus; no destructive edits or canonical merges","index_rows":len(items),"unique_kind_key":len(keys),"index_expected":old["distinct_name_keys"],"index_mentions_sum":sum(r["mention_count"] for r in items),"expected_mentions":old["mentions"],"decade_checks":qa,"risk_keys":len(risk),"risk_mentions":sum(r["count"] for r in risk),"morphology_alias_candidate_pairs":len(aliases),"patras_lexical_overlap_pairs":len(matches),"qa":"PASS_STRUCTURAL_ONLY" if len(items)==len(keys)==old["distinct_name_keys"] and sum(r["mention_count"] for r in items)==old["mentions"] and all(d["hash_match"] and d["rows"]==d["expected"] and d["duplicate_ids_if_present"]==0 and d["invalid_or_missing_source"]==0 for d in qa) else "REVIEW","limits":"Heuristic flags are not measured precision/recall. No false-positive rate estimated without a random manually labeled gold sample."}
+          (out/"report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
+          print(json.dumps(report,ensure_ascii=False))
+          # Independent licensed secondary-source discovery. Limited historical profiles, not primary evidence.
+          wd=pathlib.Path("population-discovery/wikidata-historical/v1");wd.mkdir(parents=True,exist_ok=True)
+          queries=[]
+          for lower,upper in [(1800,1860),(1860,1890),(1890,1911)]:
+              queries.append((f"person-{lower}-{upper}", "person",f'''SELECT DISTINCT ?item ?label WHERE {{
+          ?item wdt:P31 wd:Q5; wdt:P27 wd:Q41; wdt:P569 ?born; wdt:P570 ?died; rdfs:label ?label .
+          FILTER(?born >= "{lower}-01-01T00:00:00Z"^^xsd:dateTime && ?born < "{upper}-01-01T00:00:00Z"^^xsd:dateTime && ?died < "2000-01-01T00:00:00Z"^^xsd:dateTime && LANG(?label)="el")
+          }} ORDER BY ?item LIMIT 1000'''))
+          queries.append(("organization-1800-1974","organization",'''SELECT DISTINCT ?item ?label WHERE {
+          VALUES ?class { wd:Q783794 wd:Q4830453 wd:Q22687 wd:Q3918 wd:Q43229 }
+          ?item wdt:P31 ?class; wdt:P17 wd:Q41; wdt:P571 ?start; rdfs:label ?label .
+          FILTER(?start >= "1800-01-01T00:00:00Z"^^xsd:dateTime && ?start < "1975-01-01T00:00:00Z"^^xsd:dateTime && LANG(?label)="el")
+          } ORDER BY ?item LIMIT 1500'''))
+          records={};results=[]
+          for name,kind,query in queries:
+              row={"query_name":name,"query":query,"status":"unretrieved"}
+              try:
+                  url="https://query.wikidata.org/sparql?"+urllib.parse.urlencode({"query":query,"format":"json"})
+                  req=urllib.request.Request(url,headers={"Accept":"application/sparql-results+json","User-Agent":"AtlasHistoricalResearch/1.0 (github.com/babis96/Atlas-of-Power)"})
+                  with urllib.request.urlopen(req,timeout=45) as f:raw=f.read(8000001)
+                  if len(raw)>8000000:raise ValueError("cap")
+                  bindings=json.loads(raw)["results"]["bindings"];hash_=hashlib.sha256(raw).hexdigest()
+                  (wd/(name+".json.gz")).write_bytes(gzip.compress(raw,mtime=0))
+                  row.update(status="retrieved",rows=len(bindings),sha256=hash_,bytes=len(raw))
+                  for b in bindings:
+                      qid=b["item"]["value"].rsplit("/",1)[-1];label=b["label"]["value"]
+                      if not re.fullmatch(r"Q\d+",qid) or not label.strip():continue
+                      k=(kind,qid,label)
+                      records[k]={"source":"https://www.wikidata.org/entity/"+qid,"qid":qid,"kind":kind,"name":label,"search_key":norm(label),"status":"secondary_candidate_unresolved","license":"CC0-1.0"}
+              except Exception as e:row["error"]=str(e)
+              results.append(row);time.sleep(2)
+          raw="".join(json.dumps(x,ensure_ascii=False)+"\n" for x in records.values()).encode()
+          (wd/"candidates.jsonl.gz").write_bytes(gzip.compress(raw,mtime=0))
+          r={"source":"Wikidata Query Service","license":"CC0-1.0","queries":results,"candidate_label_records":len(records),"distinct_qids":len({k[1] for k in records}),"counts":dict(collections.Counter(k[0] for k in records)),"scope":"Bounded queries, not exhaustive; require recorded Greek citizenship and death before 2000 for people; selected Greek organization classes and inception dates. Secondary candidate evidence only. No real-world entity auto-merge or claimed primary sources."}
+          (wd/"report.json").write_text(json.dumps(r,ensure_ascii=False,indent=2),encoding="utf-8")
+          print(json.dumps({k:r[k] for k in ("candidate_label_records","distinct_qids","counts")}))
+          PY
+      - name: Publish only to population branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          branch=atlas-population-discovery-20261216
+          test "$GITHUB_REF" = "refs/heads/$branch"
+          test "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$GITHUB_SHA"
+          git add -- population-discovery/qa/tb0019 population-discovery/wikidata-historical/v1
+          git diff --cached --stat
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "Atlas Population QA"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -m "Population TB-0019: corpus QA, morphology review and bounded licensed secondary discovery"
+          header=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          git -c "http.extraHeader=Authorization: Basic $header" push origin "HEAD:refs/heads/$branch"
+          git rev-parse HEAD
