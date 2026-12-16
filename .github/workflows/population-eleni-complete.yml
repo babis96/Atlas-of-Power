@@ -1,0 +1,102 @@
+name: Population Eleni complete corpus and NER
+on:
+  push:
+    branches: [atlas-population-discovery-20261216]
+    paths: ['.github/workflows/population-eleni-complete.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/atlas-population-discovery-20261216'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    steps:
+      - name: Checkout exact branch commit
+        run: |
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Offline QA and parquet reader
+        run: |
+          python3 tools/population_eleni.py --self-test
+          python3 tools/population_eleni_ner.py --self-test
+          python3 -m py_compile tools/population_name_index.py
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check --no-cache-dir 'pyarrow==20.0.0'
+      - name: Retrieve and validate historical corpus by decade
+        run: |
+          mkdir -p "$RUNNER_TEMP/validated"
+          for decade in 1920 1930 1940 1950 1960; do
+            timeout 75 "$RUNNER_TEMP/venv/bin/python" tools/population_eleni.py --decade "$decade" --cache "$RUNNER_TEMP/eleni-cache" --out "$RUNNER_TEMP/$decade/mentions.jsonl" || continue
+            python3 - "$decade" <<'PY'
+          import collections,gzip,hashlib,json,os,pathlib,re,sys
+          d=sys.argv[1]
+          base=pathlib.Path(os.environ['RUNNER_TEMP'])
+          p=base/d
+          report=json.loads((p/'mentions.report.json').read_text())
+          seen=set()
+          names=set()
+          dest=base/'validated'/d
+          dest.mkdir(parents=True,exist_ok=True)
+          source=base/'eleni-cache'/report['files'][0]['file']
+          with source.open('rb') as f: assert hashlib.file_digest(f,'sha256').hexdigest()==report['files'][0]['sha256']
+          with (dest/'mentions.jsonl.gz').open('wb') as raw:
+              with gzip.GzipFile(filename='',fileobj=raw,mode='wb',mtime=0) as out:
+                  for line in (p/'mentions.jsonl').open('rb'):
+                      r=json.loads(line)
+                      assert r['id'] not in seen and r['status']=='unresolved_mention'
+                      assert r['license']=='CC-BY-4.0' and r['dataset_version']=='v1.2'
+                      assert re.fullmatch(r'https://eleni\.ekke\.gr/\d{4}\.\d{2}\.\d{2}(?:~\d+)?/\d+(?:\.\d+)?',r['source'])
+                      assert int(d)<=r['year']<int(d)+10
+                      seen.add(r['id']); names.add(r['search_key'])
+                      out.write(line)
+          assert len(seen)==report['mentions'] and len(names)==report['distinct_name_keys_not_identities'] and len(seen)>0
+          data=dest/'mentions.jsonl.gz'
+          assert data.stat().st_size<45_000_000
+          with data.open('rb') as f: report['output_sha256']=hashlib.file_digest(f,'sha256').hexdigest()
+          report['output_bytes']=data.stat().st_size
+          report['qa']='PASS'
+          (dest/'report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
+          print('VALIDATED',d,json.dumps(report,ensure_ascii=False))
+          PY
+            if ! test -f "$RUNNER_TEMP/validated/$decade/report.json"; then
+              rm -rf "$RUNNER_TEMP/validated/$decade"
+            fi
+          done
+          test -n "$(find "$RUNNER_TEMP/validated" -name report.json -print -quit)"
+      - name: Extract organization and person candidates from all decades
+        run: |
+          mkdir -p "$RUNNER_TEMP/ner"
+          for decade in 1860 1870 1880 1890 1900 1910 1920 1930 1940 1950 1960; do
+            if ! timeout 100 "$RUNNER_TEMP/venv/bin/python" tools/population_eleni_ner.py --decade "$decade" --cache "$RUNNER_TEMP/eleni-cache" --out "$RUNNER_TEMP/ner/$decade"; then
+              rm -rf "$RUNNER_TEMP/ner/$decade"
+            fi
+          done
+          test -n "$(find "$RUNNER_TEMP/ner" -name report.json -print -quit)"
+      - name: Publish only validated derived records to the authorized branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          branch=atlas-population-discovery-20261216
+          test "$GITHUB_REF" = "refs/heads/$branch"
+          remote_head=$(git ls-remote origin "refs/heads/$branch" | cut -f1)
+          test "$remote_head" = "$GITHUB_SHA"
+          dest=population-discovery/eleni/v1.2
+          mkdir -p "$dest"
+          cp -r "$RUNNER_TEMP/validated/." "$dest/"
+          ner=population-discovery/eleni/ner-v1
+          mkdir -p "$ner"
+          cp -r "$RUNNER_TEMP/ner/." "$ner/"
+          python3 tools/population_name_index.py --root "$dest" --out "$dest/index"
+          python3 tools/population_name_index.py --root "$ner" --out "$ner/index"
+          git add -- "$dest" "$ner"
+          git diff --cached --stat
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "Atlas Population QA"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -m "Population: persist remaining Eleni decades and line-anchored NER candidates"
+          header=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          git -c "http.extraHeader=Authorization: Basic $header" push origin "HEAD:refs/heads/$branch"
+          git rev-parse HEAD
