@@ -1,0 +1,104 @@
+name: Sources TB2673 official FEK full PDF retrieval
+on:
+  push:
+    branches: [atlas-source-research-20261214]
+    paths: ['.github/workflows/source-fek-tb2673.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/atlas-source-research-20261214'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact branch commit
+        run: |
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Install PDF utilities
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends poppler-utils
+      - name: Retrieve full official gazette issue files
+        run: |
+          python3 - <<'PY'
+          import concurrent.futures, gzip, hashlib, json, pathlib, re, subprocess, tempfile, time, urllib.request
+          out=pathlib.Path("data/source-research/primary-fek-tb2673")
+          out.mkdir(parents=True,exist_ok=True)
+          targets=[
+          ("A-132-1972",["https://api.et.gr/apiLAW/102/1972/449/pdf","https://api.et.gr/apiFEK/1/1972/132/pdf","https://ia37rg02wpsa01.blob.core.windows.net/fek/01/1972/19720100132.pdf"],"aa984166f9a854d2f162a703ad4e36fe90bf3f1e4c9ca5c3b84368da18b6a931"),
+          ("A-277-1976",["https://api.et.gr/apiFEK/1/1976/277/pdf","https://api.et.gr/apiLAW/1/1976/456/pdf"],None),
+          ("A-178-1975",["https://api.et.gr/apiLAW/1/1975/128/pdf","https://api.et.gr/apiFEK/1/1975/178/pdf"],None),
+          ("A-231-1961",["https://api.et.gr/apiFEK/1/1961/231/pdf"],None),
+          ("A-45-1962",["https://api.et.gr/apiFEK/1/1962/45/pdf"],None),
+          ("A-118-1969",["https://api.et.gr/apiFEK/1/1969/118/pdf"],None),
+          ("A-110-1973",["https://api.et.gr/apiFEK/1/1973/110/pdf"],None),
+          ("NE-261-1974-containing-issue",["https://api.et.gr/apiLAW/301/1974/180/pdf"],None)]
+          def sha(data): return hashlib.sha256(data).hexdigest()
+          prior={}
+          for p in pathlib.Path(".").rglob("*.pdf"):
+              if ".git" in p.parts or out in p.parents: continue
+              try:
+                  if p.stat().st_size<=50000000:
+                      with p.open("rb") as f: prior[hashlib.file_digest(f,"sha256").hexdigest()]=str(p)
+              except OSError: pass
+          def get(t):
+              issue,urls,expected=t
+              row={"issue":issue,"attempts":[],"status":"unretrieved"}
+              for url in urls:
+                  try:
+                      req=urllib.request.Request(url,headers={"User-Agent":"AtlasHistoricalResearch/1.0"})
+                      with urllib.request.urlopen(req,timeout=22) as r:
+                          raw=r.read(35000001); final=r.geturl()
+                      if len(raw)>35000000 or not raw.startswith(b"%PDF-"): raise ValueError("not a bounded PDF")
+                      h=sha(raw)
+                      if expected and h!=expected: raise ValueError("published SHA256 mismatch")
+                      row.update(status="retrieved",source=url,final_url=final,sha256=h,bytes=len(raw),expected_sha256=expected)
+                      return row,raw
+                  except Exception as e: row["attempts"].append({"url":url,"error":str(e)})
+              return row,None
+          rows=[]; stored={}
+          for i in range(0,len(targets),3):
+              with concurrent.futures.ThreadPoolExecutor(max_workers=2) as p: results=list(p.map(get,targets[i:i+3]))
+              for row,raw in results:
+                  rows.append(row)
+                  if raw is None: continue
+                  h=row["sha256"]
+                  if h in prior or h in stored:
+                      row.update(status="duplicate_bytes",existing_path=prior.get(h,stored.get(h)));continue
+                  dest=out/(h+".pdf"); dest.write_bytes(raw)
+                  assert sha(dest.read_bytes())==h
+                  try:
+                      info=subprocess.check_output(["pdfinfo",str(dest)],text=True,timeout=25)
+                      row["pages"]=int(re.search(r"^Pages:\s+(\d+)",info,re.M)[1])
+                      text=subprocess.check_output(["pdftotext","-layout",str(dest),"-"],timeout=45)
+                      (out/(h+".txt.gz")).write_bytes(gzip.compress(text,mtime=0))
+                      row["text_sha256"]=sha(text); row["native_text_bytes"]=len(text);row["text_status"]="native_text" if len(text.strip())>100 else "scan_requires_ocr"
+                      row["path"]=str(dest);stored[h]=str(dest)
+                  except Exception as e:
+                      dest.unlink(missing_ok=True);row.update(status="invalid_pdf",validation_error=str(e))
+              time.sleep(1)
+          report={"tb":2673,"targets":rows,"new_full_pdfs":len(stored),"byte_duplicates":sum(r["status"]=="duplicate_bytes" for r in rows),"new_pdf_bytes":sum(pathlib.Path(p).stat().st_size for p in stored.values()),"qa":"PASS_BYTE_AND_PDF_STRUCTURE" if stored else "NO_NEW_PDFS","note":"Official gazette PDFs only. Native text is unreviewed and may be OCR; issue matching not inferred from filename alone beyond publisher path, and no new legal/funding claim is counted from a duplicate. Unretrieved documents remain pending."}
+          (out/"report.json").write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding="utf-8")
+          print(json.dumps(report,ensure_ascii=False))
+          if not stored: raise SystemExit("No new complete PDFs retrieved")
+          PY
+      - name: Publish only to source branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          branch=atlas-source-research-20261214
+          test "$GITHUB_REF" = "refs/heads/$branch"
+          test "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$GITHUB_SHA"
+          git add -- data/source-research/primary-fek-tb2673
+          git diff --cached --stat
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "Atlas Source QA"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -m "ATLAS SOURCES TB2673: archive validated complete official FEK files and extracted text"
+          header=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          git -c "http.extraHeader=Authorization: Basic $header" push origin "HEAD:refs/heads/$branch"
+          git rev-parse HEAD
