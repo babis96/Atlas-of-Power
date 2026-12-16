@@ -1,0 +1,25 @@
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+from precheck import inspect
+
+
+class BackupTest(unittest.TestCase):
+    def test_wal_restore_and_unusual_names(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            live = root/'live.sqlite'
+            writer = sqlite3.connect(live)
+            try:
+                writer.execute('PRAGMA journal_mode=WAL')
+                writer.execute('CREATE TABLE "quote''test"(id INTEGER PRIMARY KEY, label TEXT)')
+                writer.execute('INSERT INTO "quote''test" VALUES(1,?)',('Αθήνα',))
+                writer.commit()
+                result = inspect(live,root/'backup.sqlite')
+                self.assertTrue(result['restored'])
+                self.assertTrue(result['wal_present'])
+                self.assertEqual(next(iter(result['tables'].values()))['rows'],1)
+                self.assertEqual(writer.execute('SELECT total_changes()').fetchone()[0],1)
+            finally:
+                writer.close()
