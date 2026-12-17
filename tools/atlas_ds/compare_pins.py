@@ -19,6 +19,12 @@ def compare(repo,root):
     for name,pin in PINS.items():
         if git('rev-parse',pin+'^{commit}').decode().strip()!=pin:
             raise ValueError('Unverified '+name)
+    head = git('rev-parse','HEAD').decode().strip()
+    git('merge-base','--is-ancestor',PINS['design'],head)
+    contract = 'docs/ATLAS_DATA_SCIENCE_MASTER_PLAN_TB200.md'
+    certified = git('show',PINS['design']+':'+contract)
+    if git('show',head+':'+contract) != certified:
+        raise ValueError('Implementation HEAD changed the certified plan')
     tree = git('ls-tree','-r','-z',PINS['workstation'],'--','workstation-snapshot')
     expected = {}
     for entry in tree.split(b'\0'):
@@ -40,8 +46,23 @@ def compare(repo,root):
         if path.is_file():
             content = path.read_bytes()
             blob = hashlib.sha1(b'blob '+str(len(content)).encode()+b'\0'+content).hexdigest()
-        comparison[rel] = dict(pinned=expected.get(rel), installed=blob, equal=blob==expected.get(rel))
-    return dict(pins=PINS,head=git('rev-parse','HEAD').decode().strip(),files=comparison)
+        pinned = expected.get(rel)
+        if pinned is None:
+            status = 'installed_only'
+        elif blob is None:
+            status = 'missing_from_installation'
+        elif blob == pinned:
+            status = 'identical'
+        else:
+            status = 'modified'
+        comparison[rel] = dict(pinned=pinned, installed=blob, equal=status=='identical', status=status)
+        if status == 'modified' and b'\0' not in content:
+            original = git('cat-file','blob',pinned)
+            comparison[rel]['only_crlf_difference'] = (
+                original.replace(b'\r\n',b'\n') == content.replace(b'\r\n',b'\n'))
+    return dict(pins=PINS,head=head,contract_sha256=hashlib.sha256(certified).hexdigest(),
+                trees={name:git('rev-parse',pin+'^{tree}').decode().strip() for name,pin in PINS.items()},
+                files=comparison)
 
 
 if __name__=='__main__':
