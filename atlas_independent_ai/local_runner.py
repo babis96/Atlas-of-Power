@@ -10,6 +10,10 @@ import urllib.request
 from engine import ROOT, BRANCH, run, eligible, now
 
 
+class ModelStartupFailure(RuntimeError):
+    """Model server failed before any inference reservation."""
+
+
 def has_pending(root=ROOT):
     from backlog_registry import reconcile
     backlog = reconcile(root, json.loads((root / "backlog.json").read_text()))
@@ -45,7 +49,7 @@ def main():
             opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
             for _ in range(60):
                 if proc.poll() is not None:
-                    raise RuntimeError("local inference server exited")
+                    raise ModelStartupFailure("local inference server exited")
                 try:
                     with opener.open("http://127.0.0.1:17991/health", timeout=2) as response:
                         if response.status == 200:
@@ -53,7 +57,7 @@ def main():
                 except (OSError, urllib.error.URLError):
                     time.sleep(2)
             else:
-                raise RuntimeError("local inference server readiness timeout")
+                raise ModelStartupFailure("local inference server readiness timeout")
             from benchmark import benchmark
             if os.getenv("ATLAS_HANDOFF") != "1":
                 benchmark(model_id)
@@ -69,5 +73,15 @@ def main():
                 proc.kill()
 
 
+def entrypoint():
+    try:
+        main()
+    except ModelStartupFailure as exc:
+        if os.getenv("ATLAS_HANDOFF") != "1":
+            raise
+        print(f"Skipping unavailable model before inference: {exc}", file=sys.stderr)
+        raise SystemExit(74) from exc
+
+
 if __name__ == "__main__":
-    main()
+    entrypoint()

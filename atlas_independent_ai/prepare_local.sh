@@ -23,6 +23,7 @@ if test "${ATLAS_HANDOFF:-}" = 1; then
         status=$?
         case "$status" in
           71|72|73) export ATLAS_REMAINING=$((status - 70)) ;;
+          74) continue ;;  # No inference call was reserved before startup failed.
           *) exit "$status" ;;
         esac
       fi
