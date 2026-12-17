@@ -31,24 +31,14 @@ def merge(a,b):
             for task in out.get("accepted",{}):
                 out[k][task]="candidate-pass"
         elif k=="model_stats":
-            # Reconstruct only when complete event history proves both aggregates.
-            def stats(events):
-                from model_router import record_model
-                state={}
-                for event in union([],events):
-                    record_model(state,event)
-                return state.get("model_stats",{})
-            if a[k]==v:
-                out[k]=v
-            else:
-                # Legacy events predate counters; fail closed if history is incomplete.
-                if stats(a.get("events",[]))!=a[k] or stats(b.get("events",[]))!=v:
-                    raise ValueError("incomplete model event history")
-                out[k]=stats(union(a.get("events",[]),b.get("events",[])))
+            pass  # Derived from merged ledger below.
         elif k=="cooldown":
             out[k]={p:max(out[k].get(p,0),v.get(p,0)) for p in out[k].keys()|v.keys()}
         elif out[k]!=v:
             raise ValueError("unresolved checkpoint field: "+k)
+    if "event_ledger" in out or "model_stats" in out:
+        from model_router import rebuild_stats
+        rebuild_stats(out)
     return out
 
 if __name__=="__main__":

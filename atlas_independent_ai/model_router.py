@@ -16,3 +16,14 @@ def record_model(state, event):
     status = event["status"]
     row["passed"] += int(status == "candidate-pass")
     row["statuses"][status] = row["statuses"].get(status, 0) + 1
+
+
+def rebuild_stats(state):
+    from event_ledger import migrate, merge_ledgers
+    migrate(state)
+    ledger=merge_ledgers({},state["event_ledger"])
+    fresh={}
+    for event in ledger.values():
+        record_model(fresh,event)
+    state["model_stats"]=fresh.get("model_stats",{})
+    return state["model_stats"]
