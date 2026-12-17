@@ -1,5 +1,12 @@
 {
-  "accepted": {},
+  "accepted": {
+    "IAI-001": {
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "provider": "local",
+      "qa": "isolated-pass",
+      "sha256": "6aac1545955ef84186c43aa27bee64814901895d059190dad013fb6d3f39431d"
+    }
+  },
   "calls": {
     "kilo": [
       1797518343.584819,
@@ -10,7 +17,10 @@
     "local": [
       1797518941.067109,
       1797518952.382239,
-      1797518963.809473
+      1797518963.809473,
+      1797519089.802114,
+      1797519122.839851,
+      1797519142.907796
     ]
   },
   "cooldown": {
@@ -70,10 +80,31 @@
       "provider": "local",
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-003"
+    },
+    {
+      "at": "2026-12-17T14:51:29.802099+00:00",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "provider": "local",
+      "status": "candidate-pass",
+      "task": "IAI-001"
+    },
+    {
+      "at": "2026-12-17T14:52:02.839830+00:00",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "provider": "local",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-002"
+    },
+    {
+      "at": "2026-12-17T14:52:22.907778+00:00",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "provider": "local",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-003"
     }
   ],
   "feedback": {
-    "IAI-001": "invalid-python",
+    "IAI-001": "candidate-pass",
     "IAI-002": "candidate-failed-isolated-qa",
     "IAI-003": "candidate-failed-isolated-qa"
   },
