@@ -78,4 +78,41 @@ class Tests(unittest.TestCase):
             engine.run(root,{"ATLAS_AI_LIVE":"1"},fake,lambda *a:False)
             self.assertFalse(list((root/"candidates").iterdir()))
 
+    def test_finish_reason_diagnostic_and_budget(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "candidates").mkdir()
+            (root / "backlog.json").write_text(json.dumps([
+                {"id": "IAI-001", "spec": "synthetic"},
+                {"id": "IAI-002", "spec": "synthetic"},
+            ]))
+            (root / "checkpoint.json").write_text("{}")
+            def fake(url, key=None, payload=None):
+                if payload is None:
+                    return {"data":[{"id":"qwen/test:free","pricing":{"prompt":"0","completion":"0"}}]}
+                self.assertEqual(payload["max_tokens"], 4096)
+                return {"choices":[{"finish_reason":"length","message":{"content":"partial"}}]}
+            engine.run(root, {"ATLAS_AI_LIVE":"1"}, fake, lambda *a:True)
+            state = json.loads((root / "checkpoint.json").read_text())
+            self.assertEqual(len(state["calls"]["kilo"]), 2)
+            self.assertFalse(state.get("cooldown"))
+            self.assertEqual(state["events"][0]["status"], "finish-length")
+            self.assertEqual(state["events"][0]["model"], "qwen/test:free")
+            self.assertFalse(state.get("accepted"))
+
+    def test_provider_error_not_candidate(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "candidates").mkdir()
+            (root / "backlog.json").write_text(json.dumps([{"id":"IAI-001","spec":"synthetic"}]))
+            (root / "checkpoint.json").write_text("{}")
+            def fake(url, key=None, payload=None):
+                if payload is None:
+                    return {"data":[{"id":"qwen/test:free","pricing":{"prompt":"0","completion":"0"}}]}
+                return {"error":{"message":"untrusted response"}}
+            engine.run(root, {"ATLAS_AI_LIVE":"1"}, fake, lambda *a:True)
+            state = json.loads((root / "checkpoint.json").read_text())
+            self.assertIn("kilo", state["cooldown"])
+            self.assertEqual(state["events"][0]["status"], "provider-response-error")
+
 if __name__ == "__main__": unittest.main()

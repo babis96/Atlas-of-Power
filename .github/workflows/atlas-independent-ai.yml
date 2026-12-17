@@ -25,6 +25,9 @@ jobs:
       - name: Prepare isolated QA
         if: vars.ATLAS_AI_PAUSE != '1'
         run: docker pull python:3.12-slim
+      - name: Verify actual isolated QA gate
+        if: vars.ATLAS_AI_PAUSE != '1'
+        run: python3 atlas_independent_ai/sandbox_smoke.py
       - name: Generate and test candidates (public synthetic tasks only)
         if: vars.ATLAS_AI_PAUSE != '1'
         env:

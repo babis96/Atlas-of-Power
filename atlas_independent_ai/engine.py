@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import urllib.error
 import urllib.request
+import uuid
 
 ROOT = Path(__file__).resolve().parent
 BRANCH = "atlas-independent-ai-engine"
@@ -22,9 +23,12 @@ PROVIDERS = {
 FAMILIES = ("qwen/", "deepseek/", "minimax/", "z-ai/", "moonshotai/", "mistralai/", "google/")
 MAX_SOURCE = 12000
 MAX_RUN = 3
+MAX_OUTPUT_TOKENS = 4096
 
 class Stop(Exception):
-    pass
+    def __init__(self, status, model=None):
+        super().__init__(status)
+        self.model = model
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
@@ -39,7 +43,7 @@ def request(url, key=None, payload=None):
         data = json.dumps(payload).encode()
         headers["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=data, headers=headers)
-    with urllib.request.build_opener(NoRedirect()).open(req, timeout=60) as response:
+    with urllib.request.build_opener(NoRedirect()).open(req, timeout=100) as response:
         raw = response.read(4_000_001)
         if len(raw) > 4_000_000:
             raise Stop("response-too-large")
@@ -107,17 +111,22 @@ def infer(name, task, feedback, state, state_path, env=os.environ, transport=req
         "model": model, "messages": [
             {"role": "system", "content": "Write one standalone standard-library Python module. Return ONLY Python source, no markdown. No network, files, shell, dynamic execution, or third-party imports. Use synthetic data only. Do not edit tests. Atlas: separate people and organizations; source claims are not canonical facts; preserve provenance and uncertainty."},
             {"role": "user", "content": task["spec"] + "\nPrevious result: " + feedback},
-        ], "max_tokens": 1800, "temperature": 0.1, "stream": False,
+        ], "max_tokens": MAX_OUTPUT_TOKENS, "temperature": 0.1, "stream": False,
     }
     if name == "openrouter":
         payload["provider"] = {"allow_fallbacks": False, "max_price": {"prompt": 0, "completion": 0, "request": 0}}
     response = transport(base + "/chat/completions", key, payload)
+    if not isinstance(response, dict) or response.get("error"):
+        raise Stop("provider-response-error", model)
     choice = response["choices"][0]
-    if choice.get("finish_reason") != "stop":
-        raise Stop("unfinished-response")
+    finish = choice.get("finish_reason")
+    if finish != "stop":
+        known = {"length", "content_filter", "tool_calls", "error", "cancelled"}
+        status = "finish-" + finish if isinstance(finish, str) and finish in known else "finish-unknown"
+        raise Stop(status, model)
     content = choice["message"]["content"]
-    if not isinstance(content, str):
-        raise Stop("invalid-content")
+    if not isinstance(content, str) or not content.strip():
+        raise Stop("invalid-content", model)
     return model, content
 
 ALLOWED_IMPORTS = {"hashlib", "json", "unicodedata", "re", "datetime", "collections", "typing", "dataclasses", "math"}
@@ -155,14 +164,22 @@ def qa(code, task_id, root=ROOT):
         folder.chmod(0o755)
         (folder / "candidate.py").write_text(code, encoding="utf-8")
         (folder / "acceptance.py").write_bytes(test.read_bytes())
-        cmd = ["docker", "run", "--rm", "--network", "none", "--read-only",
+        container = "atlas-qa-" + uuid.uuid4().hex
+        cmd = ["docker", "run", "--rm", "--name", container, "--network", "none", "--read-only",
                "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
                "--pids-limit", "64", "--memory", "128m", "--cpus", "0.5",
                "--user", "65534:65534", "--mount", f"type=bind,src={td},dst=/work,readonly",
                "--workdir", "/work", "python:3.12-slim", "python", "-B", "acceptance.py"]
         try:
             result = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=45)
-        except (OSError, subprocess.TimeoutExpired):
+        except subprocess.TimeoutExpired:
+            try:
+                subprocess.run(["docker", "rm", "-f", container],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+            return False
+        except OSError:
             return False
         return result.returncode == 0
 
@@ -204,7 +221,17 @@ def run(root=ROOT, env=os.environ, transport=request, tester=qa):
                 event["status"] = "http-" + str(error.code)
             except (OSError, ValueError, KeyError, IndexError, TypeError, Stop) as error:
                 event["status"] = str(error) if isinstance(error, Stop) else type(error).__name__
-                if event["status"] != "candidate-failed-isolated-qa":
+                if isinstance(error, Stop) and error.model:
+                    event["model"] = error.model
+                # A length stop or rejected candidate is a generation failure,
+                # not a rate-limit signal. Keep the reservation but continue
+                # to other backlog entries within the same daily budget.
+                candidate_failures = {
+                    "finish-length", "invalid-size", "invalid-python",
+                    "unapproved-import", "forbidden-name", "private-attribute",
+                    "candidate-failed-isolated-qa", "invalid-content",
+                }
+                if event["status"] not in candidate_failures:
                     state.setdefault("cooldown", {})[provider] = now().timestamp() + 86400
             feedback = event["status"]
             state["feedback"][tid] = feedback

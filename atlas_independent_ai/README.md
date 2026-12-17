@@ -96,3 +96,13 @@ in GitHub Actions only. Inspect workflow receipts before counting live successes
 Next phases: durable reservation before paid-risk calls, pinned container digest,
 trusted design contract registry, regression suites for actual application modules,
 review/promotion protocol and isolated recurring scheduler.
+
+### IAI-0002 response diagnostics
+The first real Kilo request returned a non-stop finish reason that v0.1 did not
+record. The original rolling request reservation is preserved. Its locally
+imposed blanket cooldown was corrected once because no HTTP rate-limit response
+was recorded. The next request uses 4096 output tokens. Any actual HTTP error or
+unknown/provider error retains the 24-hour circuit. Explicit token-length stops
+are logged with the chosen model and consume the same rolling quota. The real
+Docker QA gate is checked with a passing and a failing trusted fixture before
+inference. Local regression tests cover truncation and embedded API errors.
