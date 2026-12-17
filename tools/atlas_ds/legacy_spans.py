@@ -14,7 +14,7 @@ import unicodedata
 from precheck import digest
 
 
-def locate(raw, excerpt, key):
+def locate_in_field(raw, excerpt, key):
     # Legacy offsets are in stripped NFC. Only certify an exact original slice.
     if not excerpt or excerpt not in raw:
         return 'excerpt_absent', None
@@ -34,6 +34,33 @@ def locate(raw, excerpt, key):
             if raw[max(left, a - 100):min(right, b + 100)] == excerpt:
                 spans.append((a, b))
     return ('exact', spans[0]) if len(spans) == 1 else ('ambiguous_or_unmatched', None)
+
+
+def locate(raw, excerpt, key):
+    normalized = unicodedata.normalize('NFC', raw)
+    status, span = locate_in_field(normalized, excerpt, key)
+    if span is None or normalized == raw:
+        return status, span
+    # Canonically equivalent strings have equal decomposed lengths. Validate
+    # each whole piece as well: combining marks can reorder across a boundary.
+    start, end = span
+    pieces = (normalized[:start], normalized[start:end], normalized[end:])
+    widths = [len(unicodedata.normalize('NFD', part)) for part in pieces[:2]]
+    targets = {widths[0], sum(widths)}
+    boundaries = {0: 0}
+    length = 0
+    for pos, char in enumerate(raw, 1):
+        length += len(unicodedata.normalize('NFD', char))
+        if length in targets:
+            boundaries[length] = pos
+        if length >= sum(widths):
+            break
+    if targets <= boundaries.keys():
+        a, b = boundaries[widths[0]], boundaries[sum(widths)]
+        if tuple(unicodedata.normalize('NFC', part) for part in
+                 (raw[:a], raw[a:b], raw[b:])) == pieces:
+            return 'exact', (a, b)
+    return 'normalization_boundary_unverified', None
 
 
 def audit(folder, output):
