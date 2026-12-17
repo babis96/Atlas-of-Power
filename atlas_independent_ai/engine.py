@@ -90,10 +90,10 @@ def eligible(name, state, env, instant):
             return False
         if not instant.date() <= expiry <= instant.date() + dt.timedelta(days=30):
             return False
+    if name == "local":
+        return instant.timestamp() >= state.get("cooldown", {}).get(name, 0)
     calls = state.get("calls", {}).get(name, [])
     recent = [t for t in calls if instant.timestamp() - t < 86400]
-    if name == "local" and env.get("ATLAS_HANDOFF") == "1":
-        cap += MAX_RUN  # Bounded localhost CPU allowance for cross-model repairs.
     return len(recent) < cap and instant.timestamp() >= state.get("cooldown", {}).get(name, 0)
 
 def save(path, state):

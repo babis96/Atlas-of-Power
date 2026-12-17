@@ -6,7 +6,7 @@ from pathlib import Path
 from productivity import report
 
 class ProductivityTests(unittest.TestCase):
-    def test_budget_is_not_completion(self):
+    def test_local_history_does_not_block_pending_work(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             instant = dt.datetime(2026, 12, 17, tzinfo=dt.timezone.utc)
@@ -16,7 +16,7 @@ class ProductivityTests(unittest.TestCase):
             result = report(root, instant)
             self.assertEqual(result["accepted"], 1)
             self.assertEqual(result["pending"], ["IAI-002"])
-            self.assertEqual(result["local_status"], "budget-or-cooldown")
+            self.assertEqual(result["local_status"], "ready")
             self.assertEqual(report(root, instant + dt.timedelta(days=1))["local_status"], "ready")
             state["accepted"]["IAI-002"] = {"provider":"local"}
             (root / "checkpoint.json").write_text(json.dumps(state))

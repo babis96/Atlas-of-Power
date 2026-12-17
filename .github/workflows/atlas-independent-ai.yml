@@ -13,6 +13,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   batch:
+    outputs:
+      resume: ${{ steps.resume.outputs.ready }}
     if: github.repository == 'babis96/Atlas-of-Power' && github.ref == 'refs/heads/atlas-independent-ai-engine' && github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -33,6 +35,8 @@ jobs:
       - name: Verify reviewed two-model repair
         if: vars.ATLAS_AI_PAUSE != '1'
         run: python3 atlas_independent_ai/verify_handoff.py
+      - name: Save local progress baseline
+        run: cp atlas_independent_ai/checkpoint.json "$RUNNER_TEMP/atlas-before.json"
       - name: Generate and test candidates (public synthetic tasks only)
         if: vars.ATLAS_AI_PAUSE != '1'
         env:
@@ -89,3 +93,34 @@ jobs:
             if git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin HEAD:refs/heads/atlas-independent-ai-engine; then exit 0; fi
           done
           exit 1
+      - name: Check for more eligible local work
+        id: resume
+        if: vars.ATLAS_AI_PAUSE != '1' && vars.ATLAS_AI_LOCAL_PAUSE != '1'
+        working-directory: atlas_independent_ai
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          from local_runner import has_pending
+          from autonomous_repair import choices, available_models
+          from engine import ROOT, now
+          before = json.loads((Path(os.environ["RUNNER_TEMP"]) / "atlas-before.json").read_text())
+          after = json.loads((ROOT / "checkpoint.json").read_text())
+          progress = before.get("calls", {}).get("local") != after.get("calls", {}).get("local")
+          repairs = choices(after)
+          eligible = not repairs or any(available_models(after, author, now()) for _, author in repairs)
+          if progress and eligible and has_pending():
+              with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+                  print("ready=true", file=out)
+          PY
+  continue-local:
+    needs: batch
+    if: needs.batch.outputs.resume == 'true' && github.event.repository.private == false
+    permissions:
+      actions: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Queue next local batch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST repos/babis96/Atlas-of-Power/actions/workflows/atlas-independent-ai.yml/dispatches -f ref=atlas-independent-ai-engine
