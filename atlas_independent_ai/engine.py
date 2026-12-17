@@ -19,7 +19,7 @@ PROVIDERS = {
     "openrouter": ("https://openrouter.ai/api/v1", "ATLAS_OPENROUTER_KEY", 6),
     "groq": ("https://api.groq.com/openai/v1", "ATLAS_GROQ_KEY", 6),
     "zai": ("https://api.z.ai/api/paas/v4", "ATLAS_ZAI_KEY", 3),
-    "local": ("http://127.0.0.1:17991/v1", None, 6),
+    "local": ("http://127.0.0.1:17991/v1", None, 24),
 }
 FAMILIES = ("qwen/", "deepseek/", "minimax/", "z-ai/", "moonshotai/", "mistralai/", "google/")
 MAX_SOURCE = 12000
