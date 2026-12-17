@@ -26,6 +26,7 @@ def extract(text):
 
 SCHEMA='''CREATE TABLE IF NOT EXISTS documents(id TEXT PRIMARY KEY, source TEXT NOT NULL, family TEXT NOT NULL, digest TEXT NOT NULL, body TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS mentions(doc TEXT REFERENCES documents(id), start INTEGER, end INTEGER, kind TEXT, surface TEXT, name_key TEXT, PRIMARY KEY(doc,start,end,kind));
+CREATE TABLE IF NOT EXISTS document_dates(doc TEXT PRIMARY KEY REFERENCES documents(id), active_year INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS mention_key ON mentions(kind,name_key);'''
 
 def ingest(db, record):
@@ -35,20 +36,29 @@ def ingest(db, record):
     doc=hashlib.sha256(json.dumps([source,family,digest],ensure_ascii=False).encode()).hexdigest()
     with db:
         db.execute('INSERT OR IGNORE INTO documents VALUES(?,?,?,?,?)',(doc,source,family,digest,body))
+        year=record.get('active_year')
+        if year is not None:
+            if type(year) is not int or not 1<=year<=2100: raise ValueError('invalid active_year')
+            previous=db.execute('SELECT active_year FROM document_dates WHERE doc=?',(doc,)).fetchone()
+            if previous and previous[0]!=year: raise ValueError('conflicting document year')
+            db.execute('INSERT OR IGNORE INTO document_dates VALUES(?,?)',(doc,year))
         db.executemany('INSERT OR IGNORE INTO mentions VALUES(?,?,?,?,?,?)',((doc,a,b,k,s,norm(s)) for k,s,a,b in extract(body)))
 
 def candidates(db):
-    rows=db.execute('SELECT m.kind,m.name_key,m.surface,m.doc,m.start,m.end,d.source,d.family,d.digest FROM mentions m JOIN documents d ON d.id=m.doc ORDER BY m.kind,m.name_key,m.doc,m.start')
+    rows=db.execute('SELECT m.kind,m.name_key,m.surface,m.doc,m.start,m.end,d.source,d.family,d.digest,t.active_year FROM mentions m JOIN documents d ON d.id=m.doc LEFT JOIN document_dates t ON t.doc=d.id ORDER BY m.kind,m.name_key,m.doc,m.start')
     groups={}
-    for k,key,s,doc,a,b,source,family,digest in rows:
+    for k,key,s,doc,a,b,source,family,digest,year in rows:
         g=groups.setdefault((k,key),{'kind':k,'name_key':key,'status':'candidate_unresolved','evidence':[]})
-        g['evidence'].append(dict(surface=s,document=doc,start=a,end=b,source=source,family=family,digest=digest))
+        g['evidence'].append(dict(surface=s,document=doc,start=a,end=b,source=source,family=family,digest=digest,active_year=year))
     for g in groups.values():
         families=set(); digests=set()
         for e in g['evidence']:
             if e['family'] not in families and e['digest'] not in digests:
                 families.add(e['family']); digests.add(e['digest'])
         g['distinct_support_lower_bound']=len(families)
+        years=sorted({e['active_year'] for e in g['evidence'] if e['active_year'] is not None})
+        g['observed_years']=years
+        g['temporal_review_required']=g['kind']=='person' and bool(years) and years[-1]-years[0]>100
         g['identity_verified']=False
         yield g
 
