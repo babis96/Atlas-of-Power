@@ -13,7 +13,14 @@ mkdir "$work/runtime"
 tar -xzf "$work/runtime.tar.gz" -C "$work/runtime"
 server=$(find -L "$work/runtime" -name llama-server -type f -print -quit)
 test -n "$server"
-if test "${ATLAS_LOCAL_MODEL:-7b}" = 3b; then
+if test -z "${ATLAS_LOCAL_MODEL:-}"; then
+  if test "$(( $(date -u +%s) / 10800 % 2 ))" = 0; then
+    ATLAS_LOCAL_MODEL=3b
+  else
+    ATLAS_LOCAL_MODEL=7b
+  fi
+fi
+if test "$ATLAS_LOCAL_MODEL" = 3b; then
   python3 atlas_independent_ai/model_artifacts.py "$work/qwen3b.gguf"
   ATLAS_LOCAL_MODEL=3b python3 atlas_independent_ai/local_runner.py "$(dirname "$server")" "$work/qwen3b.gguf"
   exit 0
