@@ -6,9 +6,16 @@
       1797518641.106735,
       1797518721.149187,
       1797518792.77656
+    ],
+    "local": [
+      1797518941.067109,
+      1797518952.382239,
+      1797518963.809473
     ]
   },
-  "cooldown": {},
+  "cooldown": {
+    "kilo": 1797605334.52214
+  },
   "events": [
     {
       "at": "2026-12-17T14:39:03.204600+00:00",
@@ -36,12 +43,39 @@
       "provider": "kilo",
       "status": "finish-length",
       "task": "IAI-003"
+    },
+    {
+      "at": "2026-12-17T14:48:54.214912+00:00",
+      "provider": "kilo",
+      "status": "all-free-models-repeatedly-truncated",
+      "task": "IAI-001"
+    },
+    {
+      "at": "2026-12-17T14:49:01.067096+00:00",
+      "model": "qwen2.5-coder-1.5b-instruct-q4_k_m",
+      "provider": "local",
+      "status": "invalid-python",
+      "task": "IAI-001"
+    },
+    {
+      "at": "2026-12-17T14:49:12.382227+00:00",
+      "model": "qwen2.5-coder-1.5b-instruct-q4_k_m",
+      "provider": "local",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-002"
+    },
+    {
+      "at": "2026-12-17T14:49:23.809455+00:00",
+      "model": "qwen2.5-coder-1.5b-instruct-q4_k_m",
+      "provider": "local",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-003"
     }
   ],
   "feedback": {
-    "IAI-001": "finish-length",
-    "IAI-002": "finish-length",
-    "IAI-003": "finish-length"
+    "IAI-001": "invalid-python",
+    "IAI-002": "candidate-failed-isolated-qa",
+    "IAI-003": "candidate-failed-isolated-qa"
   },
   "migrations": [
     {
