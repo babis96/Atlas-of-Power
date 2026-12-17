@@ -138,11 +138,11 @@ def infer(name, task, feedback, state, state_path, env=os.environ, transport=req
         ], "max_tokens": MAX_OUTPUT_TOKENS, "temperature": 0.1, "stream": False,
     }
     if name == "local":
-        payload["max_tokens"] = 768
+        payload["max_tokens"] = 1024
         # These are owner-authored synthetic fixtures, never historical records.
         acceptance = state_path.parent / "acceptance" / (task["id"] + ".py")
         if acceptance.is_file():
-            payload["messages"][1]["content"] += "\nYour module must satisfy these fixed tests (do not output the tests):\n" + acceptance.read_text(encoding="utf-8")[:5000]
+            payload["messages"][1]["content"] += "\nReturn only the implementation, not explanations or tests. Keep it short. Your module must satisfy these fixed tests:\n" + acceptance.read_text(encoding="utf-8")[:5000]
     if name == "openrouter":
         payload["provider"] = {"allow_fallbacks": False, "max_price": {"prompt": 0, "completion": 0, "request": 0}}
     response = transport(base + "/chat/completions", key, payload)
