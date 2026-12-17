@@ -17,6 +17,12 @@ def report(root=ROOT, instant=None):
     ledger = state.get("event_ledger", {})
     benchmarks = state.get("benchmarks", [])
     return {
+        "cross_model_repair_passes": sum(
+            1 for receipt in accepted.values()
+            if receipt.get("repaired_from_model") and receipt.get("model")
+            and receipt["repaired_from_model"] != receipt["model"]
+        ),
+        "pending_repairs": [tid for tid in pending if state.get("repairs", {}).get(tid)],
         "ledger_events": len(ledger),
         "benchmark_counts": dict(Counter(r["model"] for r in benchmarks)),
         "benchmark_passes": dict(Counter(r["model"] for r in benchmarks if r.get("pass"))),

@@ -244,18 +244,11 @@ def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
     if not env.get("ATLAS_AI_LIVE") == "1":
         return "disabled"
     executed = 0
-    # Fair selection: try least-attempted pending tasks first, retaining stable order.
-    attempts = {}
-    for event in state.get("events", []):
-        tid = event.get("task")
-        attempts[tid] = attempts.get(tid, 0) + 1
-    backlog = sorted(backlog, key=lambda task: attempts.get(task["id"], 0))
-    for task in backlog:
+    from task_planner import plan
+    for task in plan(backlog, state):
         tid = task["id"]
         if not re.fullmatch(r"IAI-[0-9]{3}", tid):
             raise Stop("invalid-task")
-        if tid in state.get("accepted", {}):
-            continue
         feedback = state.setdefault("feedback", {}).get(tid, "none")
         for provider in PROVIDERS:
             if executed >= MAX_RUN:
@@ -282,6 +275,8 @@ def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
                 path.write_text(code, encoding="utf-8")
                 state.setdefault("accepted", {})[tid] = {"model": model, "provider": provider,
                     "sha256": hashlib.sha256(code.encode()).hexdigest(), "qa": "isolated-pass"}
+                if prior and prior.get("model"):
+                    state["accepted"][tid]["repaired_from_model"] = prior["model"]
                 state.get("repairs", {}).pop(tid, None)
                 event["status"] = "candidate-pass"
             except urllib.error.HTTPError as error:

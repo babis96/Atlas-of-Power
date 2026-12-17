@@ -18,6 +18,47 @@ class Tests(unittest.TestCase):
         self.assertEqual(rank_for_task(["b"], state, "T"), ["b"])
         self.assertEqual(rank_for_task(models, state, "new"), models)
 
+    def test_plan_alternates_and_resumes_from_ledger(self):
+        from task_planner import plan
+        from event_ledger import append_event
+        backlog = [{"id": name} for name in ("a", "b", "c", "d", "e")]
+        state = {"accepted": {"e": {}}, "repairs": {"a": {"source": "a"}, "c": {"source": "c"}}}
+        append_event(state, {"task": "a", "role": "repair", "at": "2026-01-02"})
+        state["events"] = [{"task": "d", "at": "2026-01-01"}]
+        self.assertEqual([task["id"] for task in plan(backlog, state)], ["b", "c", "d", "a"])
+        append_event(state, {"task": "b", "at": "2026-01-03"})
+        self.assertEqual(plan(backlog, state)[0]["id"], "c")
+
+    def test_cross_model_repair_receipt(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "candidates").mkdir()
+            (root / "backlog.json").write_text(json.dumps([{"id": "IAI-001", "spec": "synthetic"}]))
+            (root / "checkpoint.json").write_text("{}")
+            models = ["qwen/a:free", "nvidia/b:free"]
+            prompts = []
+            def fake(url, key=None, payload=None):
+                if payload is None:
+                    return {"data": [{"id": m, "pricing": {"prompt": "0", "completion": "0"}} for m in models]}
+                prompts.append(payload)
+                return {"choices": [{"finish_reason": "stop", "message": {"content": "value = " + str(len(prompts))}}]}
+            def tester(code, tid, root):
+                if code.strip() == "value = 1":
+                    raise engine.AcceptanceFailure(["Tests.test_value"])
+                return code.strip() == "value = 2"
+            for _ in range(2):
+                engine.run(root, {"ATLAS_AI_LIVE": "1"}, fake, tester)
+            state = json.loads((root / "checkpoint.json").read_text())
+            receipt = state["accepted"]["IAI-001"]
+            self.assertNotEqual(prompts[0]["model"], prompts[1]["model"])
+            self.assertEqual(receipt["repaired_from_model"], prompts[0]["model"])
+            self.assertEqual(receipt["model"], prompts[1]["model"])
+            self.assertIn("Tests.test_value", prompts[1]["messages"][1]["content"])
+            self.assertIn("value = 1", prompts[1]["messages"][1]["content"])
+            self.assertEqual(len(state["calls"]["kilo"]), 2)
+            from productivity import report
+            self.assertEqual(report(root)["cross_model_repair_passes"], 1)
+
     def test_select_free(self):
         def item(name, price): return {"id":name,"pricing":{"prompt":price,"completion":"0"}}
         self.assertEqual(engine.select_free({"data":[item("qwen/test:free","0"),item("qwen/paid:free","1"),item("qwen/no-tag","0"),item("openai/test:free","0"),{"id":"qwen/no-prices:free"}]}), ["qwen/test:free"])
