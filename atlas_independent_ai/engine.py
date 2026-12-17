@@ -121,7 +121,8 @@ def infer(name, task, feedback, state, state_path, env=os.environ, transport=req
         options = [option for option in options if recent_failures.get(option, 0) < 2]
         if not options:
             raise Stop("all-free-models-repeatedly-truncated")
-        model = options[0]
+        from model_router import rank_models
+        model = rank_models(options, state)[0]
     else:
         model = {"groq": "qwen/qwen3.8-27b", "zai": "glm-4.5-flash",
                  "local": "qwen2.5-coder-7b-instruct-q4_k_m"}[name]
@@ -303,6 +304,8 @@ def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
                     state.setdefault("cooldown", {})[provider] = now().timestamp() + 86400
             feedback = event["status"]
             state["feedback"][tid] = feedback
+            from model_router import record_model
+            record_model(state, event)
             state.setdefault("events", []).append(event)
             state["events"] = state["events"][-100:]
             save(state_path, state)
