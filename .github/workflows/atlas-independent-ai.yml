@@ -47,6 +47,7 @@ jobs:
         if: vars.ATLAS_AI_PAUSE != '1' && vars.ATLAS_AI_LOCAL_PAUSE != '1'
         continue-on-error: true
         run: |
+          if test -n "$(python3 atlas_independent_ai/autonomous_repair.py)"; then export ATLAS_HANDOFF=1; fi
           if python3 -c 'import sys; sys.path.insert(0,"atlas_independent_ai"); from local_runner import has_pending; sys.exit(0 if has_pending() else 1)'; then
             bash atlas_independent_ai/prepare_local.sh
           else

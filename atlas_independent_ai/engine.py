@@ -92,6 +92,8 @@ def eligible(name, state, env, instant):
             return False
     calls = state.get("calls", {}).get(name, [])
     recent = [t for t in calls if instant.timestamp() - t < 86400]
+    if name == "local" and env.get("ATLAS_HANDOFF") == "1":
+        cap += MAX_RUN  # Bounded localhost CPU allowance for cross-model repairs.
     return len(recent) < cap and instant.timestamp() >= state.get("cooldown", {}).get(name, 0)
 
 def save(path, state):
@@ -245,7 +247,14 @@ def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
         return "disabled"
     executed = 0
     from task_planner import plan
-    for task in plan(backlog, state):
+    ordered = plan(backlog, state)
+    if env.get("ATLAS_HANDOFF") == "1":
+        from autonomous_repair import choices, MODELS
+        targets = {tid: author for tid, author in choices(state) if author != MODELS[env["ATLAS_LOCAL_MODEL"]]}
+        ordered = [t for t in ordered if t["id"] in targets]
+        for tid, author in targets.items():
+            state["repairs"][tid]["model"] = author
+    for task in ordered:
         tid = task["id"]
         if not re.fullmatch(r"IAI-[0-9]{3}", tid):
             raise Stop("invalid-task")
@@ -312,6 +321,8 @@ def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
             save(state_path, state)
             print(tid, provider, event["status"], flush=True)
             if event["status"] == "candidate-pass":
+                if env.get("ATLAS_HANDOFF") == "1":
+                    return "handoff-pass"
                 break
     return "batch-ended"
 

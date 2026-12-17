@@ -13,6 +13,16 @@ mkdir "$work/runtime"
 tar -xzf "$work/runtime.tar.gz" -C "$work/runtime"
 server=$(find -L "$work/runtime" -name llama-server -type f -print -quit)
 test -n "$server"
+if test "${ATLAS_HANDOFF:-}" = 1; then
+  for variant in $(python3 atlas_independent_ai/autonomous_repair.py); do
+    if test "$variant" = 7b; then continue; fi
+    if python3 atlas_independent_ai/model_artifacts.py "$work/model.gguf" "$variant"; then
+      ATLAS_LOCAL_MODEL="$variant" python3 atlas_independent_ai/local_runner.py "$(dirname "$server")" "$work/model.gguf"
+      exit 0
+    fi
+  done
+  exit 1
+fi
 if test -z "${ATLAS_LOCAL_MODEL:-}"; then
   ATLAS_LOCAL_MODEL=$(python3 - <<'PY'
 import json

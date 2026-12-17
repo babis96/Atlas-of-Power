@@ -15,7 +15,7 @@ def has_pending(root=ROOT):
     backlog = reconcile(root, json.loads((root / "backlog.json").read_text()))
     state = json.loads((root / "checkpoint.json").read_text())
     return (any(t["id"] not in state.get("accepted", {}) for t in backlog)
-            and eligible("local", state, {"ATLAS_LOCAL_ONLY":"1"}, now()))
+            and eligible("local", state, {"ATLAS_LOCAL_ONLY":"1", "ATLAS_HANDOFF":os.getenv("ATLAS_HANDOFF")}, now()))
 
 
 def main():
@@ -55,8 +55,9 @@ def main():
             else:
                 raise RuntimeError("local inference server readiness timeout")
             from benchmark import benchmark
-            benchmark(model_id)
-            print(run(env={"ATLAS_AI_LIVE":"1", "ATLAS_LOCAL_ONLY":"1", "ATLAS_LOCAL_MODEL":variant}))
+            if os.getenv("ATLAS_HANDOFF") != "1":
+                benchmark(model_id)
+            print(run(env={"ATLAS_AI_LIVE":"1", "ATLAS_LOCAL_ONLY":"1", "ATLAS_LOCAL_MODEL":variant, "ATLAS_HANDOFF":os.getenv("ATLAS_HANDOFF")}))
         finally:
             proc.terminate()
             try:

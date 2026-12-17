@@ -1,0 +1,36 @@
+"""Choose a pending original repair and a different verified local model."""
+import json
+from engine import ROOT
+from model_router import rank_models
+
+MODELS = {"3b": "qwen2.5-coder-3b-instruct-q4_k_m", "granite": "granite-3.3-2b-instruct-q4_k_m",
+          "deepseek": "deepseek-coder-1.3b-instruct-q4_k_m", "7b": "qwen2.5-coder-7b-instruct-q4_k_m"}
+COHORT = {"IAI-005", "IAI-006", "IAI-007", "IAI-014", "IAI-015"}
+
+
+def choices(state):
+    if any(r.get("provider") == "local" and r.get("repaired_from_model")
+           and r["model"] != r["repaired_from_model"] for tid, r in state.get("accepted", {}).items() if tid in COHORT):
+        return []
+    result = []
+    for tid, repair in state.get("repairs", {}).items():
+        if tid not in COHORT or tid in state.get("accepted", {}):
+            continue
+        failures = [e for e in state.get("event_ledger", {}).values()
+                    if e.get("task") == tid and e.get("status") == "candidate-failed-isolated-qa"
+                    and e.get("failed_checks") == repair["checks"]]
+        authors = {e.get("model") for e in failures}
+        author = repair.get("model") or (authors.pop() if len(authors) == 1 else None)
+        if author:
+            result.append((tid, author))
+    return result
+
+
+if __name__ == "__main__":
+    state = json.loads((ROOT / "checkpoint.json").read_text())
+    repairs = choices(state)
+    if repairs:
+        author = repairs[0][1]
+        models = rank_models([m for m in MODELS.values() if m != author], state)
+        for model in models:
+            print(next(k for k, v in MODELS.items() if v == model))
