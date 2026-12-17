@@ -30,6 +30,9 @@ jobs:
       - name: Verify actual isolated QA gate
         if: vars.ATLAS_AI_PAUSE != '1'
         run: python3 atlas_independent_ai/sandbox_smoke.py
+      - name: Verify reviewed two-model repair
+        if: vars.ATLAS_AI_PAUSE != '1'
+        run: python3 atlas_independent_ai/verify_handoff.py
       - name: Generate and test candidates (public synthetic tasks only)
         if: vars.ATLAS_AI_PAUSE != '1'
         env:
