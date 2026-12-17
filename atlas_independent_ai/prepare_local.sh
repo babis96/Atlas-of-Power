@@ -17,8 +17,15 @@ if test "${ATLAS_HANDOFF:-}" = 1; then
   for variant in $(python3 atlas_independent_ai/autonomous_repair.py); do
     if test "$variant" = 7b; then continue; fi
     if python3 atlas_independent_ai/model_artifacts.py "$work/model.gguf" "$variant"; then
-      ATLAS_LOCAL_MODEL="$variant" python3 atlas_independent_ai/local_runner.py "$(dirname "$server")" "$work/model.gguf"
-      exit 0
+      if ATLAS_LOCAL_MODEL="$variant" python3 atlas_independent_ai/local_runner.py "$(dirname "$server")" "$work/model.gguf"; then
+        exit 0
+      else
+        status=$?
+        case "$status" in
+          71|72|73) export ATLAS_REMAINING=$((status - 70)) ;;
+          *) exit "$status" ;;
+        esac
+      fi
     fi
   done
   exit 1

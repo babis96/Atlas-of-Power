@@ -247,9 +247,11 @@ def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
         return "disabled"
     executed = 0
     from task_planner import plan
+    run_limit = MAX_RUN
     ordered = plan(backlog, state)
     if env.get("ATLAS_HANDOFF") == "1":
-        from autonomous_repair import choices, MODELS
+        from autonomous_repair import available_models, choices, MODELS
+        run_limit = max(0, min(MAX_RUN, int(env.get("ATLAS_REMAINING", MAX_RUN))))
         targets = {tid: author for tid, author in choices(state) if author != MODELS[env["ATLAS_LOCAL_MODEL"]]}
         ordered = [t for t in ordered if t["id"] in targets]
         for tid, author in targets.items():
@@ -260,10 +262,12 @@ def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
             raise Stop("invalid-task")
         feedback = state.setdefault("feedback", {}).get(tid, "none")
         for provider in PROVIDERS:
-            if executed >= MAX_RUN:
+            if executed >= run_limit:
                 return "run-budget"
             if not eligible(provider, state, env, now()):
                 continue
+            if env.get("ATLAS_HANDOFF") == "1" and MODELS[env["ATLAS_LOCAL_MODEL"]] not in available_models(state, targets[tid], now()):
+                return f"rotate:{run_limit - executed}"
             executed += 1
             event = {"task": tid, "provider": provider, "at": now().isoformat()}
             try:

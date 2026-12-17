@@ -57,7 +57,10 @@ def main():
             from benchmark import benchmark
             if os.getenv("ATLAS_HANDOFF") != "1":
                 benchmark(model_id)
-            print(run(env={"ATLAS_AI_LIVE":"1", "ATLAS_LOCAL_ONLY":"1", "ATLAS_LOCAL_MODEL":variant, "ATLAS_HANDOFF":os.getenv("ATLAS_HANDOFF")}))
+            outcome = run(env={"ATLAS_AI_LIVE":"1", "ATLAS_LOCAL_ONLY":"1", "ATLAS_LOCAL_MODEL":variant, "ATLAS_HANDOFF":os.getenv("ATLAS_HANDOFF"), "ATLAS_REMAINING":os.getenv("ATLAS_REMAINING", "3")})
+            print(outcome, flush=True)
+            if outcome.startswith("rotate:"):
+                raise SystemExit(70 + int(outcome.split(":")[1]))
         finally:
             proc.terminate()
             try:
