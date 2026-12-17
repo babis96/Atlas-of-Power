@@ -54,6 +54,8 @@ def main():
                     time.sleep(2)
             else:
                 raise RuntimeError("local inference server readiness timeout")
+            from benchmark import benchmark
+            benchmark(model_id)
             print(run(env={"ATLAS_AI_LIVE":"1", "ATLAS_LOCAL_ONLY":"1", "ATLAS_LOCAL_MODEL":variant}))
         finally:
             proc.terminate()

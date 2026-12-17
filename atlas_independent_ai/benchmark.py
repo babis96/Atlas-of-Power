@@ -17,9 +17,21 @@ def score(answer, expected):
             return False
     return answer.strip() == expected
 
-def benchmark(model):
+def benchmark(model, root=None):
+    from engine import ROOT, eligible, now, save
+    root = ROOT if root is None else root
+    path = root / "checkpoint.json"
+    state = json.loads(path.read_text())
+    env = {"ATLAS_LOCAL_ONLY":"1"}
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     for task, prompt, expected in TASKS:
+        if any(r["model"] == model and r["task"] == task and r["suite"] == "atlas-fixed-v1" for r in state.get("benchmarks", [])):
+            continue
+        instant = now()
+        if not eligible("local", state, env, instant):
+            break
+        state.setdefault("calls", {}).setdefault("local", []).append(instant.timestamp())
+        save(path, state)
         start = time.monotonic()
         row = {"suite":"atlas-fixed-v1","model":model,"task":task}
         try:
@@ -33,4 +45,7 @@ def benchmark(model):
         except (OSError, ValueError, KeyError, IndexError, TypeError) as exc:
             row.update({"pass":False,"error":type(exc).__name__})
         row["seconds"] = round(time.monotonic()-start,3)
+        row["at"] = instant.isoformat()
+        state.setdefault("benchmarks", []).append(row)
+        save(path, state)
         print("ATLAS_BENCHMARK "+json.dumps(row,sort_keys=True),flush=True)
