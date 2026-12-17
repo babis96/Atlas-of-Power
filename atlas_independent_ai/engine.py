@@ -19,6 +19,7 @@ PROVIDERS = {
     "openrouter": ("https://openrouter.ai/api/v1", "ATLAS_OPENROUTER_KEY", 6),
     "groq": ("https://api.groq.com/openai/v1", "ATLAS_GROQ_KEY", 6),
     "zai": ("https://api.z.ai/api/paas/v4", "ATLAS_ZAI_KEY", 3),
+    "local": ("http://127.0.0.1:17991/v1", None, 3),
 }
 FAMILIES = ("qwen/", "deepseek/", "minimax/", "z-ai/", "moonshotai/", "mistralai/", "google/")
 MAX_SOURCE = 12000
@@ -43,7 +44,10 @@ def request(url, key=None, payload=None):
         data = json.dumps(payload).encode()
         headers["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=data, headers=headers)
-    with urllib.request.build_opener(NoRedirect()).open(req, timeout=100) as response:
+    handlers = [NoRedirect()]
+    if url.startswith("http://127.0.0.1:17991/"):
+        handlers.append(urllib.request.ProxyHandler({}))
+    with urllib.request.build_opener(*handlers).open(req, timeout=100) as response:
         raw = response.read(4_000_001)
         if len(raw) > 4_000_000:
             raise Stop("response-too-large")
@@ -71,6 +75,9 @@ def now():
 
 def eligible(name, state, env, instant):
     _, keyname, cap = PROVIDERS[name]
+    local_only = env.get("ATLAS_LOCAL_ONLY") == "1"
+    if (name == "local") != local_only:
+        return False
     if keyname and not env.get(keyname):
         return False
     if name in ("groq", "zai"):
@@ -98,9 +105,26 @@ def infer(name, task, feedback, state, state_path, env=os.environ, transport=req
         options = select_free(transport(base + "/models", key))
         if not options:
             raise Stop("no-zero-price-variant")
+        # Prefer available models that have not repeatedly exhausted their
+        # response budgets on recent tasks. This does not reset provider quotas.
+        recent_failures = {}
+        for event in state.get("events", []):
+            if event.get("provider") != name or event.get("status") != "finish-length":
+                continue
+            try:
+                age = (now() - dt.datetime.fromisoformat(event["at"])).total_seconds()
+            except (KeyError, ValueError, TypeError):
+                continue
+            if 0 <= age < 86400:
+                failed_model = event.get("model")
+                recent_failures[failed_model] = recent_failures.get(failed_model, 0) + 1
+        options = [option for option in options if recent_failures.get(option, 0) < 2]
+        if not options:
+            raise Stop("all-free-models-repeatedly-truncated")
         model = options[0]
     else:
-        model = {"groq": "qwen/qwen3.8-27b", "zai": "glm-4.5-flash"}[name]
+        model = {"groq": "qwen/qwen3.8-27b", "zai": "glm-4.5-flash",
+                 "local": "qwen2.5-coder-1.5b-instruct-q4_k_m"}[name]
     # Account-scoped rolling reservation; each failure consumes a slot.
     instant = now().timestamp()
     calls = state.setdefault("calls", {}).setdefault(name, [])
@@ -113,6 +137,8 @@ def infer(name, task, feedback, state, state_path, env=os.environ, transport=req
             {"role": "user", "content": task["spec"] + "\nPrevious result: " + feedback},
         ], "max_tokens": MAX_OUTPUT_TOKENS, "temperature": 0.1, "stream": False,
     }
+    if name == "local":
+        payload["max_tokens"] = 768
     if name == "openrouter":
         payload["provider"] = {"allow_fallbacks": False, "max_price": {"prompt": 0, "completion": 0, "request": 0}}
     response = transport(base + "/chat/completions", key, payload)

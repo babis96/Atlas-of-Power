@@ -106,3 +106,39 @@ unknown/provider error retains the 24-hour circuit. Explicit token-length stops
 are logged with the chosen model and consume the same rolling quota. The real
 Docker QA gate is checked with a passing and a failing trusted fixture before
 inference. Local regression tests cover truncation and embedded API errors.
+
+### IAI-0003 local CPU fallback
+The standard public GitHub runner can execute a small open-weight coding model
+without an account or paid inference API. A fallback step runs only for unfinished
+tasks, after the remote provider batch. It downloads the official CPU llama.cpp
+b13394 release and Qwen2.5-Coder-1.5B-Instruct Q4_K_M GGUF, checking both published
+SHA256 digests before running either. Neither model nor runtime is committed or
+stored as an Actions artifact. Inference is only against a localhost server
+with a minimal child environment, then candidates pass the same isolated tests.
+The model is deliberately small (roughly 1.12 GB download); coding quality and
+CPU latency require live evaluation. Three local requests per rolling day, at
+most 768 output tokens each. ATLAS_AI_LOCAL_PAUSE=1 disables local fallback.
+No model download occurs after all backlog entries are accepted.
+
+Official artifacts:
+- https://github.com/ggml-org/llama.cpp/releases/tag/b13394
+- https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/blob/main/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf
+
+The local route is separate from all cloud quotas. It does not restart the same
+provider, change an IP or reuse another account when an API limit is reached.
+
+### Optional independent scheduling
+`scheduler-example.yml` is an inert deployment template on the Atlas branch.
+It schedules a heartbeat every three hours for incomplete work only, skips
+queued/running workers, and writes exclusively to the designated branch.
+It requires a separate public GitHub repository and a fine-grained token restricted
+to Atlas (Contents read/write and Actions read) held as ATLAS_BRANCH_TOKEN in
+that scheduler repository. No token is stored in this repository. Creation and
+activation of another repository require the owner's authorization. The
+scheduled template does not run until installed in its own default branch.
+
+Run 50079172034 certified the Docker acceptance gate with both positive and
+negative controls. All three live completions on z-ai/glm-5.3:free consumed
+their output allowance with finish_reason=length, so zero candidates passed and
+all three calls were recorded. The next revision filters models that have
+truncated twice within 24h (provider-level quota is still retained).

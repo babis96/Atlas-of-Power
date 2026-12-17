@@ -1,0 +1,61 @@
+"""Start the pinned local inference runtime for incomplete synthetic tasks."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from engine import ROOT, BRANCH, run, eligible, now
+
+
+def has_pending(root=ROOT):
+    backlog = json.loads((root / "backlog.json").read_text())
+    state = json.loads((root / "checkpoint.json").read_text())
+    return (any(t["id"] not in state.get("accepted", {}) for t in backlog)
+            and eligible("local", state, {"ATLAS_LOCAL_ONLY":"1"}, now()))
+
+
+def main():
+    if os.environ.get("GITHUB_REF") != "refs/heads/" + BRANCH or os.environ.get("GITHUB_REPOSITORY") != "babis96/Atlas-of-Power":
+        raise SystemExit("ref/repository rejected")
+    if not has_pending():
+        print("No pending tasks")
+        return
+    directory = Path(sys.argv[1]).resolve()
+    server = directory / "llama-server"
+    model = Path(sys.argv[2]).resolve()
+    if not server.is_file() or not model.is_file():
+        raise SystemExit("local runtime/model missing")
+    # Explicit, minimal environment. No provider keys or repository token.
+    child_env = {"PATH": os.defpath, "LD_LIBRARY_PATH": str(directory)}
+    with subprocess.Popen([str(server), "--model", str(model), "--host", "127.0.0.1",
+                           "--port", "17991", "--ctx-size", "2048", "--threads", "4",
+                           "--n-gpu-layers", "0", "--alias", "qwen2.5-coder-1.5b-instruct-q4_k_m"],
+                          env=child_env, stdout=subprocess.DEVNULL,
+                          stderr=subprocess.DEVNULL) as proc:
+        try:
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            for _ in range(60):
+                if proc.poll() is not None:
+                    raise RuntimeError("local inference server exited")
+                try:
+                    with opener.open("http://127.0.0.1:17991/health", timeout=2) as response:
+                        if response.status == 200:
+                            break
+                except (OSError, urllib.error.URLError):
+                    time.sleep(2)
+            else:
+                raise RuntimeError("local inference server readiness timeout")
+            print(run(env={"ATLAS_AI_LIVE":"1", "ATLAS_LOCAL_ONLY":"1"}))
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,49 @@
+# Install this file in .github/workflows/ of a separately approved PUBLIC
+# scheduler repository. This template is inert in the Atlas branch.
+name: Atlas independent AI heartbeat
+on:
+  schedule:
+    - cron: '23 */3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: atlas-scheduler
+  cancel-in-progress: false
+jobs:
+  heartbeat:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      GH_TOKEN: ${{ secrets.ATLAS_BRANCH_TOKEN }}
+    steps:
+      - name: Trigger pending work only
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo=babis96/Atlas-of-Power
+          branch=atlas-independent-ai-engine
+          root=atlas_independent_ai
+          test -n "$GH_TOKEN"
+          test "$(gh api "repos/$repo" --jq .private)" = false
+          test "$(gh api "repos/$repo" --jq .default_branch)" != "$branch"
+          active="$(gh api "repos/$repo/actions/runs?branch=$branch&per_page=20" --jq '[.workflow_runs[] | select(.status == "in_progress" or .status == "queued" or .status == "waiting" or .status == "pending")] | length')"
+          test "$active" = 0 || { echo "Worker already running"; exit 0; }
+          backlog="$(gh api "repos/$repo/contents/$root/backlog.json?ref=$branch" --jq .content | base64 -d)"
+          checkpoint="$(gh api "repos/$repo/contents/$root/checkpoint.json?ref=$branch" --jq .content | base64 -d)"
+          pending="$(jq -n --argjson b "$backlog" --argjson c "$checkpoint" '[ $b[] | select(.id as $id | ($c.accepted // {}) | has($id) | not) ] | length')"
+          test "$pending" != 0 || { echo "Nothing pending"; exit 0; }
+          slot="$(date -u +%Y-%m-%dT%H)"
+          path="$root/heartbeat.txt"
+          # Read existing heartbeat or fail closed on errors other than 404.
+          listing="$(gh api "repos/$repo/contents/$root?ref=$branch")"
+          old_sha="$(jq -r '.[] | select(.name == "heartbeat.txt") | .sha' <<< "$listing")"
+          if test -n "$old_sha"; then
+            old="$(gh api "repos/$repo/contents/$path?ref=$branch" --jq .content | base64 -d)"
+            test "$old" != "$slot" || { echo "Already triggered this slot"; exit 0; }
+          fi
+          encoded="$(printf '%s\n' "$slot" | base64 -w0)"
+          args=(-X PUT "repos/$repo/contents/$path" -f "message=IAI scheduler heartbeat $slot" -f "branch=$branch" -f "content=$encoded")
+          if test -n "$old_sha"; then args+=(-f "sha=$old_sha"); fi
+          gh api "${args[@]}" --jq .commit.sha

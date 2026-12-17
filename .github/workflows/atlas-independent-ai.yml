@@ -15,7 +15,7 @@ jobs:
   batch:
     if: github.repository == 'babis96/Atlas-of-Power' && github.ref == 'refs/heads/atlas-independent-ai-engine' && github.event.repository.private == false
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -38,6 +38,15 @@ jobs:
           ATLAS_GROQ_FREE_UNTIL: ${{ vars.ATLAS_GROQ_FREE_UNTIL }}
           ATLAS_ZAI_FREE_UNTIL: ${{ vars.ATLAS_ZAI_FREE_UNTIL }}
         run: python3 atlas_independent_ai/engine.py
+      - name: Local open-weight fallback on standard runner
+        if: vars.ATLAS_AI_PAUSE != '1' && vars.ATLAS_AI_LOCAL_PAUSE != '1'
+        continue-on-error: true
+        run: |
+          if python3 -c 'import sys; sys.path.insert(0,"atlas_independent_ai"); from local_runner import has_pending; sys.exit(0 if has_pending() else 1)'; then
+            bash atlas_independent_ai/prepare_local.sh
+          else
+            echo "All candidates already passed"
+          fi
       - name: Commit only candidate receipts and checkpoint
         if: vars.ATLAS_AI_PAUSE != '1'
         env:

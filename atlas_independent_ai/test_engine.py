@@ -115,4 +115,20 @@ class Tests(unittest.TestCase):
             self.assertIn("kilo", state["cooldown"])
             self.assertEqual(state["events"][0]["status"], "provider-response-error")
 
+    def test_local_only_never_calls_cloud(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "candidates").mkdir()
+            (root / "backlog.json").write_text(json.dumps([{"id":"IAI-001","spec":"synthetic"}]))
+            (root / "checkpoint.json").write_text("{}")
+            def fake(url, key=None, payload=None):
+                self.assertEqual(url, "http://127.0.0.1:17991/v1/chat/completions")
+                self.assertIsNone(key)
+                self.assertEqual(payload["max_tokens"], 768)
+                return {"choices":[{"finish_reason":"stop","message":{"content":"def f():\n    return 1"}}]}
+            engine.run(root, {"ATLAS_AI_LIVE":"1","ATLAS_LOCAL_ONLY":"1"}, fake, lambda *a:True)
+            state = json.loads((root / "checkpoint.json").read_text())
+            self.assertEqual(state["accepted"]["IAI-001"]["provider"],"local")
+            self.assertEqual(list(state["calls"]), ["local"])
+
 if __name__ == "__main__": unittest.main()
