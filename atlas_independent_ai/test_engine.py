@@ -124,7 +124,7 @@ class Tests(unittest.TestCase):
             def fake(url, key=None, payload=None):
                 self.assertEqual(url, "http://127.0.0.1:17991/v1/chat/completions")
                 self.assertIsNone(key)
-                self.assertEqual(payload["max_tokens"], 768)
+                self.assertEqual(payload["max_tokens"], 1024)
                 return {"choices":[{"finish_reason":"stop","message":{"content":"def f():\n    return 1"}}]}
             engine.run(root, {"ATLAS_AI_LIVE":"1","ATLAS_LOCAL_ONLY":"1"}, fake, lambda *a:True)
             state = json.loads((root / "checkpoint.json").read_text())
