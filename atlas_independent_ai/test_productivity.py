@@ -11,7 +11,7 @@ class ProductivityTests(unittest.TestCase):
             root = Path(folder)
             instant = dt.datetime(2026, 12, 17, tzinfo=dt.timezone.utc)
             (root / "backlog.json").write_text(json.dumps([{"id":"IAI-001"},{"id":"IAI-002"}]))
-            state = {"accepted":{"IAI-001":{"provider":"local"}}, "calls":{"local":[instant.timestamp()]*6}, "events":[{"status":"candidate-pass"}]}
+            state = {"accepted":{"IAI-001":{"provider":"local"}}, "calls":{"local":[instant.timestamp()]*24}, "events":[{"status":"candidate-pass"}]}
             (root / "checkpoint.json").write_text(json.dumps(state))
             result = report(root, instant)
             self.assertEqual(result["accepted"], 1)
