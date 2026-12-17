@@ -125,7 +125,7 @@ def infer(name, task, feedback, state, state_path, env=os.environ, transport=req
         model = rank_models(options, state)[0]
     else:
         model = {"groq": "qwen/qwen3.8-27b", "zai": "glm-4.5-flash",
-                 "local": ("qwen2.5-coder-3b-instruct-q4_k_m" if env.get("ATLAS_LOCAL_MODEL") == "3b" else "qwen2.5-coder-7b-instruct-q4_k_m")}[name]
+                 "local": {"3b":"qwen2.5-coder-3b-instruct-q4_k_m","7b":"qwen2.5-coder-7b-instruct-q4_k_m","deepseek":"deepseek-coder-1.3b-instruct-q4_k_m","granite":"granite-3.3-2b-instruct-q4_k_m"}[env.get("ATLAS_LOCAL_MODEL", "7b")]}[name]
     # Account-scoped rolling reservation; each failure consumes a slot.
     instant = now().timestamp()
     calls = state.setdefault("calls", {}).setdefault(name, [])

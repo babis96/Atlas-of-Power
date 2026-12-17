@@ -31,9 +31,9 @@ def main():
     if not server.is_file() or not model.is_file():
         raise SystemExit("local runtime/model missing")
     variant = os.environ.get("ATLAS_LOCAL_MODEL", "7b")
-    if variant not in ("3b", "7b"):
+    if variant not in ("3b", "7b", "deepseek", "granite"):
         raise ValueError("unknown local model")
-    model_id = "qwen2.5-coder-" + variant + "-instruct-q4_k_m"
+    model_id = {"3b":"qwen2.5-coder-3b-instruct-q4_k_m","7b":"qwen2.5-coder-7b-instruct-q4_k_m","deepseek":"deepseek-coder-1.3b-instruct-q4_k_m","granite":"granite-3.3-2b-instruct-q4_k_m"}[variant]
     # Explicit, minimal environment. No provider keys or repository token.
     child_env = {"PATH": os.defpath, "LD_LIBRARY_PATH": str(directory)}
     with subprocess.Popen([str(server), "--model", str(model), "--host", "127.0.0.1",

@@ -55,7 +55,9 @@ def download(meta, target):
 
 if __name__ == "__main__":
     import sys
-    meta = resolve(fetch)
+    variant = sys.argv[2] if len(sys.argv) == 3 else "3b"
+    choices = {"3b": (REPO, FILE), "deepseek": ("TheBloke/deepseek-coder-1.3b-instruct-GGUF", "deepseek-coder-1.3b-instruct.Q4_K_M.gguf"), "granite": ("ibm-granite/granite-3.3-2b-instruct-GGUF", "granite-3.3-2b-instruct-Q4_K_M.gguf")}
+    meta = resolve(fetch, *choices[variant])
     print(json.dumps(meta), flush=True)
-    if len(sys.argv) == 2:
+    if len(sys.argv) >= 2:
         download(meta, sys.argv[1])

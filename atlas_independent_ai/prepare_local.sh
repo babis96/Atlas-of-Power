@@ -14,17 +14,17 @@ tar -xzf "$work/runtime.tar.gz" -C "$work/runtime"
 server=$(find -L "$work/runtime" -name llama-server -type f -print -quit)
 test -n "$server"
 if test -z "${ATLAS_LOCAL_MODEL:-}"; then
-  if test "$(( $(date -u +%s) / 10800 % 2 ))" = 0; then
-    ATLAS_LOCAL_MODEL=3b
-  else
-    ATLAS_LOCAL_MODEL=7b
-  fi
+  variants=(3b 7b deepseek granite)
+  ATLAS_LOCAL_MODEL=${variants[$(( $(date -u +%s) / 10800 % 4 ))]}
 fi
-if test "$ATLAS_LOCAL_MODEL" = 3b; then
-  python3 atlas_independent_ai/model_artifacts.py "$work/qwen3b.gguf"
-  ATLAS_LOCAL_MODEL=3b python3 atlas_independent_ai/local_runner.py "$(dirname "$server")" "$work/qwen3b.gguf"
-  exit 0
-fi
+case "$ATLAS_LOCAL_MODEL" in
+  3b|deepseek|granite)
+    python3 atlas_independent_ai/model_artifacts.py "$work/model.gguf" "$ATLAS_LOCAL_MODEL"
+    ATLAS_LOCAL_MODEL="$ATLAS_LOCAL_MODEL" python3 atlas_independent_ai/local_runner.py "$(dirname "$server")" "$work/model.gguf"
+    exit 0 ;;
+  7b) ;;
+  *) exit 2 ;;
+esac
 model_base='https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF/resolve/main'
 prefix=qwen2.5-coder-7b-instruct-q4_k_m
 part1="$prefix-00001-of-00002.gguf"
