@@ -142,3 +142,16 @@ negative controls. All three live completions on z-ai/glm-5.3:free consumed
 their output allowance with finish_reason=length, so zero candidates passed and
 all three calls were recorded. The next revision filters models that have
 truncated twice within 24h (provider-level quota is still retained).
+
+### IAI-0004 quality escalation
+Run 50080184943 validated both published checksums, ran the 1.5B model locally
+three times and committed all three negative acceptance results (one syntax
+failure, two isolated test failures). Zero candidates were accepted.
+The next run uses the official 7B Q4_K_M split GGUF (approximately 4.68 GB);
+each shard is hash-pinned. Local-only rolling cap increases from three to six
+CPU inference calls/day, retaining the original three reservations. This is
+a worker CPU budget, not an external provider limit; external quotas are
+unchanged. The local model receives the synthetic acceptance fixtures, and
+a single Markdown code fence may be extracted by the parser before AST checks.
+The longer local HTTP timeout and context allow the larger model to finish.
+Source: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF

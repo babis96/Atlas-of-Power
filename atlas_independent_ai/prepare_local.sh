@@ -13,8 +13,12 @@ mkdir "$work/runtime"
 tar -xzf "$work/runtime.tar.gz" -C "$work/runtime"
 server=$(find -L "$work/runtime" -name llama-server -type f -print -quit)
 test -n "$server"
-curl --fail --location --silent --show-error --max-time 240 \
-  'https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf' \
-  --output "$work/model.gguf"
-printf '%s  %s\n' 'cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046' "$work/model.gguf" | sha256sum --check
-python3 atlas_independent_ai/local_runner.py "$(dirname "$server")" "$work/model.gguf"
+model_base='https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF/resolve/main'
+prefix=qwen2.5-coder-7b-instruct-q4_k_m
+part1="$prefix-00001-of-00002.gguf"
+part2="$prefix-00002-of-00002.gguf"
+curl --fail --location --silent --show-error --max-time 300 "$model_base/$part1" --output "$work/$part1"
+printf '%s  %s\n' '89f120544682078148c5a86117de9af3a65c339111262f2d3ff01d80d48b14be' "$work/$part1" | sha256sum --check
+curl --fail --location --silent --show-error --max-time 180 "$model_base/$part2" --output "$work/$part2"
+printf '%s  %s\n' '0183b3c850cfa96c31082c3af0123115300d3f62798c4448fa8f57bd0eac05e0' "$work/$part2" | sha256sum --check
+python3 atlas_independent_ai/local_runner.py "$(dirname "$server")" "$work/$part1"

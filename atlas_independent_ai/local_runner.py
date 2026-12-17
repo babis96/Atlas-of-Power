@@ -31,8 +31,8 @@ def main():
     # Explicit, minimal environment. No provider keys or repository token.
     child_env = {"PATH": os.defpath, "LD_LIBRARY_PATH": str(directory)}
     with subprocess.Popen([str(server), "--model", str(model), "--host", "127.0.0.1",
-                           "--port", "17991", "--ctx-size", "2048", "--threads", "4",
-                           "--n-gpu-layers", "0", "--alias", "qwen2.5-coder-1.5b-instruct-q4_k_m"],
+                           "--port", "17991", "--ctx-size", "4096", "--threads", "4",
+                           "--n-gpu-layers", "0", "--alias", "qwen2.5-coder-7b-instruct-q4_k_m"],
                           env=child_env, stdout=subprocess.DEVNULL,
                           stderr=subprocess.DEVNULL) as proc:
         try:

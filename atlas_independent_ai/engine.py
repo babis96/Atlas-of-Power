@@ -19,7 +19,7 @@ PROVIDERS = {
     "openrouter": ("https://openrouter.ai/api/v1", "ATLAS_OPENROUTER_KEY", 6),
     "groq": ("https://api.groq.com/openai/v1", "ATLAS_GROQ_KEY", 6),
     "zai": ("https://api.z.ai/api/paas/v4", "ATLAS_ZAI_KEY", 3),
-    "local": ("http://127.0.0.1:17991/v1", None, 3),
+    "local": ("http://127.0.0.1:17991/v1", None, 6),
 }
 FAMILIES = ("qwen/", "deepseek/", "minimax/", "z-ai/", "moonshotai/", "mistralai/", "google/")
 MAX_SOURCE = 12000
@@ -47,7 +47,7 @@ def request(url, key=None, payload=None):
     handlers = [NoRedirect()]
     if url.startswith("http://127.0.0.1:17991/"):
         handlers.append(urllib.request.ProxyHandler({}))
-    with urllib.request.build_opener(*handlers).open(req, timeout=100) as response:
+    with urllib.request.build_opener(*handlers).open(req, timeout=240 if url.startswith("http://127.0.0.1:17991/") else 100) as response:
         raw = response.read(4_000_001)
         if len(raw) > 4_000_000:
             raise Stop("response-too-large")
@@ -124,7 +124,7 @@ def infer(name, task, feedback, state, state_path, env=os.environ, transport=req
         model = options[0]
     else:
         model = {"groq": "qwen/qwen3.8-27b", "zai": "glm-4.5-flash",
-                 "local": "qwen2.5-coder-1.5b-instruct-q4_k_m"}[name]
+                 "local": "qwen2.5-coder-7b-instruct-q4_k_m"}[name]
     # Account-scoped rolling reservation; each failure consumes a slot.
     instant = now().timestamp()
     calls = state.setdefault("calls", {}).setdefault(name, [])
@@ -139,6 +139,10 @@ def infer(name, task, feedback, state, state_path, env=os.environ, transport=req
     }
     if name == "local":
         payload["max_tokens"] = 768
+        # These are owner-authored synthetic fixtures, never historical records.
+        acceptance = state_path.parent / "acceptance" / (task["id"] + ".py")
+        if acceptance.is_file():
+            payload["messages"][1]["content"] += "\nYour module must satisfy these fixed tests (do not output the tests):\n" + acceptance.read_text(encoding="utf-8")[:5000]
     if name == "openrouter":
         payload["provider"] = {"allow_fallbacks": False, "max_price": {"prompt": 0, "completion": 0, "request": 0}}
     response = transport(base + "/chat/completions", key, payload)
@@ -162,8 +166,11 @@ def validate(code):
     if not isinstance(code, str) or len(code.encode()) > MAX_SOURCE:
         raise Stop("invalid-size")
     code = code.strip()
-    if code.startswith("```") and code.endswith("```"):
-        code = code.split("\n", 1)[1][:-3].strip()
+    if "```" in code:
+        blocks = re.findall(r"```(?:python|py)?[ \t]*\n(.*?)```", code, flags=re.DOTALL | re.IGNORECASE)
+        if len(blocks) != 1:
+            raise Stop("invalid-python")
+        code = blocks[0].strip()
     try:
         tree = ast.parse(code)
     except SyntaxError:

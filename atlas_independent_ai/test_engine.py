@@ -131,4 +131,9 @@ class Tests(unittest.TestCase):
             self.assertEqual(state["accepted"]["IAI-001"]["provider"],"local")
             self.assertEqual(list(state["calls"]), ["local"])
 
+    def test_extract_single_fence(self):
+        self.assertEqual(engine.validate("Here is code:\n```python\ndef f():\n    return 1\n```"), "def f():\n    return 1\n")
+        with self.assertRaises(engine.Stop):
+            engine.validate("```python\nx=1\n```\n```python\ny=2\n```")
+
 if __name__ == "__main__": unittest.main()
