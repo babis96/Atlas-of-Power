@@ -19,9 +19,12 @@ if test -z "${ATLAS_LOCAL_MODEL:-}"; then
 fi
 case "$ATLAS_LOCAL_MODEL" in
   3b|deepseek|granite)
-    python3 atlas_independent_ai/model_artifacts.py "$work/model.gguf" "$ATLAS_LOCAL_MODEL"
-    ATLAS_LOCAL_MODEL="$ATLAS_LOCAL_MODEL" python3 atlas_independent_ai/local_runner.py "$(dirname "$server")" "$work/model.gguf"
-    exit 0 ;;
+    if python3 atlas_independent_ai/model_artifacts.py "$work/model.gguf" "$ATLAS_LOCAL_MODEL"; then
+      ATLAS_LOCAL_MODEL="$ATLAS_LOCAL_MODEL" python3 atlas_independent_ai/local_runner.py "$(dirname "$server")" "$work/model.gguf"
+      exit 0
+    fi
+    echo "Artifact verification/download failed for $ATLAS_LOCAL_MODEL; falling back to pinned 7B" >&2
+    ATLAS_LOCAL_MODEL=7b ;;
   7b) ;;
   *) exit 2 ;;
 esac
@@ -33,4 +36,4 @@ curl --fail --location --silent --show-error --max-time 300 "$model_base/$part1"
 printf '%s  %s\n' '89f120544682078148c5a86117de9af3a65c339111262f2d3ff01d80d48b14be' "$work/$part1" | sha256sum --check
 curl --fail --location --silent --show-error --max-time 180 "$model_base/$part2" --output "$work/$part2"
 printf '%s  %s\n' '0183b3c850cfa96c31082c3af0123115300d3f62798c4448fa8f57bd0eac05e0' "$work/$part2" | sha256sum --check
-python3 atlas_independent_ai/local_runner.py "$(dirname "$server")" "$work/$part1"
+ATLAS_LOCAL_MODEL=7b python3 atlas_independent_ai/local_runner.py "$(dirname "$server")" "$work/$part1"
