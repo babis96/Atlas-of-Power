@@ -36,3 +36,14 @@ class LineageTest(unittest.TestCase):
             ds.derive(self.db,'synthetic','extract',{},[('synthetic',a,'text')])
         with self.assertRaises(sqlite3.IntegrityError):
             self.db.execute('INSERT INTO ds_dependency VALUES(?,?,?,?)',('historical',final,a,'bad'))
+
+    def test_future_version_preserves_existing_artifacts(self):
+        ds.migrate(self.db)
+        ds.derive(self.db, 'historical', 'source', {'revision': 1}, [])
+        future_version = ds.VERSION + 1
+        self.db.execute(f'PRAGMA user_version={future_version}')
+        before = self.db.serialize()
+        for dry_run in (True, False):
+            with self.assertRaises(ValueError):
+                ds.migrate(self.db, dry_run)
+            self.assertEqual(self.db.serialize(), before)
