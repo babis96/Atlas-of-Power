@@ -41,6 +41,12 @@
       "provider": "local",
       "qa": "isolated-pass",
       "sha256": "19ccf4861f7bd8711e95a884e377010629ec90bd96c301668a10fa03ccd36253"
+    },
+    "IAI-016": {
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "provider": "local",
+      "qa": "isolated-pass",
+      "sha256": "c2960945b6c1466a44805842daef019974c8f2d85d05d3a7a8367780c5f2580a"
     }
   },
   "benchmarks": [
@@ -127,7 +133,8 @@
       1797528832.291142,
       1797528927.41995,
       1797528942.977534,
-      1797528971.517518
+      1797528971.517518,
+      1797529101.479373
     ]
   },
   "cooldown": {
@@ -147,6 +154,13 @@
       "provider": "local",
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-003"
+    },
+    "2244c1cb34173eb8221c5f225f91f7bc486ab804c204f11dbf7703082f006406": {
+      "at": "2026-12-17T17:38:21.479363+00:00",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "provider": "local",
+      "status": "candidate-pass",
+      "task": "IAI-016"
     },
     "59e9aa33f9aa15bbd7ebc2db8f115c76b86c9a6eecce6176a8cf1b69e2e9e68c": {
       "at": "2026-12-17T17:29:00.011673+00:00",
@@ -489,6 +503,13 @@
       "provider": "local",
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-015"
+    },
+    {
+      "at": "2026-12-17T17:38:21.479363+00:00",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "provider": "local",
+      "status": "candidate-pass",
+      "task": "IAI-016"
     }
   ],
   "feedback": {
@@ -506,7 +527,8 @@
     "IAI-012": "candidate-pass",
     "IAI-013": "candidate-pass",
     "IAI-014": "candidate-failed-isolated-qa",
-    "IAI-015": "candidate-failed-isolated-qa"
+    "IAI-015": "candidate-failed-isolated-qa",
+    "IAI-016": "candidate-pass"
   },
   "migrations": [
     {
@@ -516,12 +538,27 @@
     }
   ],
   "model_stats": {
-    "qwen2.5-coder-7b-instruct-q4_k_m": {
-      "attempts": 12,
-      "passed": 6,
+    "qwen2.5-coder-1.5b-instruct-q4_k_m": {
+      "attempts": 3,
+      "passed": 0,
       "statuses": {
-        "candidate-failed-isolated-qa": 6,
-        "candidate-pass": 6
+        "candidate-failed-isolated-qa": 2,
+        "invalid-python": 1
+      }
+    },
+    "qwen2.5-coder-7b-instruct-q4_k_m": {
+      "attempts": 16,
+      "passed": 8,
+      "statuses": {
+        "candidate-failed-isolated-qa": 8,
+        "candidate-pass": 8
+      }
+    },
+    "z-ai/glm-5.3:free": {
+      "attempts": 3,
+      "passed": 0,
+      "statuses": {
+        "finish-length": 3
       }
     }
   },
