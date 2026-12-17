@@ -9,10 +9,20 @@ TOKEN=r'[Α-ΩΆΈΉΊΌΎΏA-Z][α-ωάέήίόύώϊϋΐΰa-z]+'
 PATTERNS=[('organization',re.compile(r'(?:Τράπεζα|Εταιρεία|Σύλλογος|Οργανισμός|Bank|Company)\s+(?:(?:των|της|του|of)\s+)?'+TOKEN+r'(?:\s+'+TOKEN+r'){0,3}')),('person',re.compile(r'(?<!\w)(?:κ\.|κ\.κ\.|πρόεδρος|διευθυντής|Mr\.|Dr\.)\s+('+TOKEN+r'\s+'+TOKEN+r')(?!\w)',re.I))]
 
 def extract(text):
+    from historical import discover
+    seen=set()
+    for hit in discover(text):
+        key=(hit['kind'],hit['start'],hit['end'])
+        if key not in seen:
+            seen.add(key)
+            yield hit['kind'],hit['surface'],hit['start'],hit['end']
     for kind,pattern in PATTERNS:
         for m in pattern.finditer(text):
             group=1 if kind=='person' else 0
-            yield kind,m.group(group),*m.span(group)
+            a,b=m.span(group)
+            if any(a<y and b>x for _,x,y in seen): continue
+            seen.add((kind,a,b))
+            yield kind,m.group(group),a,b
 
 SCHEMA='''CREATE TABLE IF NOT EXISTS documents(id TEXT PRIMARY KEY, source TEXT NOT NULL, family TEXT NOT NULL, digest TEXT NOT NULL, body TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS mentions(doc TEXT REFERENCES documents(id), start INTEGER, end INTEGER, kind TEXT, surface TEXT, name_key TEXT, PRIMARY KEY(doc,start,end,kind));
