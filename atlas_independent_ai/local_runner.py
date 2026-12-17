@@ -30,11 +30,15 @@ def main():
     model = Path(sys.argv[2]).resolve()
     if not server.is_file() or not model.is_file():
         raise SystemExit("local runtime/model missing")
+    variant = os.environ.get("ATLAS_LOCAL_MODEL", "7b")
+    if variant not in ("3b", "7b"):
+        raise ValueError("unknown local model")
+    model_id = "qwen2.5-coder-" + variant + "-instruct-q4_k_m"
     # Explicit, minimal environment. No provider keys or repository token.
     child_env = {"PATH": os.defpath, "LD_LIBRARY_PATH": str(directory)}
     with subprocess.Popen([str(server), "--model", str(model), "--host", "127.0.0.1",
                            "--port", "17991", "--ctx-size", "4096", "--threads", "4",
-                           "--n-gpu-layers", "0", "--alias", "qwen2.5-coder-7b-instruct-q4_k_m"],
+                           "--n-gpu-layers", "0", "--alias", model_id],
                           env=child_env, stdout=subprocess.DEVNULL,
                           stderr=subprocess.DEVNULL) as proc:
         try:
@@ -50,7 +54,7 @@ def main():
                     time.sleep(2)
             else:
                 raise RuntimeError("local inference server readiness timeout")
-            print(run(env={"ATLAS_AI_LIVE":"1", "ATLAS_LOCAL_ONLY":"1"}))
+            print(run(env={"ATLAS_AI_LIVE":"1", "ATLAS_LOCAL_ONLY":"1", "ATLAS_LOCAL_MODEL":variant}))
         finally:
             proc.terminate()
             try:
