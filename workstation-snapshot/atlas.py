@@ -316,6 +316,15 @@ class Handler(BaseHTTPRequestHandler):
                     r=c.execute('SELECT * FROM records WHERE pk=?',(int(p.get('id','0')),)).fetchone()
                     if not r:return self.reply({'error':'not found'},404)
                     result=dict(r)
+                    if r['collection']=='master:eurostat_fiscal':
+                        from atlas_ds_fiscal import eurostat_observation
+                        try:
+                            observation=eurostat_observation(r)
+                        except ValueError as exc:
+                            result['fiscal_observation']={'status':'unverified','reason':str(exc)}
+                        else:
+                            observation['value']=format(observation['value'],'f')
+                            result['fiscal_observation']=dict(observation,status='reported_value')
                     base,sep,num=r['source'].partition('#page=')
                     if sep and num.isdecimal() and (DATA/'pages.sqlite').exists():
                         doc=c.execute('SELECT id FROM library_documents WHERE source=?',(base,)).fetchone()
