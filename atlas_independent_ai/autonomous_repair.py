@@ -1,5 +1,7 @@
 """Choose a pending original repair and a different verified local model."""
 import json
+from collections import Counter
+from datetime import datetime, timedelta, timezone
 from engine import ROOT
 from model_router import rank_models
 
@@ -26,11 +28,22 @@ def choices(state):
     return result
 
 
+def available_models(state, author, instant):
+    cutoff = instant - timedelta(days=1)
+    truncated = Counter()
+    for event in state.get("event_ledger", {}).values():
+        if event.get("provider") == "local" and event.get("status") == "finish-length":
+            at = datetime.fromisoformat(event["at"])
+            if cutoff < at <= instant:
+                truncated[event["model"]] += 1
+    return rank_models([m for m in MODELS.values() if m != author and truncated[m] < 2], state)
+
+
 if __name__ == "__main__":
     state = json.loads((ROOT / "checkpoint.json").read_text())
     repairs = choices(state)
     if repairs:
         author = repairs[0][1]
-        models = rank_models([m for m in MODELS.values() if m != author], state)
+        models = available_models(state, author, datetime.now(timezone.utc))
         for model in models:
             print(next(k for k, v in MODELS.items() if v == model))
