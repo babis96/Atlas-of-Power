@@ -1,0 +1,63 @@
+name: Atlas AI scheduled worker
+on:
+  schedule:
+    - cron: '23 */3 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/atlas-ai-schedule.yml']
+permissions:
+  contents: write
+concurrency:
+  group: atlas-independent-ai-engine
+  cancel-in-progress: false
+jobs:
+  worker:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.ref == 'refs/heads/main' && github.event.repository.private == false && vars.ATLAS_AI_PAUSE != '1' && vars.ATLAS_AI_LOCAL_PAUSE != '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: atlas-independent-ai-engine
+          persist-credentials: false
+      - name: Inspect worker branch and rolling CPU budget
+        id: inspect
+        run: |
+          set -eu
+          test "$(git branch --show-current)" = atlas-independent-ai-engine
+          git rev-parse HEAD
+          cd atlas_independent_ai
+          python3 - <<'PY'
+          import json, os
+          from local_runner import has_pending
+          from pathlib import Path
+          state = json.loads(Path("checkpoint.json").read_text())
+          queue = json.loads(Path("backlog.json").read_text())
+          pending = [task["id"] for task in queue if task["id"] not in state["accepted"]]
+          ready = has_pending()
+          print("Pending tasks:", pending, "Eligible for local inference:", ready)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print("ready=" + str(ready).lower(), file=out)
+          PY
+      - name: Verify and run local worker
+        if: steps.inspect.outputs.ready == 'true'
+        run: |
+          set -eu
+          python3 -m unittest discover -s atlas_independent_ai -p 'test_*.py' -v
+          docker pull python:3.12-slim
+          python3 atlas_independent_ai/sandbox_smoke.py
+          # The subprocess guards inspect the checked-out worker ref.
+          env GITHUB_REF="$(git symbolic-ref HEAD)" bash atlas_independent_ai/prepare_local.sh
+      - name: Save progress exclusively on worker branch
+        if: success() && steps.inspect.outputs.ready == 'true'
+        env:
+          PUSH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          test "$(git symbolic-ref HEAD)" = refs/heads/atlas-independent-ai-engine
+          git add -- atlas_independent_ai/checkpoint.json atlas_independent_ai/candidates/
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name="Atlas Independent AI" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "IAI: scheduled CPU worker checkpoint"
+          auth=$(printf 'x-access-token:%s' "$PUSH_TOKEN" | base64 -w0)
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin HEAD:refs/heads/atlas-independent-ai-engine
