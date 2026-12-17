@@ -13,6 +13,11 @@ mkdir "$work/runtime"
 tar -xzf "$work/runtime.tar.gz" -C "$work/runtime"
 server=$(find -L "$work/runtime" -name llama-server -type f -print -quit)
 test -n "$server"
+if test "${ATLAS_LOCAL_MODEL:-7b}" = 3b; then
+  python3 atlas_independent_ai/model_artifacts.py "$work/qwen3b.gguf"
+  ATLAS_LOCAL_MODEL=3b python3 atlas_independent_ai/local_runner.py "$(dirname "$server")" "$work/qwen3b.gguf"
+  exit 0
+fi
 model_base='https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF/resolve/main'
 prefix=qwen2.5-coder-7b-instruct-q4_k_m
 part1="$prefix-00001-of-00002.gguf"
