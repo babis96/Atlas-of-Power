@@ -19,6 +19,8 @@ def report(root=ROOT, instant=None):
         "local_ready": local_ready,
         "local_status": "complete" if not pending else ("ready" if local_ready else "budget-or-cooldown"),
         "retained_events": len(events),
+        "model_stats": state.get("model_stats", {}),
+        "historical_model_events": dict(Counter(e["model"] for e in events if e.get("model"))),
         "completion_ratio": (len(tasks) - len(pending)) / len(tasks) if tasks else 1.0,
         "rolling_local_calls": sum(0 <= instant.timestamp() - t < 86400 for t in state.get("calls", {}).get("local", [])),
         "retained_status_counts": dict(Counter(e["status"] for e in events)),
