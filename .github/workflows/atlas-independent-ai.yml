@@ -85,6 +85,7 @@ jobs:
               git add -- "$checkpoint"
               GIT_EDITOR=true git rebase --continue || { git rebase --abort; exit 1; }
             fi
+            python3 atlas_independent_ai/verify_autonomous_receipts.py
             if git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin HEAD:refs/heads/atlas-independent-ai-engine; then exit 0; fi
           done
           exit 1
