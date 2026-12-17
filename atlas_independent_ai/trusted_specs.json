@@ -14,5 +14,93 @@
   {
     "id": "IAI-008",
     "spec": "Implement jaccard(left,right) -> float: two lists of strings, otherwise ValueError; exact set intersection size divided by union size, both empty returns 1.0."
+  },
+  {
+    "id": "IAI-009",
+    "spec": "Implement intersection(a,b): return sorted unique exact strings common to both lists. Use synthetic data only; never assert canonical identity."
+  },
+  {
+    "id": "IAI-010",
+    "spec": "Implement difference(a,b): return sorted unique strings in a but not b. Use synthetic data only; never assert canonical identity."
+  },
+  {
+    "id": "IAI-011",
+    "spec": "Implement union(a,b): return sorted unique strings in either list. Use synthetic data only; never assert canonical identity."
+  },
+  {
+    "id": "IAI-012",
+    "spec": "Implement token_counts(tokens): count exact strings in a list, preserving case. Use synthetic data only; never assert canonical identity."
+  },
+  {
+    "id": "IAI-013",
+    "spec": "Implement shared_sources(a,b): count distinct source IDs shared by two lists. Use synthetic data only; never assert canonical identity."
+  },
+  {
+    "id": "IAI-014",
+    "spec": "Implement coverage_ratio(found,total): exact nonnegative integers with found <= total, else ValueError; return found/total, or 0.0 if total zero. Use synthetic data only; never assert canonical identity."
+  },
+  {
+    "id": "IAI-015",
+    "spec": "Implement year_gap(a,b): exact integer years, return absolute difference; reject bool and nonintegers with ValueError. Use synthetic data only; never assert canonical identity."
+  },
+  {
+    "id": "IAI-016",
+    "spec": "Implement interval_length(start,end): inclusive integer year count; reject reversed bounds and nonexact integers with ValueError. Use synthetic data only; never assert canonical identity."
+  },
+  {
+    "id": "IAI-017",
+    "spec": "Implement interval_intersection(a,b,c,d): inclusive integer intervals, return tuple of intersection bounds or None; reversed bounds raise ValueError. Use synthetic data only; never assert canonical identity."
+  },
+  {
+    "id": "IAI-018",
+    "spec": "Implement contains_year(start,end,year): inclusive bounds, reversed bounds raise ValueError. Use synthetic data only; never assert canonical identity."
+  },
+  {
+    "id": "IAI-019",
+    "spec": "Implement year_histogram(years): count integer years in list; empty returns empty dict. Use synthetic data only; never assert canonical identity."
+  },
+  {
+    "id": "IAI-020",
+    "spec": "Implement missing_years(start,end,years): sorted missing integer years in inclusive bounds; reversed bounds raise ValueError. Use synthetic data only; never assert canonical identity."
+  },
+  {
+    "id": "IAI-021",
+    "spec": "Implement group_by_kind(records): list of dicts with kind person or organization; return dict with both keys and original records in input order; invalid kind raises ValueError. Use synthetic data only; never assert canonical identity."
+  },
+  {
+    "id": "IAI-022",
+    "spec": "Implement filter_source(records,source): return records whose source_id exactly equals source, preserving order. Use synthetic data only; never assert canonical identity."
+  },
+  {
+    "id": "IAI-023",
+    "spec": "Implement group_claims(records): group records by exact claim_id into lists, preserving input order and contradictory records. Use synthetic data only; never assert canonical identity."
+  },
+  {
+    "id": "IAI-024",
+    "spec": "Implement conflicting_values(records): return sorted claim IDs with more than one distinct string value; do not resolve conflicts. Use synthetic data only; never assert canonical identity."
+  },
+  {
+    "id": "IAI-025",
+    "spec": "Implement evidence_pairs(records): return sorted unique tuples (source_id,locator) from records; retain exact strings. Use synthetic data only; never assert canonical identity."
+  },
+  {
+    "id": "IAI-026",
+    "spec": "Implement world_filter(records,world): return records matching exact world, allowed historical or synthetic; invalid requested world raises ValueError. Use synthetic data only; never assert canonical identity."
+  },
+  {
+    "id": "IAI-027",
+    "spec": "Implement directed_edges(records): return sorted unique directed (source,target) tuples; retain self edges and direction. Use synthetic data only; never assert canonical identity."
+  },
+  {
+    "id": "IAI-028",
+    "spec": "Implement neighbors(edges,node): return sorted unique outgoing targets for directed pairs; do not include incoming-only nodes. Use synthetic data only; never assert canonical identity."
+  },
+  {
+    "id": "IAI-029",
+    "spec": "Implement indegree(edges,node): count distinct incoming source nodes, including self edges. Use synthetic data only; never assert canonical identity."
+  },
+  {
+    "id": "IAI-030",
+    "spec": "Implement rank_counts(counts): dict string keys and integer counts; return list of (key,count) tuples sorted descending count then ascending key. Use synthetic data only; never assert canonical identity."
   }
 ]
