@@ -32,9 +32,14 @@ def claim_sources(db, entity_id):
             imported = None if raw is None else dict(dataset=dataset, collection=collection,
                 record_id=record, locator=locator, url=url, raw_sha256=hashlib.sha256(raw.encode()).hexdigest())
             claims[ident] = dict(claim_id=ident, roles=roles, predicate=predicate,
-                                 polarity=polarity, imported_record=imported, evidence=[])
+                                 polarity=polarity, imported_record=imported, evidence=[], assessments=[])
         if source_id is not None:
             claims[ident]['evidence'].append(dict(source_id=source_id, locator=witness_locator, origin=origin))
+    for ident, recorded, status in db.execute("""
+        SELECT a.claim_id,a.recorded,a.status
+        FROM knowledge.claim c JOIN knowledge.assessment a ON a.claim_id=c.id
+        WHERE c.subject=? OR c.object=? ORDER BY a.claim_id,a.recorded""", (entity_id, entity_id)):
+        claims[ident]['assessments'].append(dict(recorded=recorded, status=status))
     return list(claims.values())
 
 
