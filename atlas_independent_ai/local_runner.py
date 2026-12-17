@@ -11,7 +11,8 @@ from engine import ROOT, BRANCH, run, eligible, now
 
 
 def has_pending(root=ROOT):
-    backlog = json.loads((root / "backlog.json").read_text())
+    from backlog_registry import reconcile
+    backlog = reconcile(root, json.loads((root / "backlog.json").read_text()))
     state = json.loads((root / "checkpoint.json").read_text())
     return (any(t["id"] not in state.get("accepted", {}) for t in backlog)
             and eligible("local", state, {"ATLAS_LOCAL_ONLY":"1"}, now()))
