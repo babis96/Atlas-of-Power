@@ -237,7 +237,8 @@ def diagnose(code, task_id, root=ROOT):
 def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
     state_path = root / "checkpoint.json"
     state = json.loads(state_path.read_text())
-    backlog = json.loads((root / "backlog.json").read_text())
+    from backlog_registry import reconcile
+    backlog = reconcile(root, json.loads((root / "backlog.json").read_text()))
     if not env.get("ATLAS_AI_LIVE") == "1":
         return "disabled"
     executed = 0
