@@ -8,21 +8,27 @@ from pathlib import Path
 REPO = "Qwen/Qwen2.5-Coder-3B-Instruct-GGUF"
 FILE = "qwen2.5-coder-3b-instruct-q4_k_m.gguf"
 MAX_BYTES = 3_000_000_000
+ALLOWED = {(REPO, FILE),
+    ("TheBloke/deepseek-coder-1.3b-instruct-GGUF", "deepseek-coder-1.3b-instruct.Q4_K_M.gguf"),
+    ("ibm-granite/granite-3.3-2b-instruct-GGUF", "granite-3.3-2b-instruct-Q4_K_M.gguf"),
+}
 
-def resolve(fetch):
-    info = fetch("https://huggingface.co/api/models/" + REPO + "?blobs=true")
+def resolve(fetch, repo=REPO, filename=FILE):
+    if (repo, filename) not in ALLOWED:
+        raise ValueError("unapproved artifact")
+    info = fetch("https://huggingface.co/api/models/" + repo + "?blobs=true")
     revision = info["sha"]
     if info.get("private") or info.get("gated") or not re.fullmatch("[0-9a-f]{40}", revision):
         raise ValueError("unapproved repository")
-    pinned = fetch("https://huggingface.co/api/models/" + REPO + "/revision/" + revision + "?blobs=true")
+    pinned = fetch("https://huggingface.co/api/models/" + repo + "/revision/" + revision + "?blobs=true")
     if pinned["sha"] != revision or pinned.get("private") or pinned.get("gated"):
         raise ValueError("revision mismatch")
-    item = next(x for x in pinned["siblings"] if x["rfilename"] == FILE)
+    item = next(x for x in pinned["siblings"] if x["rfilename"] == filename)
     digest = item["lfs"]["sha256"]
     size = item["lfs"]["size"]
     if not re.fullmatch("[0-9a-f]{64}", digest) or type(size) is not int or not 0 < size <= MAX_BYTES:
         raise ValueError("invalid artifact metadata")
-    return {"revision":revision,"sha256":digest,"size":size,"url":"https://huggingface.co/"+REPO+"/resolve/"+revision+"/"+FILE}
+    return {"revision":revision,"sha256":digest,"size":size,"url":"https://huggingface.co/"+repo+"/resolve/"+revision+"/"+filename}
 
 def fetch(url):
     with urllib.request.urlopen(url, timeout=30) as r:
