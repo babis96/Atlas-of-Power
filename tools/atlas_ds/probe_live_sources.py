@@ -42,9 +42,13 @@ def run(root,receipt):
     import atlas_knowledge as k
     from contextlib import closing
     with closing(readonly(data/k.DBNAME)) as c:
-        entity=c.execute('SELECT e.id FROM entity e JOIN claim c ON c.subject=e.id LIMIT 1').fetchone()[0]
+        entity,label=c.execute('SELECT e.id,e.label FROM entity e JOIN entity_origin o ON o.entity_id=e.id '
+                               "WHERE o.name_key<>'' AND EXISTS(SELECT 1 FROM claim WHERE subject=e.id) "
+                               'ORDER BY o.name_key,e.id LIMIT 1').fetchone()
     with closing(readonly(data/k.E44_DB)) as c:
-        sha,page=c.execute('SELECT sha256,page FROM pdf_page WHERE length(body)>0 AND page BETWEEN 1 AND 500 ORDER BY length(png) LIMIT 1').fetchone()
+        sha,page,text_hash,image_hash=c.execute(
+            'SELECT sha256,page,body_hash,png_hash FROM pdf_page WHERE length(body)>0 '
+            'AND page BETWEEN 1 AND 500 ORDER BY length(png),sha256,page LIMIT 1').fetchone()
     server=HTTPServer(('127.0.0.1',0),atlas.Handler)
     start=time.time()
     thread=threading.Thread(target=server.serve_forever,daemon=True)
@@ -53,17 +57,20 @@ def run(root,receipt):
     result=dict(mode='temporary installed handler; live data; read-only connections',
                 pid=os.getpid(),port=server.server_port,started=start,checks={})
     try:
-        for name,query in [('profile',dict(mode='profile',id=entity)),('anchor',dict(mode='evidence_text_page',sha256=sha,page=page))]:
+        for name,query in [('entity',dict(mode='search',q=label)),('profile',dict(mode='profile',id=entity)),
+                           ('anchor',dict(mode='evidence_text_page',sha256=sha,page=page))]:
             touched.clear()
             with opener.open(f'http://127.0.0.1:{server.server_port}/api/knowledge?'+urlencode(query),timeout=120) as reply:
                 raw=reply.read()
                 obj=json.loads(raw)
-                if name=='profile':
+                if name=='entity':
+                    passed=any(row['id']==entity and row['label']==label for row in obj['rows'])
+                elif name=='profile':
                     passed=obj.get('node',{}).get('id')==entity and obj.get('total',0)>0
                 else:
                     passed=(obj['sha256']==sha and obj['page']==page and
-                            hashlib.sha256(obj['body'].encode()).hexdigest()==obj['body_hash'] and
-                            hashlib.sha256(base64.b64decode(obj['png_b64'],validate=True)).hexdigest()==obj['png_hash'])
+                            hashlib.sha256(obj['body'].encode()).hexdigest()==obj['body_hash']==text_hash and
+                            hashlib.sha256(base64.b64decode(obj['png_b64'],validate=True)).hexdigest()==obj['png_hash']==image_hash)
                 result['checks'][name]=dict(status=reply.status,passed=passed,databases=sorted(touched),
                     response_sha256=hashlib.sha256(raw).hexdigest(),bytes=len(raw))
                 if not passed:
