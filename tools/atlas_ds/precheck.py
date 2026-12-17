@@ -49,10 +49,13 @@ def inventory(db):
         if kind != 'table':
             continue
         quoted = literal(name)
+        indices = list(db.execute(f'PRAGMA index_list({quoted})'))
         tables[name] = {
             'columns': list(db.execute(f'PRAGMA table_xinfo({quoted})')),
             'foreign_keys': list(db.execute(f'PRAGMA foreign_key_list({quoted})')),
-            'indices': list(db.execute(f'PRAGMA index_list({quoted})')),
+            'indices': indices,
+            'index_columns': {index[1]: list(db.execute(
+                f'PRAGMA index_xinfo({literal(index[1])})')) for index in indices},
             'rows': db.execute(f'SELECT count(*) FROM {quoted}').fetchone()[0],
         }
     return dict(schema_sha256=hashlib.sha256(json.dumps(ddl,ensure_ascii=False).encode()).hexdigest(),
