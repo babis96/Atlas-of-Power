@@ -11,8 +11,11 @@ class LegacySpanTest(unittest.TestCase):
         raw = prefix + name + ' · '
         excerpt = unicodedata.normalize('NFC', raw.strip())
         self.assertEqual(locate(raw, excerpt, 'ιωαννησ καποδιστριασ'),
-                         ('exact', (len(prefix), len(prefix + name))))
+                         ('exact', [(len(prefix), len(prefix + name))]))
 
     def test_two_matching_names_in_same_window_stay_unresolved(self):
         raw = 'Ιωάννης Καποδίστριας, Ιωάννης Καποδίστριας'
-        self.assertIsNone(locate(raw, raw, 'ιωαννησ καποδιστριασ')[1])
+        status, spans = locate(raw, raw, 'ιωαννησ καποδιστριασ')
+        self.assertEqual(status, 'multiple_occurrences')
+        self.assertEqual([raw[a:b] for a,b in spans], ['Ιωάννης Καποδίστριας'] * 2)
+        self.assertLess(spans[0][1], spans[1][0])

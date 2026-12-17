@@ -17,10 +17,10 @@ from precheck import digest
 def locate_in_field(raw, excerpt, key):
     # Legacy offsets are in stripped NFC. Only certify an exact original slice.
     if not excerpt or excerpt not in raw:
-        return 'excerpt_absent', None
+        return 'excerpt_absent', []
     offset = raw.index(excerpt)
     if raw.find(excerpt, offset + 1) != -1:
-        return 'repeated_excerpt', None
+        return 'repeated_excerpt', []
     words = list(re.finditer(r'[^\W_]+', excerpt))
     tokens = [''.join(c for c in unicodedata.normalize('NFD', w.group())
                       if not unicodedata.category(c).startswith('M')).casefold() for w in words]
@@ -33,14 +33,14 @@ def locate_in_field(raw, excerpt, key):
             right = len(raw.rstrip())
             if raw[max(left, a - 100):min(right, b + 100)] == excerpt:
                 spans.append((a, b))
-    return ('exact', spans[0]) if len(spans) == 1 else ('ambiguous_or_unmatched', None)
+    if not spans:
+        return 'unmatched', []
+    return ('exact' if len(spans) == 1 else 'multiple_occurrences'), spans
 
 
-def locate(raw, excerpt, key):
-    normalized = unicodedata.normalize('NFC', raw)
-    status, span = locate_in_field(normalized, excerpt, key)
-    if span is None or normalized == raw:
-        return status, span
+def original_span(raw, normalized, span):
+    if normalized == raw:
+        return span
     # Canonically equivalent strings have equal decomposed lengths. Validate
     # each whole piece as well: combining marks can reorder across a boundary.
     start, end = span
@@ -59,8 +59,17 @@ def locate(raw, excerpt, key):
         a, b = boundaries[widths[0]], boundaries[sum(widths)]
         if tuple(unicodedata.normalize('NFC', part) for part in
                  (raw[:a], raw[a:b], raw[b:])) == pieces:
-            return 'exact', (a, b)
-    return 'normalization_boundary_unverified', None
+            return a, b
+    return None
+
+
+def locate(raw, excerpt, key):
+    normalized = unicodedata.normalize('NFC', raw)
+    status, spans = locate_in_field(normalized, excerpt, key)
+    original = [original_span(raw, normalized, span) for span in spans]
+    if None in original:
+        return 'normalization_boundary_unverified', []
+    return status, original
 
 
 def audit(folder, output):
@@ -86,12 +95,15 @@ def audit(folder, output):
             raw = {'label': label, 'detail': detail}.get(field)
             row = dict(pk=pk, name_key=key, kind_hint=kind, field=field, collection=collection,
                        mentions_sha256=mentions_sha, records_sha256=records_sha)
-            status, span = ('source_unverified', None)
+            status, spans = ('source_unverified', [])
             if collection == actual and isinstance(raw, str):
-                status, span = locate(raw, excerpt, key)
-            if span:
-                row.update(source_id=sid, start_char=span[0], end_char=span[1],
-                           field_sha256=hashlib.sha256(raw.encode()).hexdigest())
+                status, spans = locate(raw, excerpt, key)
+            if spans:
+                row.update(source_id=sid, field_sha256=hashlib.sha256(raw.encode()).hexdigest())
+                if status == 'exact':
+                    row.update(start_char=spans[0][0], end_char=spans[0][1])
+                else:
+                    row['candidate_spans'] = [dict(start_char=a, end_char=b) for a,b in spans]
             counts[status] += 1
             output.write(json.dumps(dict(row, status=status), ensure_ascii=False) + '\n')
         expected = db.execute("SELECT count(*) FROM mention_hit WHERE channel='text'").fetchone()[0]
