@@ -20,6 +20,19 @@ def merge(a,b):
                 if task in out[k] and out[k][task]!=receipt:
                     raise ValueError("conflicting accepted receipt: "+task)
             out[k]={**out[k],**v}
+        elif k=="feedback":
+            out[k]={**out[k],**v}
+            for event in sorted(union(a.get("events",[]),b.get("events",[])),key=lambda e:e.get("at","")):
+                if "task" in event and "status" in event:
+                    out[k][event["task"]]=event["status"]
+            for task in out.get("accepted",{}):
+                out[k][task]="candidate-pass"
+        elif k=="model_stats":
+            # Aggregates cannot be added: histories overlap. Refuse divergent counters.
+            out[k]={**out[k],**v}
+            for model in a[k].keys() & v.keys():
+                if a[k][model]!=v[model]:
+                    raise ValueError("conflicting model aggregate: "+model)
         elif k=="cooldown":
             out[k]={p:max(out[k].get(p,0),v.get(p,0)) for p in out[k].keys()|v.keys()}
         elif out[k]!=v:

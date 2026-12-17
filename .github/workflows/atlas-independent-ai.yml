@@ -67,7 +67,17 @@ jobs:
           auth=$(printf 'x-access-token:%s' "$PUSH_TOKEN" | base64 -w0)
           for attempt in 1 2 3; do
             git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" fetch origin refs/heads/atlas-independent-ai-engine
-            git rebase FETCH_HEAD || { git rebase --abort; exit 1; }
+            if ! git rebase FETCH_HEAD; then
+              checkpoint=atlas_independent_ai/checkpoint.json
+              if test "$(git diff --name-only --diff-filter=U)" != "$checkpoint"; then git rebase --abort; exit 1; fi
+              scratch=$(mktemp -d)
+              git show ":2:$checkpoint" > "$scratch/remote.json"
+              git show ":3:$checkpoint" > "$scratch/local.json"
+              python3 atlas_independent_ai/checkpoint_merge.py "$scratch/remote.json" "$scratch/local.json" "$checkpoint" || { git rebase --abort; exit 1; }
+              rm -rf "$scratch"
+              git add -- "$checkpoint"
+              GIT_EDITOR=true git rebase --continue || { git rebase --abort; exit 1; }
+            fi
             if git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin HEAD:refs/heads/atlas-independent-ai-engine; then exit 0; fi
           done
           exit 1
