@@ -1,0 +1,5 @@
+[
+  {"id":"IAI-001","spec":"Implement normalize_name(value: str) -> str for Greek and Latin historical name search keys: NFKD, remove combining marks, casefold, collapse all whitespace, preserve punctuation; reject non-string with TypeError. Do not equate people and organizations or assert identity from this key."},
+  {"id":"IAI-002","spec":"Implement evidence_id(source_id: str, locator: str, quote: str) -> str. All three are nonempty strings, otherwise raise ValueError. Return lowercase SHA256 hex of UTF-8 compact JSON array [source_id,locator,quote], ensure_ascii=False, separators=(',',':'). Preserve verbatim evidence."},
+  {"id":"IAI-003","spec":"Implement candidate_key(kind: str, normalized_name: str) -> tuple[str,str]. Only kind 'person' or 'organization', and nonempty string name after strip; otherwise ValueError. Return tuple (kind, normalized_name) unchanged. This is a discovery key, not canonical identity."}
+]

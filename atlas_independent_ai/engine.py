@@ -1,0 +1,222 @@
+"""Bounded free-only Atlas candidate worker. No model-controlled commands."""
+import ast
+import datetime as dt
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import urllib.error
+import urllib.request
+
+ROOT = Path(__file__).resolve().parent
+BRANCH = "atlas-independent-ai-engine"
+PROVIDERS = {
+    "kilo": ("https://ai-gateway.kilo.ai/api/v1", None, 6),
+    "openrouter": ("https://openrouter.ai/api/v1", "ATLAS_OPENROUTER_KEY", 6),
+    "groq": ("https://api.groq.com/openai/v1", "ATLAS_GROQ_KEY", 6),
+    "zai": ("https://api.z.ai/api/paas/v4", "ATLAS_ZAI_KEY", 3),
+}
+FAMILIES = ("qwen/", "deepseek/", "minimax/", "z-ai/", "moonshotai/", "mistralai/", "google/")
+MAX_SOURCE = 12000
+MAX_RUN = 3
+
+class Stop(Exception):
+    pass
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+def request(url, key=None, payload=None):
+    headers = {"Accept": "application/json", "User-Agent": "AtlasIndependentAI/0.1"}
+    if key:
+        headers["Authorization"] = "Bearer " + key
+    data = None
+    if payload is not None:
+        data = json.dumps(payload).encode()
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, headers=headers)
+    with urllib.request.build_opener(NoRedirect()).open(req, timeout=60) as response:
+        raw = response.read(4_000_001)
+        if len(raw) > 4_000_000:
+            raise Stop("response-too-large")
+        return json.loads(raw)
+
+def select_free(catalog):
+    """Only explicit free variants with published zero monetary prices."""
+    identities = []
+    for item in catalog.get("data", []):
+        model = item.get("id", "")
+        p = item.get("pricing", {})
+        if not isinstance(model, str) or not model.endswith(":free") or not model.startswith(FAMILIES):
+            continue
+        if not isinstance(p, dict) or not {"prompt", "completion"} <= p.keys():
+            continue
+        try:
+            if all(float(v) == 0 for v in p.values()):
+                identities.append(model)
+        except (ValueError, TypeError):
+            continue
+    return sorted(identities, key=lambda x: ("qwen" not in x, "code" not in x, x))
+
+def now():
+    return dt.datetime.now(dt.timezone.utc)
+
+def eligible(name, state, env, instant):
+    _, keyname, cap = PROVIDERS[name]
+    if keyname and not env.get(keyname):
+        return False
+    if name in ("groq", "zai"):
+        # Billing tier cannot be independently read by these API keys.
+        # Require time-limited owner confirmation of a free, unfunded account.
+        try:
+            expiry = dt.date.fromisoformat(env.get("ATLAS_" + name.upper() + "_FREE_UNTIL", ""))
+        except ValueError:
+            return False
+        if not instant.date() <= expiry <= instant.date() + dt.timedelta(days=30):
+            return False
+    calls = state.get("calls", {}).get(name, [])
+    recent = [t for t in calls if instant.timestamp() - t < 86400]
+    return len(recent) < cap and instant.timestamp() >= state.get("cooldown", {}).get(name, 0)
+
+def save(path, state):
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(state, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+def infer(name, task, feedback, state, state_path, env=os.environ, transport=request):
+    base, keyname, _ = PROVIDERS[name]
+    key = env.get(keyname) if keyname else None
+    if name in ("kilo", "openrouter"):
+        options = select_free(transport(base + "/models", key))
+        if not options:
+            raise Stop("no-zero-price-variant")
+        model = options[0]
+    else:
+        model = {"groq": "qwen/qwen3.8-27b", "zai": "glm-4.5-flash"}[name]
+    # Account-scoped rolling reservation; each failure consumes a slot.
+    instant = now().timestamp()
+    calls = state.setdefault("calls", {}).setdefault(name, [])
+    calls[:] = [t for t in calls if instant - t < 86400]
+    calls.append(instant)
+    save(state_path, state)
+    payload = {
+        "model": model, "messages": [
+            {"role": "system", "content": "Write one standalone standard-library Python module. Return ONLY Python source, no markdown. No network, files, shell, dynamic execution, or third-party imports. Use synthetic data only. Do not edit tests. Atlas: separate people and organizations; source claims are not canonical facts; preserve provenance and uncertainty."},
+            {"role": "user", "content": task["spec"] + "\nPrevious result: " + feedback},
+        ], "max_tokens": 1800, "temperature": 0.1, "stream": False,
+    }
+    if name == "openrouter":
+        payload["provider"] = {"allow_fallbacks": False, "max_price": {"prompt": 0, "completion": 0, "request": 0}}
+    response = transport(base + "/chat/completions", key, payload)
+    choice = response["choices"][0]
+    if choice.get("finish_reason") != "stop":
+        raise Stop("unfinished-response")
+    content = choice["message"]["content"]
+    if not isinstance(content, str):
+        raise Stop("invalid-content")
+    return model, content
+
+ALLOWED_IMPORTS = {"hashlib", "json", "unicodedata", "re", "datetime", "collections", "typing", "dataclasses", "math"}
+FORBIDDEN = {"open", "exec", "eval", "compile", "__import__", "globals", "locals", "getattr", "setattr", "delattr", "breakpoint", "input", "vars", "dir", "SystemExit", "exit", "quit"}
+
+def validate(code):
+    if not isinstance(code, str) or len(code.encode()) > MAX_SOURCE:
+        raise Stop("invalid-size")
+    code = code.strip()
+    if code.startswith("```") and code.endswith("```"):
+        code = code.split("\n", 1)[1][:-3].strip()
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        raise Stop("invalid-python") from None
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            if any(a.name not in ALLOWED_IMPORTS for a in node.names):
+                raise Stop("unapproved-import")
+        if isinstance(node, ast.ImportFrom) and (node.level or node.module not in ALLOWED_IMPORTS):
+            raise Stop("unapproved-import")
+        if isinstance(node, ast.Name) and (node.id in FORBIDDEN or node.id.startswith("__")):
+            raise Stop("forbidden-name")
+        if isinstance(node, ast.Attribute) and node.attr.startswith("_"):
+            raise Stop("private-attribute")
+    return code + "\n"
+
+def qa(code, task_id, root=ROOT):
+    # No source repo, credentials, Docker socket or network inside the container.
+    if not re.fullmatch(r"IAI-[0-9]{3}", task_id):
+        raise Stop("invalid-task")
+    test = root / "acceptance" / (task_id + ".py")
+    with tempfile.TemporaryDirectory() as td:
+        folder = Path(td)
+        folder.chmod(0o755)
+        (folder / "candidate.py").write_text(code, encoding="utf-8")
+        (folder / "acceptance.py").write_bytes(test.read_bytes())
+        cmd = ["docker", "run", "--rm", "--network", "none", "--read-only",
+               "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+               "--pids-limit", "64", "--memory", "128m", "--cpus", "0.5",
+               "--user", "65534:65534", "--mount", f"type=bind,src={td},dst=/work,readonly",
+               "--workdir", "/work", "python:3.12-slim", "python", "-B", "acceptance.py"]
+        try:
+            result = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=45)
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+        return result.returncode == 0
+
+def run(root=ROOT, env=os.environ, transport=request, tester=qa):
+    state_path = root / "checkpoint.json"
+    state = json.loads(state_path.read_text())
+    backlog = json.loads((root / "backlog.json").read_text())
+    if not env.get("ATLAS_AI_LIVE") == "1":
+        return "disabled"
+    executed = 0
+    for task in backlog:
+        tid = task["id"]
+        if not re.fullmatch(r"IAI-[0-9]{3}", tid):
+            raise Stop("invalid-task")
+        if tid in state.get("accepted", {}):
+            continue
+        feedback = state.setdefault("feedback", {}).get(tid, "none")
+        for provider in PROVIDERS:
+            if executed >= MAX_RUN:
+                return "run-budget"
+            if not eligible(provider, state, env, now()):
+                continue
+            executed += 1
+            event = {"task": tid, "provider": provider, "at": now().isoformat()}
+            try:
+                model, raw = infer(provider, task, feedback, state, state_path, env, transport)
+                event["model"] = model
+                code = validate(raw)
+                if not tester(code, tid, root):
+                    raise Stop("candidate-failed-isolated-qa")
+                path = root / "candidates" / (tid + ".py.txt")
+                path.write_text(code, encoding="utf-8")
+                state.setdefault("accepted", {})[tid] = {"model": model, "provider": provider,
+                    "sha256": hashlib.sha256(code.encode()).hexdigest(), "qa": "isolated-pass"}
+                event["status"] = "candidate-pass"
+            except urllib.error.HTTPError as error:
+                # A limit or authentication failure opens a full rolling-day circuit.
+                state.setdefault("cooldown", {})[provider] = now().timestamp() + 86400
+                event["status"] = "http-" + str(error.code)
+            except (OSError, ValueError, KeyError, IndexError, TypeError, Stop) as error:
+                event["status"] = str(error) if isinstance(error, Stop) else type(error).__name__
+                if event["status"] != "candidate-failed-isolated-qa":
+                    state.setdefault("cooldown", {})[provider] = now().timestamp() + 86400
+            feedback = event["status"]
+            state["feedback"][tid] = feedback
+            state.setdefault("events", []).append(event)
+            state["events"] = state["events"][-100:]
+            save(state_path, state)
+            print(tid, provider, event["status"], flush=True)
+            if event["status"] == "candidate-pass":
+                break
+    return "batch-ended"
+
+if __name__ == "__main__":
+    if os.environ.get("GITHUB_REF") != "refs/heads/" + BRANCH or os.environ.get("GITHUB_REPOSITORY") != "babis96/Atlas-of-Power":
+        raise SystemExit("Ref/repository guard rejected execution")
+    print(run())

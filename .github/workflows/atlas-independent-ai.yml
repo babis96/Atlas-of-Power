@@ -1,0 +1,54 @@
+name: Atlas independent AI
+on:
+  push:
+    branches: [atlas-independent-ai-engine]
+    paths:
+      - 'atlas_independent_ai/**'
+      - '.github/workflows/atlas-independent-ai.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: atlas-independent-ai-engine
+  cancel-in-progress: false
+jobs:
+  batch:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.ref == 'refs/heads/atlas-independent-ai-engine' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Trusted worker tests
+        run: python3 -m unittest discover -s atlas_independent_ai -p 'test_engine.py' -v
+      - name: Prepare isolated QA
+        if: vars.ATLAS_AI_PAUSE != '1'
+        run: docker pull python:3.12-slim
+      - name: Generate and test candidates (public synthetic tasks only)
+        if: vars.ATLAS_AI_PAUSE != '1'
+        env:
+          ATLAS_AI_LIVE: '1'
+          ATLAS_OPENROUTER_KEY: ${{ secrets.ATLAS_OPENROUTER_KEY }}
+          ATLAS_GROQ_KEY: ${{ secrets.ATLAS_GROQ_KEY }}
+          ATLAS_ZAI_KEY: ${{ secrets.ATLAS_ZAI_KEY }}
+          ATLAS_GROQ_FREE_UNTIL: ${{ vars.ATLAS_GROQ_FREE_UNTIL }}
+          ATLAS_ZAI_FREE_UNTIL: ${{ vars.ATLAS_ZAI_FREE_UNTIL }}
+        run: python3 atlas_independent_ai/engine.py
+      - name: Commit only candidate receipts and checkpoint
+        if: vars.ATLAS_AI_PAUSE != '1'
+        env:
+          PUSH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/atlas-independent-ai-engine
+          test "$GITHUB_REPOSITORY" = babis96/Atlas-of-Power
+          git add -- atlas_independent_ai/checkpoint.json atlas_independent_ai/candidates/
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "Atlas Independent AI"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "IAI: checkpoint isolated candidate batch"
+          # Fast-forward only; a competing writer causes failure, never overwrite.
+          auth=$(printf 'x-access-token:%s' "$PUSH_TOKEN" | base64 -w0)
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin HEAD:refs/heads/atlas-independent-ai-engine
