@@ -21,7 +21,8 @@ PROVIDERS = {
     "zai": ("https://api.z.ai/api/paas/v4", "ATLAS_ZAI_KEY", 3),
     "local": ("http://127.0.0.1:17991/v1", None, 24),
 }
-FAMILIES = ("qwen/", "deepseek/", "minimax/", "z-ai/", "moonshotai/", "mistralai/", "google/")
+FAMILIES = ("qwen/", "deepseek/", "minimax/", "z-ai/", "moonshotai/", "mistralai/", "google/", "meta-llama/", "nvidia/", "allenai/",
+            "ibm-granite/", "nousresearch/", "arcee-ai/", "cohere/", "tiiuae/", "stepfun/")
 MAX_SOURCE = 12000
 MAX_RUN = 3
 MAX_OUTPUT_TOKENS = 4096
@@ -122,7 +123,9 @@ def infer(name, task, feedback, state, state_path, env=os.environ, transport=req
         if not options:
             raise Stop("all-free-models-repeatedly-truncated")
         from model_router import rank_models
-        model = rank_models(options, state)[0]
+        ranked = rank_models(options, state)
+        prior_model = state.get("repairs", {}).get(task["id"], {}).get("model")
+        model = next((candidate for candidate in ranked if candidate != prior_model), ranked[0])
     else:
         model = {"groq": "qwen/qwen3.8-27b", "zai": "glm-4.5-flash",
                  "local": {"3b":"qwen2.5-coder-3b-instruct-q4_k_m","7b":"qwen2.5-coder-7b-instruct-q4_k_m","deepseek":"deepseek-coder-1.3b-instruct-q4_k_m","granite":"granite-3.3-2b-instruct-q4_k_m"}[env.get("ATLAS_LOCAL_MODEL", "7b")]}[name]
@@ -266,7 +269,10 @@ def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
             try:
                 prompt_feedback = feedback
                 prior = state.get("repairs", {}).get(tid)
-                if provider == "local" and prior:
+                if prior:
+                    event["role"] = "repair"
+                    if prior.get("model"):
+                        event["previous_model"] = prior["model"]
                     prompt_feedback += ("\nRepair the previous implementation. Failed or errored checks: "
                                         + ", ".join(prior["checks"]) + "\nPrevious source:\n" + prior["source"])
                 model, raw = infer(provider, task, prompt_feedback, state, state_path, env, transport)
@@ -288,8 +294,7 @@ def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
                 event["status"] = str(error) if isinstance(error, Stop) else type(error).__name__
                 if isinstance(error, AcceptanceFailure):
                     event["failed_checks"] = error.checks
-                    if provider == "local":
-                        state.setdefault("repairs", {})[tid] = {"checks": error.checks, "source": code[:3000]}
+                    state.setdefault("repairs", {})[tid] = {"checks": error.checks, "source": code[:3000], "model": model}
                 if isinstance(error, Stop) and error.model:
                     event["model"] = error.model
                 # A length stop or rejected candidate is a generation failure,
