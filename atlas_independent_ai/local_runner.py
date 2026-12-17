@@ -21,7 +21,8 @@ def main():
     if os.environ.get("GITHUB_REF") != "refs/heads/" + BRANCH or os.environ.get("GITHUB_REPOSITORY") != "babis96/Atlas-of-Power":
         raise SystemExit("ref/repository rejected")
     if not has_pending():
-        print("No pending tasks")
+        from productivity import report
+        print(json.dumps(report(), sort_keys=True))
         return
     directory = Path(sys.argv[1]).resolve()
     server = directory / "llama-server"
