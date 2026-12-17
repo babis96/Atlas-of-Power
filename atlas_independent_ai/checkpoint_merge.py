@@ -13,6 +13,9 @@ def merge(a,b):
             out[k]=v
         elif k in ("events","migrations","benchmarks"):
             out[k]=union(out[k],v)
+        elif k=="event_ledger":
+            from event_ledger import merge_ledgers
+            out[k]=merge_ledgers(out[k],v)
         elif k=="calls":
             out[k]={p:sorted(set(out[k].get(p,[])+v.get(p,[]))) for p in out[k].keys()|v.keys()}
         elif k=="accepted":

@@ -306,6 +306,9 @@ def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
             state["feedback"][tid] = feedback
             from model_router import record_model
             record_model(state, event)
+            from event_ledger import migrate, append_event
+            migrate(state)
+            append_event(state,event)
             state.setdefault("events", []).append(event)
             state["events"] = state["events"][-100:]
             save(state_path, state)
