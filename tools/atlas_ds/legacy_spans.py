@@ -72,7 +72,26 @@ def locate(raw, excerpt, key):
     return status, original
 
 
-def audit(folder, output):
+def structured_pointers(payload, field, excerpt):
+    record = json.loads(payload)
+    if not isinstance(record, dict) or field not in record:
+        return []
+    value = record[field]
+    root = '/' + field.replace('~', '~0').replace('/', '~1')
+    items = enumerate(value[:20]) if isinstance(value, list) else [(None, value)]
+    pointers = []
+    for index, item in items:
+        path = root if index is None else f'{root}/{index}'
+        if isinstance(item, dict):
+            member = 'label' if isinstance(item.get('label'), str) and item['label'].strip() else 'name'
+            item = item.get(member)
+            path += '/' + member
+        if isinstance(item, str) and item.strip() == excerpt:
+            pointers.append(path)
+    return pointers
+
+
+def audit(folder, output, channel='text'):
     inventory = json.loads((folder / 'precheck.json').read_bytes())['databases']
     def provider(table):
         name, = [name for name, db in inventory.items() if table in db['tables']]
@@ -86,17 +105,33 @@ def audit(folder, output):
     with closing(sqlite3.connect(mentions, uri=True)) as db:
         db.execute('ATTACH ? AS catalog', (records,))
         rows = db.execute("""SELECT h.pk,h.name_key,h.kind_hint,h.field,h.excerpt,
-            d.collection,r.source_id,r.collection,r.label,r.detail
+            d.collection,r.source_id,r.collection,r.label,r.detail,
+            CASE WHEN h.channel='explicit' THEN r.payload END
             FROM mention_hit h JOIN document_ref d ON d.pk=h.pk
             LEFT JOIN catalog.records r ON r.pk=h.pk AND r.label=d.label
             AND r.kind=d.kind AND r.source=d.source AND r.year IS d.year
-            WHERE h.channel='text' ORDER BY h.pk,h.name_key,h.field,h.kind_hint""")
-        for pk, key, kind, field, excerpt, collection, sid, actual, label, detail in rows:
+            WHERE h.channel=? ORDER BY h.pk,h.name_key,h.field,h.kind_hint""", (channel,))
+        for pk, key, kind, field, excerpt, collection, sid, actual, label, detail, payload in rows:
             raw = {'label': label, 'detail': detail}.get(field)
             row = dict(pk=pk, name_key=key, kind_hint=kind, field=field, collection=collection,
                        mentions_sha256=mentions_sha, records_sha256=records_sha)
             status, spans = ('source_unverified', [])
-            if collection == actual and isinstance(raw, str):
+            if channel == 'explicit' and collection == actual and isinstance(payload, str):
+                try:
+                    pointers = structured_pointers(payload, field, excerpt)
+                except ValueError:
+                    status = 'invalid_json'
+                else:
+                    status = 'field_value_unmatched'
+                    if pointers:
+                        row.update(source_id=sid, payload_sha256=hashlib.sha256(payload.encode()).hexdigest())
+                        if len(pointers) == 1:
+                            status = 'exact_pointer'
+                            row['pointer'] = pointers[0]
+                        else:
+                            status = 'multiple_pointers'
+                            row['candidate_pointers'] = pointers
+            elif channel == 'text' and collection == actual and isinstance(raw, str):
                 status, spans = locate(raw, excerpt, key)
             if spans:
                 row.update(source_id=sid, field_sha256=hashlib.sha256(raw.encode()).hexdigest())
@@ -106,7 +141,7 @@ def audit(folder, output):
                     row['candidate_spans'] = [dict(start_char=a, end_char=b) for a,b in spans]
             counts[status] += 1
             output.write(json.dumps(dict(row, status=status), ensure_ascii=False) + '\n')
-        expected = db.execute("SELECT count(*) FROM mention_hit WHERE channel='text'").fetchone()[0]
+        expected = db.execute("SELECT count(*) FROM mention_hit WHERE channel=?", (channel,)).fetchone()[0]
         if sum(counts.values()) != expected:
             raise ValueError('Unreconciled legacy hit count')
     return counts
@@ -115,13 +150,16 @@ def audit(folder, output):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('folder', type=Path)
-    folder = parser.parse_args().folder
+    parser.add_argument('--channel', choices=['text', 'explicit'], default='text')
+    args = parser.parse_args()
+    folder = args.folder
     with tempfile.NamedTemporaryFile(mode='w', encoding='utf8', dir=folder, delete=False) as out:
         temporary = Path(out.name)
     try:
         with temporary.open('w', encoding='utf8') as out:
-            counts = audit(folder, out)
-        os.replace(temporary, folder / 'legacy-record-spans.jsonl')
+            counts = audit(folder, out, args.channel)
+        name = 'legacy-record-spans.jsonl' if args.channel == 'text' else 'legacy-record-pointers.jsonl'
+        os.replace(temporary, folder / name)
         print(dict(counts))
     finally:
         temporary.unlink(missing_ok=True)
