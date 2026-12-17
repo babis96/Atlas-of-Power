@@ -2,7 +2,10 @@
   "accepted": {},
   "calls": {
     "kilo": [
-      1797518343.584819
+      1797518343.584819,
+      1797518641.106735,
+      1797518721.149187,
+      1797518792.77656
     ]
   },
   "cooldown": {},
@@ -12,15 +15,38 @@
       "provider": "kilo",
       "status": "unfinished-response",
       "task": "IAI-001"
+    },
+    {
+      "at": "2026-12-17T14:44:00.808123+00:00",
+      "model": "z-ai/glm-5.3:free",
+      "provider": "kilo",
+      "status": "finish-length",
+      "task": "IAI-001"
+    },
+    {
+      "at": "2026-12-17T14:45:20.811842+00:00",
+      "model": "z-ai/glm-5.3:free",
+      "provider": "kilo",
+      "status": "finish-length",
+      "task": "IAI-002"
+    },
+    {
+      "at": "2026-12-17T14:46:32.416619+00:00",
+      "model": "z-ai/glm-5.3:free",
+      "provider": "kilo",
+      "status": "finish-length",
+      "task": "IAI-003"
     }
   ],
   "feedback": {
-    "IAI-001": "unfinished-response"
+    "IAI-001": "finish-length",
+    "IAI-002": "finish-length",
+    "IAI-003": "finish-length"
   },
   "migrations": [
     {
-      "id": "IAI-0002",
       "action": "remove internal blanket cooldown for incomplete HTTP-success response; retain request reservation; no HTTP rate-limit signal recorded",
+      "id": "IAI-0002",
       "previous_cooldown": 1797604777.704819
     }
   ]
