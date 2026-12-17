@@ -241,6 +241,12 @@ def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
     if not env.get("ATLAS_AI_LIVE") == "1":
         return "disabled"
     executed = 0
+    # Fair selection: try least-attempted pending tasks first, retaining stable order.
+    attempts = {}
+    for event in state.get("events", []):
+        tid = event.get("task")
+        attempts[tid] = attempts.get(tid, 0) + 1
+    backlog = sorted(backlog, key=lambda task: attempts.get(task["id"], 0))
     for task in backlog:
         tid = task["id"]
         if not re.fullmatch(r"IAI-[0-9]{3}", tid):
