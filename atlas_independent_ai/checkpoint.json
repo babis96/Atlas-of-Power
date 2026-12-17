@@ -7,6 +7,38 @@
       "sha256": "6aac1545955ef84186c43aa27bee64814901895d059190dad013fb6d3f39431d"
     }
   },
+  "benchmarks": [
+    {
+      "at": "2026-12-17T17:28:02.930884+00:00",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "pass": true,
+      "seconds": 3.553,
+      "suite": "atlas-fixed-v1",
+      "task": "arithmetic",
+      "tokens": 4,
+      "tokens_per_second": 6.955150868814263
+    },
+    {
+      "at": "2026-12-17T17:28:06.509430+00:00",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "pass": true,
+      "seconds": 2.909,
+      "suite": "atlas-fixed-v1",
+      "task": "interval",
+      "tokens": 2,
+      "tokens_per_second": 7.192330099182231
+    },
+    {
+      "at": "2026-12-17T17:28:09.419367+00:00",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "pass": false,
+      "seconds": 4.257,
+      "suite": "atlas-fixed-v1",
+      "task": "dedup",
+      "tokens": 14,
+      "tokens_per_second": 6.07182123810974
+    }
+  ],
   "calls": {
     "kilo": [
       1797518343.584819,
@@ -20,7 +52,13 @@
       1797518963.809473,
       1797519089.802114,
       1797519122.839851,
-      1797519142.907796
+      1797519142.907796,
+      1797528482.930884,
+      1797528486.50943,
+      1797528489.419367,
+      1797528493.67812,
+      1797528540.011726,
+      1797528563.058799
     ]
   },
   "cooldown": {
@@ -101,12 +139,45 @@
       "provider": "local",
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-003"
+    },
+    {
+      "at": "2026-12-17T17:28:13.678107+00:00",
+      "failed_checks": [
+        "Tests.test_invalid"
+      ],
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "provider": "local",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-004"
+    },
+    {
+      "at": "2026-12-17T17:29:00.011673+00:00",
+      "failed_checks": [
+        "Tests.test_contract"
+      ],
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "provider": "local",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-005"
+    },
+    {
+      "at": "2026-12-17T17:29:23.058786+00:00",
+      "failed_checks": [
+        "Tests.test_contract"
+      ],
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "provider": "local",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-006"
     }
   ],
   "feedback": {
     "IAI-001": "candidate-pass",
     "IAI-002": "candidate-failed-isolated-qa",
-    "IAI-003": "candidate-failed-isolated-qa"
+    "IAI-003": "candidate-failed-isolated-qa",
+    "IAI-004": "candidate-failed-isolated-qa",
+    "IAI-005": "candidate-failed-isolated-qa",
+    "IAI-006": "candidate-failed-isolated-qa"
   },
   "migrations": [
     {
@@ -114,5 +185,34 @@
       "id": "IAI-0002",
       "previous_cooldown": 1797604777.704819
     }
-  ]
+  ],
+  "model_stats": {
+    "qwen2.5-coder-7b-instruct-q4_k_m": {
+      "attempts": 3,
+      "passed": 0,
+      "statuses": {
+        "candidate-failed-isolated-qa": 3
+      }
+    }
+  },
+  "repairs": {
+    "IAI-004": {
+      "checks": [
+        "Tests.test_invalid"
+      ],
+      "source": "def overlaps(a_start, a_end, b_start, b_end):\n    if not all(isinstance(i, int) for i in [a_start, a_end, b_start, b_end]):\n        raise ValueError(\"All inputs must be integers\")\n    if not (a_start <= a_end and b_start <= b_end):\n        raise ValueError(\"Start must be less than or equal to end\")\n    return a_start <= b_end and b_start <= a_end\n"
+    },
+    "IAI-005": {
+      "checks": [
+        "Tests.test_contract"
+      ],
+      "source": "def unique_ordered(values):\n    if not all(isinstance(v, str) for v in values):\n        raise ValueError(\"All elements must be strings\")\n    seen = set()\n    result = []\n    for v in values:\n        if v not in seen:\n            seen.add(v)\n            result.append(v)\n    return result\n"
+    },
+    "IAI-006": {
+      "checks": [
+        "Tests.test_contract"
+      ],
+      "source": "def year_bucket(year):\n    if not isinstance(year, int) or year < 1 or year > 9999:\n        raise ValueError\n    return (year // 10) * 10\n"
+    }
+  }
 }
