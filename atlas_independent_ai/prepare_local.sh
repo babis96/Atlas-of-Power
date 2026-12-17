@@ -20,8 +20,10 @@ fi
 case "$ATLAS_LOCAL_MODEL" in
   3b|deepseek|granite)
     if python3 atlas_independent_ai/model_artifacts.py "$work/model.gguf" "$ATLAS_LOCAL_MODEL"; then
-      ATLAS_LOCAL_MODEL="$ATLAS_LOCAL_MODEL" python3 atlas_independent_ai/local_runner.py "$(dirname "$server")" "$work/model.gguf"
-      exit 0
+      if ATLAS_LOCAL_MODEL="$ATLAS_LOCAL_MODEL" python3 atlas_independent_ai/local_runner.py "$(dirname "$server")" "$work/model.gguf"; then
+        exit 0
+      fi
+      echo "Local runtime failed for $ATLAS_LOCAL_MODEL" >&2
     fi
     echo "Artifact verification/download failed for $ATLAS_LOCAL_MODEL; falling back to pinned 7B" >&2
     ATLAS_LOCAL_MODEL=7b ;;
