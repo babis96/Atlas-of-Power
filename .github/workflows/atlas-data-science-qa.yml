@@ -1,0 +1,17 @@
+name: Atlas Data Science QA
+on:
+  push:
+    branches: [atlas-data-science-engine]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.ref == 'refs/heads/atlas-data-science-engine' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s research/atlas-data-science -p 'test_*.py' -v
