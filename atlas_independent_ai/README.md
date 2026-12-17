@@ -155,3 +155,15 @@ unchanged. The local model receives the synthetic acceptance fixtures, and
 a single Markdown code fence may be extracted by the parser before AST checks.
 The longer local HTTP timeout and context allow the larger model to finish.
 Source: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF
+
+### Reviewed pilot integration
+The reviewed IAI-001 candidate, SHA256 6aac1545955ef84186c43aa27bee64814901895d059190dad013fb6d3f39431d,
+is preserved byte-for-byte in name_normalization.py. Run
+`python atlas_independent_ai/search_institutions.py "ΕΘΝΙΚΗ ΤΡΑΠΕΖΑ"`
+from repository root for read-only exact normalized-name lookup in the existing
+institutional milestones collection. Each match retains its distinct record ID,
+verbatim name and source references. Names are search keys, not identity assertions.
+Repair diagnostics rerun up to six trusted test selectors after a candidate failure.
+For local generation only, a bounded copy of the rejected source and failed selectors
+is retained in checkpoint.json for the next eligible attempt. Existing rolling
+budgets remain authoritative.
