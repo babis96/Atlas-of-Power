@@ -19,6 +19,8 @@ class BackupTest(unittest.TestCase):
                 result = inspect(live,root/'backup.sqlite')
                 self.assertTrue(result['restored'])
                 self.assertTrue(result['wal_present'])
+                self.assertEqual(result['write_probe'], 'SQLITE_READONLY')
+                self.assertEqual(writer.execute("SELECT count(*) FROM sqlite_schema WHERE name LIKE 'atlas_precheck_%'").fetchone()[0], 0)
                 self.assertEqual(next(iter(result['tables'].values()))['rows'],1)
                 self.assertEqual(writer.execute('SELECT total_changes()').fetchone()[0],1)
             finally:

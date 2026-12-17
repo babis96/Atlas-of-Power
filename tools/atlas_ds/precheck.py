@@ -1,6 +1,7 @@
 """Read-only inventory and independently restorable SQLite backups of an Atlas installation."""
 from contextlib import closing
 import argparse
+import ctypes
 import hashlib
 import json
 import os
@@ -10,6 +11,26 @@ import shutil
 import sqlite3
 import sys
 import time
+
+
+def physical_memory():
+    if os.name == 'nt':
+        class MemoryStatus(ctypes.Structure):
+            _fields_ = [('length', ctypes.c_uint32), ('load', ctypes.c_uint32)] + [
+                (name, ctypes.c_uint64) for name in
+                ('total', 'available', 'page_total', 'page_available',
+                 'virtual_total', 'virtual_available', 'extended_available')]
+
+        status = MemoryStatus()
+        status.length = ctypes.sizeof(status)
+        query = ctypes.WinDLL('kernel32', use_last_error=True).GlobalMemoryStatusEx
+        query.argtypes = [ctypes.POINTER(MemoryStatus)]
+        query.restype = ctypes.c_int
+        if not query(ctypes.byref(status)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        return {'total_bytes': status.total, 'available_bytes': status.available}
+    page_size = os.sysconf('SC_PAGE_SIZE')
+    return {'total_bytes': page_size * os.sysconf('SC_PHYS_PAGES')}
 
 
 def digest(path):
@@ -45,6 +66,18 @@ def inspect(source, destination):
         src.execute('PRAGMA query_only=ON')
         src.execute('BEGIN')
         src.execute('SELECT count(*) FROM sqlite_master').fetchone()
+        # A savepoint also protects the source if the connection guard regresses.
+        src.execute('SAVEPOINT readonly_probe')
+        try:
+            src.execute('CREATE TABLE main."atlas_precheck_' + os.urandom(16).hex() + '" (id INTEGER)')
+        except sqlite3.OperationalError as exc:
+            if exc.sqlite_errorcode != sqlite3.SQLITE_READONLY:
+                raise
+        else:
+            raise RuntimeError('Source connection accepted a schema write')
+        finally:
+            src.execute('ROLLBACK TO readonly_probe')
+            src.execute('RELEASE readonly_probe')
         with closing(sqlite3.connect(destination)) as backup:
             src.backup(backup,pages=1024)
         expected = inventory(src)
@@ -60,7 +93,7 @@ def inspect(source, destination):
         db.close()
     restore.unlink()
     return dict(**expected,backup_sha256=digest(destination),wal_present=Path(str(source)+'-wal').exists(),
-                source_mode='ro',restored=True)
+                source_mode='ro',write_probe='SQLITE_READONLY',restored=True)
 
 
 def run(root,output):
@@ -82,6 +115,7 @@ def run(root,output):
         tmp.write_text(json.dumps(report,ensure_ascii=False),encoding='utf8')
         os.replace(tmp,receipt)
     try:
+        report['physical_memory'] = physical_memory()
         if report['free_bytes']<sum(sizes)+max(sizes)+512*1024**2:
             raise OSError('Insufficient space for backup and staging restore')
         with closing(sqlite3.connect(':memory:')) as db:
