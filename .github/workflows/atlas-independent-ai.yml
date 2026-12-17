@@ -21,7 +21,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Trusted worker tests
-        run: python3 -m unittest discover -s atlas_independent_ai -p 'test_engine.py' -v
+        run: python3 -m unittest discover -s atlas_independent_ai -p 'test_*.py' -v
       - name: Prepare isolated QA
         if: vars.ATLAS_AI_PAUSE != '1'
         run: docker pull python:3.12-slim

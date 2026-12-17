@@ -16,3 +16,12 @@ if not qa(validate(good), "IAI-001"):
 if qa(validate(bad), "IAI-001"):
     raise SystemExit("sandbox accepted a known-bad fixture")
 print("Docker QA smoke: positive and negative controls passed")
+
+from engine import diagnose, AcceptanceFailure
+try:
+    diagnose(validate(bad), "IAI-001")
+except AcceptanceFailure as error:
+    assert "Acceptance.test_greek" in error.checks
+    print("Docker diagnostic identified failing test_greek")
+else:
+    raise RuntimeError("known-bad candidate passed diagnostic QA")

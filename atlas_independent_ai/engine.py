@@ -187,7 +187,7 @@ def validate(code):
             raise Stop("private-attribute")
     return code + "\n"
 
-def qa(code, task_id, root=ROOT):
+def qa(code, task_id, root=ROOT, method=None):
     # No source repo, credentials, Docker socket or network inside the container.
     if not re.fullmatch(r"IAI-[0-9]{3}", task_id):
         raise Stop("invalid-task")
@@ -203,6 +203,8 @@ def qa(code, task_id, root=ROOT):
                "--pids-limit", "64", "--memory", "128m", "--cpus", "0.5",
                "--user", "65534:65534", "--mount", f"type=bind,src={td},dst=/work,readonly",
                "--workdir", "/work", "python:3.12-slim", "python", "-B", "acceptance.py"]
+        if method is not None:
+            cmd.append(method)
         try:
             result = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=45)
         except subprocess.TimeoutExpired:
@@ -216,7 +218,23 @@ def qa(code, task_id, root=ROOT):
             return False
         return result.returncode == 0
 
-def run(root=ROOT, env=os.environ, transport=request, tester=qa):
+class AcceptanceFailure(Stop):
+    def __init__(self, checks):
+        super().__init__("candidate-failed-isolated-qa")
+        self.checks = checks
+
+def diagnose(code, task_id, root=ROOT):
+    if qa(code, task_id, root):
+        return True
+    # Derive selectors exclusively from trusted tests, never candidate output.
+    source = (root / "acceptance" / (task_id + ".py")).read_text()
+    checks = [f"{cls.name}.{method.name}" for cls in ast.parse(source).body
+              if isinstance(cls, ast.ClassDef) for method in cls.body
+              if isinstance(method, ast.FunctionDef) and method.name.startswith("test_")]
+    failed = [check for check in checks[:6] if not qa(code, task_id, root, method=check)]
+    raise AcceptanceFailure(failed)
+
+def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
     state_path = root / "checkpoint.json"
     state = json.loads(state_path.read_text())
     backlog = json.loads((root / "backlog.json").read_text())
@@ -238,7 +256,12 @@ def run(root=ROOT, env=os.environ, transport=request, tester=qa):
             executed += 1
             event = {"task": tid, "provider": provider, "at": now().isoformat()}
             try:
-                model, raw = infer(provider, task, feedback, state, state_path, env, transport)
+                prompt_feedback = feedback
+                prior = state.get("repairs", {}).get(tid)
+                if provider == "local" and prior:
+                    prompt_feedback += ("\nRepair the previous implementation. Failed or errored checks: "
+                                        + ", ".join(prior["checks"]) + "\nPrevious source:\n" + prior["source"])
+                model, raw = infer(provider, task, prompt_feedback, state, state_path, env, transport)
                 event["model"] = model
                 code = validate(raw)
                 if not tester(code, tid, root):
@@ -247,6 +270,7 @@ def run(root=ROOT, env=os.environ, transport=request, tester=qa):
                 path.write_text(code, encoding="utf-8")
                 state.setdefault("accepted", {})[tid] = {"model": model, "provider": provider,
                     "sha256": hashlib.sha256(code.encode()).hexdigest(), "qa": "isolated-pass"}
+                state.get("repairs", {}).pop(tid, None)
                 event["status"] = "candidate-pass"
             except urllib.error.HTTPError as error:
                 # A limit or authentication failure opens a full rolling-day circuit.
@@ -254,6 +278,10 @@ def run(root=ROOT, env=os.environ, transport=request, tester=qa):
                 event["status"] = "http-" + str(error.code)
             except (OSError, ValueError, KeyError, IndexError, TypeError, Stop) as error:
                 event["status"] = str(error) if isinstance(error, Stop) else type(error).__name__
+                if isinstance(error, AcceptanceFailure):
+                    event["failed_checks"] = error.checks
+                    if provider == "local":
+                        state.setdefault("repairs", {})[tid] = {"checks": error.checks, "source": code[:3000]}
                 if isinstance(error, Stop) and error.model:
                     event["model"] = error.model
                 # A length stop or rejected candidate is a generation failure,
