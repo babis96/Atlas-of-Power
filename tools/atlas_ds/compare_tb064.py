@@ -3,11 +3,28 @@ import argparse
 from contextlib import closing
 import hashlib
 import json
+import re
 from pathlib import Path
 import sqlite3
 import zipfile
 
 PIN='6c34cd28f79173c6bb27047324e6386db3265942255af04e42fee160708541a2'
+
+
+def definition_status(expected, actual):
+    if actual is None:
+        return 'missing'
+    if actual == expected:
+        return 'identical'
+    # Ignore layout only at unambiguous DDL delimiters. Preserve quoted
+    # defaults/identifiers verbatim and defer comments to manual review.
+    pattern = r"""'(?:''|[^'])*'|"(?:""|[^"])*"|`(?:``|[^`])*`|\[[^\]]*\]|[ \r\n\t]*([(),])[ \r\n\t]*"""
+    def layout(sql):
+        return re.sub(pattern, lambda m: m.group(1) or m.group(), sql)
+    if all('--' not in sql and '/*' not in sql for sql in (expected, actual)):
+        if layout(expected) == layout(actual):
+            return 'layout_only'
+    return 'requires_review'
 
 
 def compare(archive,folder):
@@ -27,7 +44,7 @@ def compare(archive,folder):
         reference.executescript(sql)
         for kind,name,ddl in reference.execute("SELECT type,name,sql FROM sqlite_schema WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%'"):
             actual=runtime_ddl.get((kind,name))
-            objects[name]={'kind':kind,'definition':'missing' if actual is None else 'identical' if actual==ddl else 'requires_review'}
+            objects[name]={'kind':kind,'definition':definition_status(ddl, actual)}
             if kind=='table':
                 actual_cols={col[1]:col for col in db['tables'].get(name,{}).get('columns',[])}
                 for col in reference.execute('SELECT * FROM pragma_table_xinfo(?)',(name,)):
