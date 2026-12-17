@@ -14,8 +14,19 @@ tar -xzf "$work/runtime.tar.gz" -C "$work/runtime"
 server=$(find -L "$work/runtime" -name llama-server -type f -print -quit)
 test -n "$server"
 if test -z "${ATLAS_LOCAL_MODEL:-}"; then
-  variants=(3b 7b deepseek granite)
-  ATLAS_LOCAL_MODEL=${variants[$(( $(date -u +%s) / 10800 % 4 ))]}
+  ATLAS_LOCAL_MODEL=$(python3 - <<'PY'
+import json
+from pathlib import Path
+state=json.loads(Path("atlas_independent_ai/checkpoint.json").read_text())
+models={"3b":"qwen2.5-coder-3b-instruct-q4_k_m","deepseek":"deepseek-coder-1.3b-instruct-q4_k_m","granite":"granite-3.3-2b-instruct-q4_k_m","7b":"qwen2.5-coder-7b-instruct-q4_k_m"}
+counts={v:sum(r.get("model")==m for r in state.get("benchmarks",[])) for v,m in models.items()}
+import time
+order=list(models)
+offset=int(time.time())//10800%len(order)
+order=order[offset:]+order[:offset]
+print(min(order,key=lambda v:counts[v]))
+PY
+  )
 fi
 case "$ATLAS_LOCAL_MODEL" in
   3b|deepseek|granite)
