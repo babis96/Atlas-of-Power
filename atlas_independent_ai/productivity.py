@@ -12,7 +12,15 @@ def report(root=ROOT, instant=None):
     pending = [t["id"] for t in tasks if t["id"] not in accepted]
     events = state.get("events", [])
     local_ready = eligible("local", state, {"ATLAS_LOCAL_ONLY": "1"}, instant)
+    from datetime import datetime, timezone
+    rolling = sorted(t for t in state.get("calls", {}).get("local", []) if 0 <= instant.timestamp()-t < 86400)
+    ledger = state.get("event_ledger", {})
+    benchmarks = state.get("benchmarks", [])
     return {
+        "ledger_events": len(ledger),
+        "benchmark_counts": dict(Counter(r["model"] for r in benchmarks)),
+        "benchmark_passes": dict(Counter(r["model"] for r in benchmarks if r.get("pass"))),
+        "next_local_call_expiry_utc": datetime.fromtimestamp(rolling[0]+86400, timezone.utc).isoformat() if rolling else None,
         "tasks": len(tasks),
         "accepted": len(tasks) - len(pending),
         "pending": pending,
