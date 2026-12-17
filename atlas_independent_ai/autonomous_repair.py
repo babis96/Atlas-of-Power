@@ -11,7 +11,7 @@ COHORT = {"IAI-005", "IAI-006", "IAI-007", "IAI-014", "IAI-015"}
 
 
 def choices(state):
-    if any(r.get("provider") == "local" and r.get("repaired_from_model")
+    if any(r.get("provider") == "local" and r.get("qa") == "isolated-pass" and r.get("repaired_from_model")
            and r["model"] != r["repaired_from_model"] for tid, r in state.get("accepted", {}).items() if tid in COHORT):
         return []
     result = []
@@ -39,11 +39,15 @@ def available_models(state, author, instant):
     return rank_models([m for m in MODELS.values() if m != author and truncated[m] < 2], state)
 
 
+def rank_for_repairs(state, repairs, instant):
+    coverage = Counter()
+    for _, author in repairs:
+        coverage.update(available_models(state, author, instant))
+    return sorted(rank_models(coverage, state), key=lambda model: -coverage[model])
+
+
 if __name__ == "__main__":
     state = json.loads((ROOT / "checkpoint.json").read_text())
     repairs = choices(state)
-    if repairs:
-        author = repairs[0][1]
-        models = available_models(state, author, datetime.now(timezone.utc))
-        for model in models:
-            print(next(k for k, v in MODELS.items() if v == model))
+    for model in rank_for_repairs(state, repairs, datetime.now(timezone.utc)):
+        print(next(k for k, v in MODELS.items() if v == model))

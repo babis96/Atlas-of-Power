@@ -13,11 +13,26 @@ mkdir "$work/runtime"
 tar -xzf "$work/runtime.tar.gz" -C "$work/runtime"
 server=$(find -L "$work/runtime" -name llama-server -type f -print -quit)
 test -n "$server"
+prepare_7b() {
+  model_base='https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF/resolve/main'
+  prefix=qwen2.5-coder-7b-instruct-q4_k_m
+  part1="$prefix-00001-of-00002.gguf"
+  part2="$prefix-00002-of-00002.gguf"
+  curl --fail --location --silent --show-error --max-time 300 "$model_base/$part1" --output "$work/$part1" || return 1
+  printf '%s  %s\n' '89f120544682078148c5a86117de9af3a65c339111262f2d3ff01d80d48b14be' "$work/$part1" | sha256sum --check || return 1
+  curl --fail --location --silent --show-error --max-time 180 "$model_base/$part2" --output "$work/$part2" || return 1
+  printf '%s  %s\n' '0183b3c850cfa96c31082c3af0123115300d3f62798c4448fa8f57bd0eac05e0' "$work/$part2" | sha256sum --check || return 1
+}
 if test "${ATLAS_HANDOFF:-}" = 1; then
   for variant in $(python3 atlas_independent_ai/autonomous_repair.py); do
-    if test "$variant" = 7b; then continue; fi
-    if python3 atlas_independent_ai/model_artifacts.py "$work/model.gguf" "$variant"; then
-      if ATLAS_LOCAL_MODEL="$variant" python3 atlas_independent_ai/local_runner.py "$(dirname "$server")" "$work/model.gguf"; then
+    artifact="$work/model.gguf"
+    if test "$variant" = 7b; then
+      prepare_7b || continue
+      artifact="$work/$part1"
+    else
+      python3 atlas_independent_ai/model_artifacts.py "$artifact" "$variant" || continue
+    fi
+    if ATLAS_LOCAL_MODEL="$variant" python3 atlas_independent_ai/local_runner.py "$(dirname "$server")" "$artifact"; then
         exit 0
       else
         status=$?
@@ -26,7 +41,6 @@ if test "${ATLAS_HANDOFF:-}" = 1; then
           74) continue ;;  # No inference call was reserved before startup failed.
           *) exit "$status" ;;
         esac
-      fi
     fi
   done
   exit 1
@@ -59,12 +73,5 @@ case "$ATLAS_LOCAL_MODEL" in
   7b) ;;
   *) exit 2 ;;
 esac
-model_base='https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF/resolve/main'
-prefix=qwen2.5-coder-7b-instruct-q4_k_m
-part1="$prefix-00001-of-00002.gguf"
-part2="$prefix-00002-of-00002.gguf"
-curl --fail --location --silent --show-error --max-time 300 "$model_base/$part1" --output "$work/$part1"
-printf '%s  %s\n' '89f120544682078148c5a86117de9af3a65c339111262f2d3ff01d80d48b14be' "$work/$part1" | sha256sum --check
-curl --fail --location --silent --show-error --max-time 180 "$model_base/$part2" --output "$work/$part2"
-printf '%s  %s\n' '0183b3c850cfa96c31082c3af0123115300d3f62798c4448fa8f57bd0eac05e0' "$work/$part2" | sha256sum --check
+prepare_7b
 ATLAS_LOCAL_MODEL=7b python3 atlas_independent_ai/local_runner.py "$(dirname "$server")" "$work/$part1"
