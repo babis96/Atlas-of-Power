@@ -5,7 +5,8 @@ from engine import ROOT, eligible, now
 
 def report(root=ROOT, instant=None):
     instant = instant or now()
-    tasks = json.loads((root / "backlog.json").read_text())
+    from backlog_registry import reconcile
+    tasks = reconcile(root, json.loads((root / "backlog.json").read_text()))
     state = json.loads((root / "checkpoint.json").read_text())
     accepted = state.get("accepted", {})
     pending = [t["id"] for t in tasks if t["id"] not in accepted]
