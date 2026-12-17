@@ -20,6 +20,8 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          ref: atlas-independent-ai-engine
+          fetch-depth: 0
       - name: Trusted worker tests
         run: python3 -m unittest discover -s atlas_independent_ai -p 'test_*.py' -v
       - name: Prepare isolated QA
@@ -45,7 +47,7 @@ jobs:
           if python3 -c 'import sys; sys.path.insert(0,"atlas_independent_ai"); from local_runner import has_pending; sys.exit(0 if has_pending() else 1)'; then
             bash atlas_independent_ai/prepare_local.sh
           else
-            echo "All candidates already passed"
+            echo "No eligible local work"
           fi
       - name: Commit only candidate receipts and checkpoint
         if: vars.ATLAS_AI_PAUSE != '1'
@@ -61,6 +63,11 @@ jobs:
           git config user.name "Atlas Independent AI"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "IAI: checkpoint isolated candidate batch"
-          # Fast-forward only; a competing writer causes failure, never overwrite.
+          # Rebase unpublished receipts only; conflicting checkpoint edits fail closed.
           auth=$(printf 'x-access-token:%s' "$PUSH_TOKEN" | base64 -w0)
-          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin HEAD:refs/heads/atlas-independent-ai-engine
+          for attempt in 1 2 3; do
+            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" fetch origin refs/heads/atlas-independent-ai-engine
+            git rebase FETCH_HEAD || { git rebase --abort; exit 1; }
+            if git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin HEAD:refs/heads/atlas-independent-ai-engine; then exit 0; fi
+          done
+          exit 1
