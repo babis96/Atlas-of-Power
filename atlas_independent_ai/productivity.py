@@ -1,0 +1,26 @@
+"""Read-only operational metrics; no inference or credential access."""
+import json
+from collections import Counter
+from engine import ROOT, eligible, now
+
+def report(root=ROOT, instant=None):
+    instant = instant or now()
+    tasks = json.loads((root / "backlog.json").read_text())
+    state = json.loads((root / "checkpoint.json").read_text())
+    accepted = state.get("accepted", {})
+    pending = [t["id"] for t in tasks if t["id"] not in accepted]
+    events = state.get("events", [])
+    local_ready = eligible("local", state, {"ATLAS_LOCAL_ONLY": "1"}, instant)
+    return {
+        "tasks": len(tasks),
+        "accepted": len(tasks) - len(pending),
+        "pending": pending,
+        "local_ready": local_ready,
+        "local_status": "complete" if not pending else ("ready" if local_ready else "budget-or-cooldown"),
+        "retained_events": len(events),
+        "retained_status_counts": dict(Counter(e["status"] for e in events)),
+        "accepted_by_provider": dict(Counter(accepted[t["id"]]["provider"] for t in tasks if t["id"] in accepted)),
+    }
+
+if __name__ == "__main__":
+    print(json.dumps(report(), indent=2, sort_keys=True))
