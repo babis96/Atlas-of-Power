@@ -1,0 +1,88 @@
+"""Recover record-field anchors for legacy text hits on a frozen precheck backup."""
+import argparse
+from collections import Counter
+from contextlib import closing
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import sqlite3
+import tempfile
+import unicodedata
+
+from precheck import digest
+
+
+def locate(raw, excerpt, key):
+    # Legacy offsets are in stripped NFC. Only certify an exact original slice.
+    if not excerpt or excerpt not in raw:
+        return 'excerpt_absent', None
+    offset = raw.index(excerpt)
+    if raw.find(excerpt, offset + 1) != -1:
+        return 'repeated_excerpt', None
+    words = list(re.finditer(r'[^\W_]+', excerpt))
+    tokens = [''.join(c for c in unicodedata.normalize('NFD', w.group())
+                      if not unicodedata.category(c).startswith('M')).casefold() for w in words]
+    target = key.split()
+    spans = []
+    for i in range(len(words) - len(target) + 1):
+        if tokens[i:i + len(target)] == target:
+            a, b = offset + words[i].start(), offset + words[i + len(target) - 1].end()
+            left = len(raw) - len(raw.lstrip())
+            right = len(raw.rstrip())
+            if raw[max(left, a - 100):min(right, b + 100)] == excerpt:
+                spans.append((a, b))
+    return ('exact', spans[0]) if len(spans) == 1 else ('ambiguous_or_unmatched', None)
+
+
+def audit(folder, output):
+    inventory = json.loads((folder / 'precheck.json').read_bytes())['databases']
+    def provider(table):
+        name, = [name for name, db in inventory.items() if table in db['tables']]
+        path = (folder / 'backup' / name).resolve()
+        if digest(path) != inventory[name]['backup_sha256']:
+            raise ValueError(f'Backup hash differs for {name}')
+        return path.as_uri() + '?mode=ro', inventory[name]['backup_sha256']
+    mentions, mentions_sha = provider('mention_hit')
+    records, records_sha = provider('records')
+    counts = Counter()
+    with closing(sqlite3.connect(mentions, uri=True)) as db:
+        db.execute('ATTACH ? AS catalog', (records,))
+        rows = db.execute("""SELECT h.pk,h.name_key,h.kind_hint,h.field,h.excerpt,
+            d.collection,r.source_id,r.collection,r.label,r.detail
+            FROM mention_hit h JOIN document_ref d ON d.pk=h.pk
+            LEFT JOIN catalog.records r ON r.pk=h.pk AND r.label=d.label
+            AND r.kind=d.kind AND r.source=d.source AND r.year IS d.year
+            WHERE h.channel='text' ORDER BY h.pk,h.name_key,h.field,h.kind_hint""")
+        for pk, key, kind, field, excerpt, collection, sid, actual, label, detail in rows:
+            raw = {'label': label, 'detail': detail}.get(field)
+            row = dict(pk=pk, name_key=key, kind_hint=kind, field=field, collection=collection,
+                       mentions_sha256=mentions_sha, records_sha256=records_sha)
+            status, span = ('source_unverified', None)
+            if collection == actual and isinstance(raw, str):
+                status, span = locate(raw, excerpt, key)
+            if span:
+                row.update(source_id=sid, start_char=span[0], end_char=span[1],
+                           field_sha256=hashlib.sha256(raw.encode()).hexdigest())
+            counts[status] += 1
+            output.write(json.dumps(dict(row, status=status), ensure_ascii=False) + '\n')
+        expected = db.execute("SELECT count(*) FROM mention_hit WHERE channel='text'").fetchone()[0]
+        if sum(counts.values()) != expected:
+            raise ValueError('Unreconciled legacy hit count')
+    return counts
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('folder', type=Path)
+    folder = parser.parse_args().folder
+    with tempfile.NamedTemporaryFile(mode='w', encoding='utf8', dir=folder, delete=False) as out:
+        temporary = Path(out.name)
+    try:
+        with temporary.open('w', encoding='utf8') as out:
+            counts = audit(folder, out)
+        os.replace(temporary, folder / 'legacy-record-spans.jsonl')
+        print(dict(counts))
+    finally:
+        temporary.unlink(missing_ok=True)
