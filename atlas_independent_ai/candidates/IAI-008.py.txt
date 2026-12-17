@@ -1,0 +1,10 @@
+def jaccard(left, right):
+    if not all(isinstance(x, str) for x in left + right):
+        raise ValueError("Both inputs must be lists of strings")
+    set_left = set(left)
+    set_right = set(right)
+    intersection = len(set_left.intersection(set_right))
+    union = len(set_left.union(set_right))
+    if union == 0:
+        return 1.0
+    return intersection / union

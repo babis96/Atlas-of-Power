@@ -5,6 +5,18 @@
       "provider": "local",
       "qa": "isolated-pass",
       "sha256": "6aac1545955ef84186c43aa27bee64814901895d059190dad013fb6d3f39431d"
+    },
+    "IAI-008": {
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "provider": "local",
+      "qa": "isolated-pass",
+      "sha256": "627dd333e4eea0f21e6c1276a145922b945c4106d5eabfa6c35cf13090e0ea31"
+    },
+    "IAI-009": {
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "provider": "local",
+      "qa": "isolated-pass",
+      "sha256": "86f00b55978215118d4c129c84bda409b3ed30541345ad5ebc53abf69e19819d"
     }
   },
   "benchmarks": [
@@ -37,6 +49,28 @@
       "task": "dedup",
       "tokens": 14,
       "tokens_per_second": 6.07182123810974
+    },
+    {
+      "at": "2026-12-17T17:30:39.072271+00:00",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "pass": false,
+      "qa": "isolated-docker",
+      "seconds": 23.732,
+      "suite": "atlas-fixed-v1",
+      "task": "IAI-004",
+      "tokens": 110,
+      "tokens_per_second": 6.937987819312138
+    },
+    {
+      "at": "2026-12-17T17:31:02.805407+00:00",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "pass": false,
+      "qa": "isolated-docker",
+      "seconds": 15.079,
+      "suite": "atlas-fixed-v1",
+      "task": "IAI-005",
+      "tokens": 76,
+      "tokens_per_second": 6.3799646652036985
     }
   ],
   "calls": {
@@ -58,7 +92,12 @@
       1797528489.419367,
       1797528493.67812,
       1797528540.011726,
-      1797528563.058799
+      1797528563.058799,
+      1797528639.072271,
+      1797528662.805407,
+      1797528677.886181,
+      1797528701.60763,
+      1797528727.476396
     ]
   },
   "cooldown": {
@@ -169,6 +208,30 @@
       "provider": "local",
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-006"
+    },
+    {
+      "at": "2026-12-17T17:31:17.886172+00:00",
+      "failed_checks": [
+        "Tests.test_contract"
+      ],
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "provider": "local",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-007"
+    },
+    {
+      "at": "2026-12-17T17:31:41.607614+00:00",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "provider": "local",
+      "status": "candidate-pass",
+      "task": "IAI-008"
+    },
+    {
+      "at": "2026-12-17T17:32:07.476380+00:00",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "provider": "local",
+      "status": "candidate-pass",
+      "task": "IAI-009"
     }
   ],
   "feedback": {
@@ -177,7 +240,10 @@
     "IAI-003": "candidate-failed-isolated-qa",
     "IAI-004": "candidate-failed-isolated-qa",
     "IAI-005": "candidate-failed-isolated-qa",
-    "IAI-006": "candidate-failed-isolated-qa"
+    "IAI-006": "candidate-failed-isolated-qa",
+    "IAI-007": "candidate-failed-isolated-qa",
+    "IAI-008": "candidate-pass",
+    "IAI-009": "candidate-pass"
   },
   "migrations": [
     {
@@ -188,10 +254,11 @@
   ],
   "model_stats": {
     "qwen2.5-coder-7b-instruct-q4_k_m": {
-      "attempts": 3,
-      "passed": 0,
+      "attempts": 6,
+      "passed": 2,
       "statuses": {
-        "candidate-failed-isolated-qa": 3
+        "candidate-failed-isolated-qa": 4,
+        "candidate-pass": 2
       }
     }
   },
@@ -213,6 +280,12 @@
         "Tests.test_contract"
       ],
       "source": "def year_bucket(year):\n    if not isinstance(year, int) or year < 1 or year > 9999:\n        raise ValueError\n    return (year // 10) * 10\n"
+    },
+    "IAI-007": {
+      "checks": [
+        "Tests.test_contract"
+      ],
+      "source": "def source_coverage(records):\n    if not all(isinstance(x, str) and x for x in records):\n        raise ValueError(\"All records must be nonempty strings\")\n    return {x: records.count(x) for x in set(records)}\n"
     }
   }
 }
