@@ -316,15 +316,18 @@ class Handler(BaseHTTPRequestHandler):
                     r=c.execute('SELECT * FROM records WHERE pk=?',(int(p.get('id','0')),)).fetchone()
                     if not r:return self.reply({'error':'not found'},404)
                     result=dict(r)
-                    if r['collection']=='master:eurostat_fiscal':
-                        from atlas_ds_fiscal import eurostat_observation
+                    if r['collection'] in ('master:eurostat_fiscal','master:seemhn_fiscal_trade'):
+                        from atlas_ds_fiscal import eurostat_observation, seemhn_observation
                         try:
-                            observation=eurostat_observation(r)
+                            observation=(eurostat_observation(r) if r['collection']=='master:eurostat_fiscal'
+                                         else seemhn_observation(r))
                         except ValueError as exc:
                             result['fiscal_observation']={'status':'unverified','reason':str(exc)}
                         else:
-                            observation['value']=format(observation['value'],'f')
-                            result['fiscal_observation']=dict(observation,status='reported_value')
+                            if observation['value'] is not None:
+                                observation['value']=format(observation['value'],'f')
+                            observation.setdefault('status','reported_value')
+                            result['fiscal_observation']=observation
                     base,sep,num=r['source'].partition('#page=')
                     if sep and num.isdecimal() and (DATA/'pages.sqlite').exists():
                         doc=c.execute('SELECT id FROM library_documents WHERE source=?',(base,)).fetchone()
