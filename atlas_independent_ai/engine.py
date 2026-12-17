@@ -122,10 +122,8 @@ def infer(name, task, feedback, state, state_path, env=os.environ, transport=req
         options = [option for option in options if recent_failures.get(option, 0) < 2]
         if not options:
             raise Stop("all-free-models-repeatedly-truncated")
-        from model_router import rank_models
-        ranked = rank_models(options, state)
-        prior_model = state.get("repairs", {}).get(task["id"], {}).get("model")
-        model = next((candidate for candidate in ranked if candidate != prior_model), ranked[0])
+        from model_router import rank_for_task
+        model = rank_for_task(options, state, task["id"])[0]
     else:
         model = {"groq": "qwen/qwen3.8-27b", "zai": "glm-4.5-flash",
                  "local": {"3b":"qwen2.5-coder-3b-instruct-q4_k_m","7b":"qwen2.5-coder-7b-instruct-q4_k_m","deepseek":"deepseek-coder-1.3b-instruct-q4_k_m","granite":"granite-3.3-2b-instruct-q4_k_m"}[env.get("ATLAS_LOCAL_MODEL", "7b")]}[name]

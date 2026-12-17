@@ -27,3 +27,18 @@ def rebuild_stats(state):
         record_model(fresh,event)
     state["model_stats"]=fresh.get("model_stats",{})
     return state["model_stats"]
+
+def rank_for_task(models, state, task_id):
+    """Prefer untried repairers, then use aggregate model performance."""
+    ranked = rank_models(models, state)
+    prior = state.get("repairs", {}).get(task_id)
+    if not prior:
+        return ranked
+    attempts = {}
+    for event in state.get("events", []):
+        if event.get("task") == task_id and event.get("model"):
+            model = event["model"]
+            attempts[model] = attempts.get(model, 0) + 1
+    return sorted(ranked, key=lambda model: (
+        model == prior.get("model"), attempts.get(model, 0)
+    ))

@@ -7,6 +7,17 @@ from unittest.mock import patch
 import engine
 
 class Tests(unittest.TestCase):
+    def test_repair_model_rotation(self):
+        from model_router import rank_for_task
+        models = ["a", "b", "c"]
+        state = {"events": [{"task": "T", "model": "a"},
+                            {"task": "T", "model": "b"},
+                            {"task": "other", "model": "c"}],
+                 "repairs": {"T": {"model": "b"}}}
+        self.assertEqual(rank_for_task(models, state, "T"), ["c", "a", "b"])
+        self.assertEqual(rank_for_task(["b"], state, "T"), ["b"])
+        self.assertEqual(rank_for_task(models, state, "new"), models)
+
     def test_select_free(self):
         def item(name, price): return {"id":name,"pricing":{"prompt":price,"completion":"0"}}
         self.assertEqual(engine.select_free({"data":[item("qwen/test:free","0"),item("qwen/paid:free","1"),item("qwen/no-tag","0"),item("openai/test:free","0"),{"id":"qwen/no-prices:free"}]}), ["qwen/test:free"])
