@@ -1,5 +1,6 @@
 """Reconcile legacy name keys with stored keys in the active knowledge provider snapshot."""
 import argparse
+import hashlib
 from collections import Counter
 from contextlib import closing
 import json
@@ -10,6 +11,31 @@ import tempfile
 
 from name_candidates import enumerate_candidates
 from precheck import digest
+
+
+def claim_sources(db, entity_id):
+    claims = {}
+    rows = db.execute("""
+        SELECT c.id,c.subject,c.predicate,c.object,c.polarity,
+               i.dataset,i.collection,i.record_id,i.raw,i.locator,i.url,
+               e.source_id,e.locator,s.origin
+        FROM knowledge.claim c
+        LEFT JOIN knowledge.import_record i ON i.claim_id=c.id
+        LEFT JOIN knowledge.evidence e ON e.claim_id=c.id
+        LEFT JOIN knowledge.source s ON s.id=e.source_id
+        WHERE c.subject=? OR c.object=?
+        ORDER BY c.id,e.source_id,e.locator""", (entity_id, entity_id))
+    for (ident, subject, predicate, obj, polarity, dataset, collection, record,
+         raw, locator, url, source_id, witness_locator, origin) in rows:
+        if ident not in claims:
+            roles = [role for role, value in [('subject', subject), ('object', obj)] if value == entity_id]
+            imported = None if raw is None else dict(dataset=dataset, collection=collection,
+                record_id=record, locator=locator, url=url, raw_sha256=hashlib.sha256(raw.encode()).hexdigest())
+            claims[ident] = dict(claim_id=ident, roles=roles, predicate=predicate,
+                                 polarity=polarity, imported_record=imported, evidence=[])
+        if source_id is not None:
+            claims[ident]['evidence'].append(dict(source_id=source_id, locator=witness_locator, origin=origin))
+    return list(claims.values())
 
 
 def audit(folder):
@@ -50,6 +76,8 @@ def audit(folder):
                     if row['status'] != 'unmatched':
                         continue
                     candidates = keys.get(row['name_key'], [])
+                    for candidate in candidates:
+                        candidate['claim_sources'] = claim_sources(db, candidate['id'])
                     counts[len(candidates)] += 1
                     row.update(knowledge_candidates=candidates, backup_hashes=fingerprints)
                     out.write(json.dumps(row, ensure_ascii=False) + '\n')
