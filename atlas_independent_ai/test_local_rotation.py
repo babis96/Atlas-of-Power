@@ -41,3 +41,17 @@ class RotationTests(unittest.TestCase):
         self.assertEqual(normal_variant(state, instant), "3b")
         state["benchmarks"] = [row for row in state["benchmarks"] if row["model"] != MODELS["granite"]]
         self.assertEqual(normal_variant(state, instant), "granite")
+
+    def test_normal_rotation_prefers_models_without_recent_truncation(self):
+        from autonomous_repair import normal_variant
+        instant = datetime(2026, 12, 18, 8, 30, tzinfo=timezone.utc)
+        event = dict(at=instant.replace(minute=10).isoformat(), model=MODELS["deepseek"],
+                     provider="local", status="finish-length")
+        state = {"benchmarks": [{"model": model} for model in MODELS.values() if model != MODELS["deepseek"]],
+                 "event_ledger": {"one": event}}
+        self.assertEqual(normal_variant(state, instant), "deepseek")
+        state["event_ledger"]["malformed"] = dict(event, at="not-a-time")
+        self.assertEqual(normal_variant(state, instant), "deepseek")
+        state["event_ledger"]["two"] = dict(event, task="different")
+        self.assertNotEqual(normal_variant(state, instant), "deepseek")
+        self.assertEqual(normal_variant(state, instant.replace(day=19)), "deepseek")

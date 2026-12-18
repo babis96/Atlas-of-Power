@@ -33,9 +33,12 @@ def available_models(state, author, instant):
     truncated = Counter()
     for event in state.get("event_ledger", {}).values():
         if event.get("provider") == "local" and event.get("status") == "finish-length":
-            at = datetime.fromisoformat(event["at"])
-            if cutoff < at <= instant:
-                truncated[event["model"]] += 1
+            try:
+                at = datetime.fromisoformat(event["at"])
+                if cutoff < at <= instant and event.get("model") in MODELS.values():
+                    truncated[event["model"]] += 1
+            except (KeyError, ValueError, TypeError):
+                continue
     return rank_models([m for m in MODELS.values() if m != author and truncated[m] < 2], state)
 
 
@@ -62,7 +65,9 @@ def normal_variant(state, instant):
     order = list(MODELS)
     offset = int(instant.timestamp()) // 10800 % len(order)
     order = order[offset:] + order[:offset]
-    return min(order, key=lambda variant: (counts[MODELS[variant]], last_work.get(MODELS[variant], 0)))
+    nontruncated = set(available_models(state, None, instant))
+    return min(order, key=lambda variant: (MODELS[variant] not in nontruncated,
+                                           counts[MODELS[variant]], last_work.get(MODELS[variant], 0)))
 
 
 if __name__ == "__main__":
