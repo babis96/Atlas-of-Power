@@ -196,7 +196,7 @@ def validate(code):
             raise Stop("private-attribute")
     return code + "\n"
 
-def qa(code, task_id, root=ROOT, method=None, *, strict=False):
+def qa(code, task_id, root=ROOT, method=None, *, strict=False, probe=None):
     # No source repo, credentials, Docker socket or network inside the container.
     if not re.fullmatch(r"IAI-[0-9]{3}", task_id):
         raise Stop("invalid-task")
@@ -205,7 +205,7 @@ def qa(code, task_id, root=ROOT, method=None, *, strict=False):
         folder = Path(td)
         folder.chmod(0o755)
         (folder / "candidate.py").write_text(code, encoding="utf-8")
-        (folder / "acceptance.py").write_bytes(test.read_bytes())
+        (folder / "acceptance.py").write_bytes(test.read_bytes() if probe is None else probe)
         container = "atlas-qa-" + uuid.uuid4().hex
         cmd = ["docker", "run", "--rm", "--name", container, "--network", "none", "--read-only",
                "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
@@ -215,7 +215,7 @@ def qa(code, task_id, root=ROOT, method=None, *, strict=False):
         if method is not None:
             cmd.append(method)
         try:
-            result = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=45)
+            result = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=45 if probe is None else 10)
         except subprocess.TimeoutExpired:
             try:
                 subprocess.run(["docker", "rm", "-f", container],
@@ -231,23 +231,62 @@ def qa(code, task_id, root=ROOT, method=None, *, strict=False):
             return False
         if strict and result.returncode in (125, 126, 127):
             raise Stop("qa-infrastructure-error")
-        return result.returncode == 0
+        return result.returncode == (0 if probe is None else 7)
 
 class AcceptanceFailure(Stop):
-    def __init__(self, checks):
+    def __init__(self, checks, case_hint=None):
         super().__init__("candidate-failed-isolated-qa")
         self.checks = checks
+        self.case_hint = case_hint
+
+
+# One existing fixture input per stalled synthetic contract. Verify the frozen
+# fixture digest before attributing anything; probes can never accept a candidate.
+CONTRACT_PROBES = {
+    "IAI-006": ("949ca73ef62f308b5320d9384a44cc85ad9f3c284d0c54ba94facbbd96833e8e",
+                "year_bucket", (True,), "year_bucket(True) must raise ValueError."),
+    "IAI-007": ("dbd63d4d7f462b1dabd9179acc41a4a5726f267a3de0f0713df92209de20b75e",
+                "source_coverage", ("A",), "source_coverage with a bare string must raise ValueError."),
+    "IAI-014": ("3f4292d1a38620566b5c9000d2bdc73b3165c9758e37e2234c2cdfeb2c65274b",
+                "coverage_ratio", (True, 4), "coverage_ratio with a boolean count must raise ValueError."),
+}
+
+
+def contract_case_hint(code, task_id, root, source, checks):
+    spec = CONTRACT_PROBES.get(task_id)
+    if not spec or "Tests.test_contract" not in checks:
+        return None
+    digest, function, args, hint = spec
+    if hashlib.sha256(source).hexdigest() != digest:
+        return None
+    # Import failure is inconclusive, not evidence about the input. For a
+    # loaded function, exit 7 means the expected exception did not occur.
+    probe = (
+        f"from candidate import {function}\n"
+        f"try:\n    {function}(*{args!r})\n"
+        "except ValueError:\n    raise SystemExit(0)\n"
+        "except Exception:\n    raise SystemExit(7)\n"
+        "else:\n    raise SystemExit(7)\n"
+    ).encode("utf-8")
+    try:
+        if qa(code, task_id, root, strict=True, probe=probe):
+            return hint
+    except Stop:
+        # A supplemental timeout or runtime failure does not revise the
+        # result already obtained from the full, untouched acceptance suite.
+        pass
+    return None
 
 def diagnose(code, task_id, root=ROOT):
     if qa(code, task_id, root, strict=True):
         return True
     # Derive selectors exclusively from trusted tests, never candidate output.
-    source = (root / "acceptance" / (task_id + ".py")).read_text()
+    source = (root / "acceptance" / (task_id + ".py")).read_bytes()
     checks = [f"{cls.name}.{method.name}" for cls in ast.parse(source).body
               if isinstance(cls, ast.ClassDef) for method in cls.body
               if isinstance(method, ast.FunctionDef) and method.name.startswith("test_")]
     failed = [check for check in checks[:6] if not qa(code, task_id, root, method=check, strict=True)]
-    raise AcceptanceFailure(failed)
+    raise AcceptanceFailure(failed, contract_case_hint(code, task_id, root, source, failed))
 
 def stalled_local_repair(events, task_id, checks):
     """Distinguish a recurring contract failure from identical output."""
@@ -319,6 +358,9 @@ def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
                         and e.get("candidate_sha256") == digest
                         for e in ledger
                     )
+                    probe_spec = CONTRACT_PROBES.get(tid)
+                    if provider == "local" and probe_spec and prior.get("failed_case_hint") == probe_spec[3]:
+                        prompt_feedback += "\nVerified failing input: " + probe_spec[3]
                     stalled = provider == "local" and stalled_local_repair(ledger, tid, prior["checks"])
                     if same_failures >= 2:
                         diversify = provider == "local"
@@ -370,6 +412,9 @@ def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
                         "checks": error.checks, "source": code[:3000], "model": model,
                         "candidate_sha256": event["candidate_sha256"],
                     }
+                    if error.case_hint:
+                        event["failed_case_hint"] = error.case_hint
+                        state["repairs"][tid]["failed_case_hint"] = error.case_hint
                 if isinstance(error, Stop) and error.model:
                     event["model"] = error.model
                 # A length stop or rejected candidate is a generation failure,
