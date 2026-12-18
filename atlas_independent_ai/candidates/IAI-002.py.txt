@@ -1,0 +1,12 @@
+import hashlib
+import json
+
+def evidence_id(source_id: str, locator: str, quote: str) -> str:
+    if not all(isinstance(arg, str) and arg for arg in [source_id, locator, quote]):
+        raise ValueError("All arguments must be nonempty strings.")
+    
+    # Create the JSON array and compute the SHA256 hash
+    json_array = json.dumps([source_id, locator, quote], ensure_ascii=False, separators=(',',':'))
+    sha256_hash = hashlib.sha256(json_array.encode()).hexdigest()
+    
+    return sha256_hash
