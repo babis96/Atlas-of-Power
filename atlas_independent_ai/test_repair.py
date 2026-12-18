@@ -114,3 +114,47 @@ class RepairTests(unittest.TestCase):
             self.assertEqual(engine.validate("import json\nvalue = 1"), "import json\nvalue = 1\n")
             with self.assertRaises(engine.Stop):
                 engine.validate("import os\nvalue = 1")
+
+    def test_distinct_cross_model_plateau_uses_contract_checklist_without_raising_limits(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "candidates").mkdir()
+            (root / "backlog.json").write_text('[{"id":"IAI-002","spec":"synthetic"}]')
+            (root / "checkpoint.json").write_text("{}")
+            payloads = []
+            def fake(url, key, payload):
+                payloads.append(payload)
+                return {"choices": [{"finish_reason": "stop",
+                                     "message": {"content": f"value = {len(payloads)}"}}]}
+            def reject(*args):
+                raise engine.AcceptanceFailure(["Acceptance.test_contract"])
+            env = {"ATLAS_AI_LIVE": "1", "ATLAS_LOCAL_ONLY": "1"}
+            for model in ["7b", "granite"] * 4:
+                engine.run(root, {**env, "ATLAS_LOCAL_MODEL": model}, fake, reject)
+            prompt = lambda p: p["messages"][1]["content"]
+            self.assertIn("Previous source:", prompt(payloads[5]))
+            self.assertNotIn("Different implementations", prompt(payloads[5]))
+            self.assertIn("Different implementations", prompt(payloads[6]))
+            self.assertIn("Acceptance.test_contract", prompt(payloads[6]))
+            self.assertNotIn("Previous source:", prompt(payloads[6]))
+            self.assertTrue(all(p["max_tokens"] == 1024 for p in payloads))
+            state = json.loads((root / "checkpoint.json").read_text())
+            self.assertEqual(len(state["calls"]["local"]), 8)
+            self.assertEqual(state["events"][-1]["repair_strategy"], "validate-contract-cases")
+            self.assertFalse(state.get("accepted"))
+
+    def test_plateau_excludes_infrastructure_or_a_changed_failure(self):
+        checks = ["Tests.test_contract"]
+        events = [
+            {"task": "IAI-002", "provider": "local", "at": str(i),
+             "status": "candidate-failed-isolated-qa", "failed_checks": checks,
+             "candidate_sha256": str(i), "model": str(i % 2)} for i in range(6)
+        ]
+        self.assertTrue(engine.stalled_local_repair(events, "IAI-002", checks))
+        for override in [
+            {"status": "qa-timeout"}, {"failed_checks": ["Tests.test_other"]},
+            {"candidate_sha256": None}, {"task": "IAI-003"}, {"provider": "groq"},
+        ]:
+            with self.subTest(override=override):
+                self.assertFalse(engine.stalled_local_repair(
+                    events[:-1] + [{**events[-1], **override}], "IAI-002", checks))

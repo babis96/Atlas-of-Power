@@ -249,6 +249,24 @@ def diagnose(code, task_id, root=ROOT):
     failed = [check for check in checks[:6] if not qa(code, task_id, root, method=check, strict=True)]
     raise AcceptanceFailure(failed)
 
+def stalled_local_repair(events, task_id, checks):
+    """Distinguish a recurring contract failure from identical output."""
+    if not checks:
+        return False
+    recent = sorted(
+        (e for e in events if e.get("task") == task_id and e.get("provider") == "local"),
+        key=lambda e: e.get("at", ""), reverse=True,
+    )[:6]
+    return (
+        len(recent) == 6
+        and all(e.get("status") == "candidate-failed-isolated-qa"
+                and e.get("failed_checks") == checks
+                and e.get("candidate_sha256") and e.get("model") for e in recent)
+        and len({e["candidate_sha256"] for e in recent}) >= 3
+        and len({e["model"] for e in recent}) >= 2
+    )
+
+
 def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
     state_path = root / "checkpoint.json"
     state = json.loads(state_path.read_text())
@@ -294,20 +312,31 @@ def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
                     if not digest and len(prior["source"]) < 3000:
                         # Legacy checkpoints only retained the source prefix.
                         digest = hashlib.sha256(prior["source"].encode("utf-8")).hexdigest()
+                    ledger = state.get("event_ledger", {}).values()
                     same_failures = sum(
                         digest is not None and e.get("task") == tid
                         and e.get("status") == "candidate-failed-isolated-qa"
                         and e.get("candidate_sha256") == digest
-                        for e in state.get("event_ledger", {}).values()
+                        for e in ledger
                     )
+                    stalled = provider == "local" and stalled_local_repair(ledger, tid, prior["checks"])
                     if same_failures >= 2:
                         diversify = provider == "local"
                         prompt_feedback += ("\nThe same candidate failed isolated QA more than once. "
                                             "Make a substantive change; do not resubmit it unchanged.")
-                    if provider == "local" and same_failures >= 4:
+                    if provider == "local" and (same_failures >= 4 or stalled):
                         event["repair_context"] = "contract-only"
                         prompt_feedback += ("\nWrite a fresh implementation from the task contract and fixed tests. "
                                             "Failed or errored checks: " + ", ".join(prior["checks"]))
+                        if stalled:
+                            event["repair_strategy"] = "validate-contract-cases"
+                            prompt_feedback += (
+                                "\nDifferent implementations failed the same checks. Before writing code, "
+                                "match each fixed-test input to its expected value or exception. "
+                                "Enforce input type and range before empty or zero shortcuts. "
+                                "An exact integer excludes bool. Prefer simple built-ins and avoid "
+                                "custom exceptions unless the contract asks for them. Return Python only."
+                            )
                     else:
                         prompt_feedback += ("\nRepair the previous implementation. Failed or errored checks: "
                                             + ", ".join(prior["checks"]) + "\nPrevious source:\n" + prior["source"])
