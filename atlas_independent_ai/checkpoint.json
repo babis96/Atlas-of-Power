@@ -34,6 +34,13 @@
       "repaired_from_model": "qwen2.5-coder-7b-instruct-q4_k_m",
       "sha256": "94b56104c00500a23a3e5fe752916be0e40389e6289c2f28c316f8a592bd4326"
     },
+    "IAI-006": {
+      "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+      "provider": "kilo",
+      "qa": "isolated-pass",
+      "repaired_from_model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "sha256": "38f9e3a87fbd549599a76bcd7108ac436add8fdd32cb6096f0d9374b1fb955e6"
+    },
     "IAI-007": {
       "model": "qwen2.5-coder-3b-instruct-q4_k_m",
       "provider": "local",
@@ -76,6 +83,13 @@
       "provider": "local",
       "qa": "isolated-pass",
       "sha256": "19ccf4861f7bd8711e95a884e377010629ec90bd96c301668a10fa03ccd36253"
+    },
+    "IAI-014": {
+      "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+      "provider": "kilo",
+      "qa": "isolated-pass",
+      "repaired_from_model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "sha256": "01fa81c8b89b193fed1bd5a251f171023f61a74e5a772e32af1ba5cdf7edcf7f"
     },
     "IAI-015": {
       "model": "qwen2.5-coder-3b-instruct-q4_k_m",
@@ -399,10 +413,8 @@
   ],
   "calls": {
     "kilo": [
-      1797518343.584819,
-      1797518641.106735,
-      1797518721.149187,
-      1797518792.77656
+      1797605407.597449,
+      1797605452.904511
     ],
     "local": [
       1797518941.067109,
@@ -11653,6 +11665,15 @@
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-014"
     },
+    "82aac6140b68be14d267ca22fc60d7a42ee42ef84121bfa908a81346bcc3dc0e": {
+      "at": "2026-12-18T14:50:52.545612+00:00",
+      "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+      "previous_model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "provider": "kilo",
+      "role": "repair",
+      "status": "candidate-pass",
+      "task": "IAI-006"
+    },
     "82e85fede443a1351906b8e4b4763dfe8f629f597f5a69670121a0d3a5a6c93d": {
       "at": "2026-12-18T08:09:27.560666+00:00",
       "candidate_sha256": "4ee579944fbc55bce4473b9a083f60efd06ea5a4d6135cb0f839b52458398819",
@@ -12411,6 +12432,15 @@
       "provider": "local",
       "role": "repair",
       "status": "candidate-failed-isolated-qa",
+      "task": "IAI-014"
+    },
+    "8f55c5654fc61b1af09aacd52e63dc9fd35f9d4f4e16f4e53d8447fcc97f6264": {
+      "at": "2026-12-18T14:50:07.210539+00:00",
+      "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+      "previous_model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "provider": "kilo",
+      "role": "repair",
+      "status": "candidate-pass",
       "task": "IAI-014"
     },
     "8f71c1fb89e42c4417505a874913972e5735376f63abb8908f3103becd1a8170": {
@@ -20811,34 +20841,6 @@
   },
   "events": [
     {
-      "at": "2026-12-18T13:38:31.837545+00:00",
-      "candidate_sha256": "c1dd780b8f593eb66802458c4d624fb77c295c56038055f43d07815798008a1c",
-      "failed_checks": [
-        "Tests.test_contract"
-      ],
-      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
-      "previous_model": "granite-3.3-2b-instruct-q4_k_m",
-      "provider": "local",
-      "role": "repair",
-      "status": "candidate-failed-isolated-qa",
-      "task": "IAI-014"
-    },
-    {
-      "at": "2026-12-18T13:38:59.926788+00:00",
-      "candidate_sha256": "33d9408740f557ff067e029731c5c945ba1b8d63d45d633fe61aa262669ed33a",
-      "failed_checks": [
-        "Tests.test_contract"
-      ],
-      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
-      "previous_model": "granite-3.3-2b-instruct-q4_k_m",
-      "provider": "local",
-      "repair_context": "contract-only",
-      "repair_strategy": "validate-contract-cases",
-      "role": "repair",
-      "status": "candidate-failed-isolated-qa",
-      "task": "IAI-006"
-    },
-    {
       "at": "2026-12-18T13:39:12.898010+00:00",
       "candidate_sha256": "b4c4b7479d0698780f8a1713860a84961f1e70e19d0b76dc2057adc622c980dc",
       "failed_checks": [
@@ -22388,6 +22390,24 @@
       "role": "repair",
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-006"
+    },
+    {
+      "at": "2026-12-18T14:50:07.210539+00:00",
+      "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+      "previous_model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "provider": "kilo",
+      "role": "repair",
+      "status": "candidate-pass",
+      "task": "IAI-014"
+    },
+    {
+      "at": "2026-12-18T14:50:52.545612+00:00",
+      "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+      "previous_model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "provider": "kilo",
+      "role": "repair",
+      "status": "candidate-pass",
+      "task": "IAI-006"
     }
   ],
   "feedback": {
@@ -22396,7 +22416,7 @@
     "IAI-003": "candidate-pass",
     "IAI-004": "candidate-pass",
     "IAI-005": "candidate-pass",
-    "IAI-006": "candidate-failed-isolated-qa",
+    "IAI-006": "candidate-pass",
     "IAI-007": "candidate-pass",
     "IAI-008": "candidate-pass",
     "IAI-009": "candidate-pass",
@@ -22404,7 +22424,7 @@
     "IAI-011": "candidate-pass",
     "IAI-012": "candidate-pass",
     "IAI-013": "candidate-pass",
-    "IAI-014": "candidate-failed-isolated-qa",
+    "IAI-014": "candidate-pass",
     "IAI-015": "candidate-pass",
     "IAI-016": "candidate-pass",
     "IAI-017": "candidate-pass",
@@ -22448,6 +22468,13 @@
         "private-attribute": 1
       }
     },
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free": {
+      "attempts": 2,
+      "passed": 2,
+      "statuses": {
+        "candidate-pass": 2
+      }
+    },
     "qwen2.5-coder-1.5b-instruct-q4_k_m": {
       "attempts": 3,
       "passed": 0,
@@ -22482,24 +22509,5 @@
       }
     }
   },
-  "repairs": {
-    "IAI-006": {
-      "candidate_sha256": "33d9408740f557ff067e029731c5c945ba1b8d63d45d633fe61aa262669ed33a",
-      "checks": [
-        "Tests.test_contract"
-      ],
-      "failed_case_hint": "year_bucket(True) must raise ValueError.",
-      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
-      "source": "def year_bucket(year):\n    if not isinstance(year, int) or year < 1 or year > 9999:\n        raise ValueError\n    return (year // 10) * 10\n"
-    },
-    "IAI-014": {
-      "candidate_sha256": "4e965c24d3ca0598db9bf97faa9eceda0e8895d8c704674e4871ae3464c4059c",
-      "checks": [
-        "Tests.test_contract"
-      ],
-      "failed_case_hint": "coverage_ratio with a boolean count must raise ValueError.",
-      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
-      "source": "def coverage_ratio(found, total):\n    if not isinstance(found, int) or not isinstance(total, int):\n        raise ValueError(\"Inputs must be integers\")\n    if found < 0 or total < 0:\n        raise ValueError(\"Inputs must be nonnegative\")\n    if found > total:\n        raise ValueError(\"Found cannot be greater than total\")\n    if total == 0:\n        return 0.0\n    return found / total\n"
-    }
-  }
+  "repairs": {}
 }

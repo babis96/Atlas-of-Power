@@ -1,0 +1,10 @@
+def coverage_ratio(found, total):
+    if type(found) is not int or type(total) is not int:
+        raise ValueError("Inputs must be integers")
+    if found < 0 or total < 0:
+        raise ValueError("Inputs must be nonnegative")
+    if found > total:
+        raise ValueError("Found cannot be greater than total")
+    if total == 0:
+        return 0.0
+    return found / total
