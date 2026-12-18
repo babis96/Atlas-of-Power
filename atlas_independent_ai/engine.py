@@ -143,6 +143,9 @@ def infer(name, task, feedback, state, state_path, env=os.environ, transport=req
     }
     if name == "local":
         payload["max_tokens"] = 1024
+        payload["messages"][0]["content"] += (
+            " Allowed imports only: " + ", ".join(sorted(ALLOWED_IMPORTS)) + "."
+        )
         if diversify:
             payload["temperature"] = 0.35
         # These are owner-authored synthetic fixtures, never historical records.

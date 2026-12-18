@@ -98,3 +98,19 @@ class RepairTests(unittest.TestCase):
             self.assertNotIn("source tail", prompt_list[2])
             self.assertEqual(repair["candidate_sha256"],
                              hashlib.sha256(engine.validate(source).encode("utf-8")).hexdigest())
+
+    def test_local_prompt_exposes_the_guard_import_allowlist(self):
+        with tempfile.TemporaryDirectory() as td:
+            state_path = Path(td) / "checkpoint.json"
+            payloads = []
+            def fake(url, key, payload):
+                payloads.append(payload)
+                return {"choices": [{"finish_reason": "stop", "message": {"content": "value = 1"}}]}
+            engine.infer("local", {"id": "IAI-002", "spec": "synthetic"}, "none",
+                         {}, state_path, {}, fake)
+            allowlist = "Allowed imports only: " + ", ".join(sorted(engine.ALLOWED_IMPORTS)) + "."
+            self.assertIn(allowlist, payloads[0]["messages"][0]["content"])
+            self.assertEqual(payloads[0]["max_tokens"], 1024)
+            self.assertEqual(engine.validate("import json\nvalue = 1"), "import json\nvalue = 1\n")
+            with self.assertRaises(engine.Stop):
+                engine.validate("import os\nvalue = 1")
