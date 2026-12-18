@@ -63,6 +63,10 @@ class ProductivityTests(unittest.TestCase):
             metrics = report(root)
             self.assertEqual(metrics["cross_model_repair_passes"], 2)
             self.assertEqual(metrics["verified_tb005_handoffs"], ["IAI-005"])
+            self.assertEqual(metrics["verified_tb005_repair_contexts"], {"IAI-005": "unknown"})
+            state["event_ledger"]["fixture"]["repair_context"] = "contract-only"
+            path.write_text(json.dumps(state))
+            self.assertEqual(report(root)["verified_tb005_repair_contexts"], {"IAI-005": "contract-only"})
             state["event_ledger"].clear()
             path.write_text(json.dumps(state))
             with self.assertRaisesRegex(ValueError, "missing matching acceptance event"):

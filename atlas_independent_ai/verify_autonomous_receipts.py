@@ -6,7 +6,7 @@ from autonomous_repair import COHORT
 from engine import ROOT
 
 
-def verify(root, state=None):
+def verify(root, state=None, *, include_context=False):
     if state is None:
         state = json.loads((root / "checkpoint.json").read_text())
     verified = []
@@ -25,10 +25,18 @@ def verify(root, state=None):
             raise ValueError(f"{task}: candidate digest or QA mismatch")
         expected = dict(task=task, provider="local", model=model, previous_model=author,
                         role="repair", status="candidate-pass")
-        if not any(all(event.get(k) == v for k, v in expected.items())
-                   for event in state.get("event_ledger", {}).values()):
+        matching = [event for event in state.get("event_ledger", {}).values()
+                    if all(event.get(k) == v for k, v in expected.items())]
+        if not matching:
             raise ValueError(f"{task}: missing matching acceptance event")
-        verified.append(dict(task=task, previous_model=author, model=model, sha256=digest))
+        item = dict(task=task, previous_model=author, model=model, sha256=digest)
+        if include_context:
+            item["repair_context"] = next(
+                (kind for kind in ("contract-only", "with-prior-source")
+                 if all(event.get("repair_context") == kind for event in matching)),
+                "unknown",
+            )
+        verified.append(item)
     return verified
 
 

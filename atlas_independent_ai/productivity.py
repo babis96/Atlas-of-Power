@@ -33,8 +33,10 @@ def report(root=ROOT, instant=None):
     rolling = sorted(t for t in state.get("calls", {}).get("local", []) if 0 <= instant.timestamp()-t < 86400)
     ledger = state.get("event_ledger", {})
     benchmarks = state.get("benchmarks", [])
+    handoffs = verify(root, state, include_context=True)
     return {
-        "verified_tb005_handoffs": [receipt["task"] for receipt in verify(root, state)],
+        "verified_tb005_handoffs": [receipt["task"] for receipt in handoffs],
+        "verified_tb005_repair_contexts": {receipt["task"]: receipt["repair_context"] for receipt in handoffs},
         "cross_model_repair_passes": sum(
             1 for receipt in accepted.values()
             if receipt.get("repaired_from_model") and receipt.get("model")
