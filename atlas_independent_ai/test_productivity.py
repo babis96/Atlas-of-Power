@@ -21,3 +21,22 @@ class ProductivityTests(unittest.TestCase):
             state["accepted"]["IAI-002"] = {"provider":"local"}
             (root / "checkpoint.json").write_text(json.dumps(state))
             self.assertEqual(report(root, instant)["local_status"], "complete")
+
+    def test_duplicates_are_scoped_to_task_and_legacy_events_are_unknown(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "backlog.json").write_text("[]")
+            events = [
+                {"task": task, "status": "candidate-failed-isolated-qa",
+                 **({"candidate_sha256": digest} if digest else {})}
+                for task, digest in [("A", "a" * 64), ("A", "a" * 64), ("B", "a" * 64),
+                                     ("A", "b" * 64), ("A", None), ("A", "invalid")]
+            ]
+            events.append({"task": "A", "status": "candidate-pass", "candidate_sha256": "a" * 64})
+            (root / "checkpoint.json").write_text(json.dumps({
+                "event_ledger": {str(i): event for i, event in enumerate(events)}
+            }))
+            self.assertEqual(report(root)["failed_candidate_repeats"], {
+                "total": 6, "fingerprinted": 4, "distinct_task_candidates": 3,
+                "repeat_attempts": 1, "unknown": 2,
+            })
