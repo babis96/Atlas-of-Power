@@ -1,0 +1,9 @@
+def evidence_pairs(records):
+    seen = set()
+    result = []
+    for record in records:
+        pair = tuple(record.values())
+        if pair not in seen:
+            seen.add(pair)
+            result.append(pair)
+    return sorted(result)

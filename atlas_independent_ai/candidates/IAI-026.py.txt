@@ -1,0 +1,4 @@
+def world_filter(records, world):
+    if world not in [r["world"] for r in records]:
+        raise ValueError("Invalid requested world")
+    return [r for r in records if r["world"] == world]
