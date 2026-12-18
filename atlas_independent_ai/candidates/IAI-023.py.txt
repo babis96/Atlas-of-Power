@@ -1,0 +1,8 @@
+def group_claims(records):
+    result = {}
+    for record in records:
+        claim_id = record['claim_id']
+        if claim_id not in result:
+            result[claim_id] = []
+        result[claim_id].append(record)
+    return result
