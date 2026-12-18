@@ -1,0 +1,7 @@
+def group_by_kind(records):
+    result = {"person": [], "organization": []}
+    for record in records:
+        if record["kind"] not in ["person", "organization"]:
+            raise ValueError("Invalid kind")
+        result[record["kind"]].append(record)
+    return result
