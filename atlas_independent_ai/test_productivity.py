@@ -40,3 +40,30 @@ class ProductivityTests(unittest.TestCase):
                 "total": 6, "fingerprinted": 4, "distinct_task_candidates": 3,
                 "repeat_attempts": 1, "unknown": 2,
             })
+
+    def test_verified_tb005_metric_excludes_interactive_repairs(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "candidates").mkdir()
+            (root / "backlog.json").write_text("[]")
+            source = b"fixture\n"
+            (root / "candidates/IAI-005.py.txt").write_bytes(source)
+            state = {
+                "accepted": {
+                    "IAI-004": dict(provider="interactive-session", model="Codex", repaired_from_model="a"),
+                    "IAI-005": dict(provider="local", model="b", repaired_from_model="a",
+                                    qa="isolated-pass", sha256=hashlib.sha256(source).hexdigest()),
+                },
+                "event_ledger": {"fixture": dict(task="IAI-005", provider="local", model="b",
+                                                 previous_model="a", role="repair", status="candidate-pass")},
+            }
+            path = root / "checkpoint.json"
+            path.write_text(json.dumps(state))
+            metrics = report(root)
+            self.assertEqual(metrics["cross_model_repair_passes"], 2)
+            self.assertEqual(metrics["verified_tb005_handoffs"], ["IAI-005"])
+            state["event_ledger"].clear()
+            path.write_text(json.dumps(state))
+            with self.assertRaisesRegex(ValueError, "missing matching acceptance event"):
+                report(root)

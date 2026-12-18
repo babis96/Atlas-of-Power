@@ -22,6 +22,7 @@ def failed_candidate_repeats(ledger):
 def report(root=ROOT, instant=None):
     instant = instant or now()
     from backlog_registry import reconcile
+    from verify_autonomous_receipts import verify
     tasks = reconcile(root, json.loads((root / "backlog.json").read_text()))
     state = json.loads((root / "checkpoint.json").read_text())
     accepted = state.get("accepted", {})
@@ -33,6 +34,7 @@ def report(root=ROOT, instant=None):
     ledger = state.get("event_ledger", {})
     benchmarks = state.get("benchmarks", [])
     return {
+        "verified_tb005_handoffs": [receipt["task"] for receipt in verify(root, state)],
         "cross_model_repair_passes": sum(
             1 for receipt in accepted.values()
             if receipt.get("repaired_from_model") and receipt.get("model")

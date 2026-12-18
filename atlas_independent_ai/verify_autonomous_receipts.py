@@ -6,8 +6,9 @@ from autonomous_repair import COHORT
 from engine import ROOT
 
 
-def verify(root):
-    state = json.loads((root / "checkpoint.json").read_text())
+def verify(root, state=None):
+    if state is None:
+        state = json.loads((root / "checkpoint.json").read_text())
     verified = []
     for task in sorted(COHORT):
         receipt = state.get("accepted", {}).get(task, {})
