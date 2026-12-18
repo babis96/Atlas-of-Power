@@ -1,0 +1,16 @@
+{
+  "activation": "owner-approval-required",
+  "evidence_limit": "Older events lack fixture and QA revision fingerprints; repeats are not proven savings.",
+  "headline": "Avoid repeating identical isolated QA failures",
+  "historical_exact_repeats_upper_bound": 597,
+  "historical_fingerprinted_failures": 865,
+  "historical_unknown_fingerprints": 492,
+  "id": "duplicate-isolated-qa",
+  "mode": "proposal-only",
+  "proposed_change": "Cache only deterministic isolated failures within one run. Key by task, exact candidate SHA-256, exact fixture SHA-256 and pinned QA runtime revision. Missing scope, passes and infrastructure errors always go through full QA. Preserve the model attempt count, original acceptance gate and audit trail; never create a pass from cache.",
+  "within_scope_shadow_replay": {
+    "baseline_qa": 1386,
+    "shadow_qa": 1386,
+    "shadow_reused_negative": 0
+  }
+}
