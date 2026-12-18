@@ -19,10 +19,24 @@
       1797565803.283176,
       1797565885.505558,
       1797566475.943528,
-      1797566626.307681
+      1797566626.307681,
+      1797567251.523236,
+      1797567460.04789
     ]
   },
   "event_ledger": {
+    "068e3b4e57b3137ab80d3fa1916aa8ab63d2310511ba176ce39da789ac741ffb": {
+      "at": "2026-12-18T04:17:40.047873+00:00",
+      "failed_checks": [
+        "Contract.test_examples"
+      ],
+      "model": "qwen2.5-coder-14b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-14b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-017"
+    },
     "1d00130adec758c6d0aaa931ca9b07f191d033694783f782ba2afbb7f288de3e": {
       "at": "2026-12-18T03:41:25.121118+00:00",
       "failed_checks": [
@@ -86,6 +100,18 @@
       "role": "repair",
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-017"
+    },
+    "841700a9ebd9c6bb684a34ae8e3a270d68380db0d03899b2f2bd6145efad9b55": {
+      "at": "2026-12-18T04:14:11.522244+00:00",
+      "failed_checks": [
+        "Contract.test_examples"
+      ],
+      "model": "qwen2.5-coder-14b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-008"
     },
     "96a57b33118a843fba3fdf9f919194e92bf0533e7b5e98a88217d5c19866a2f1": {
       "at": "2026-12-18T03:38:28.663583+00:00",
@@ -264,19 +290,43 @@
       "role": "repair",
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-017"
+    },
+    {
+      "at": "2026-12-18T04:14:11.522244+00:00",
+      "failed_checks": [
+        "Contract.test_examples"
+      ],
+      "model": "qwen2.5-coder-14b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-008"
+    },
+    {
+      "at": "2026-12-18T04:17:40.047873+00:00",
+      "failed_checks": [
+        "Contract.test_examples"
+      ],
+      "model": "qwen2.5-coder-14b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-14b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-017"
     }
   ],
   "feedback": {
-    "IAI-008": "unapproved-import",
+    "IAI-008": "candidate-failed-isolated-qa",
     "IAI-009": "candidate-pass",
     "IAI-017": "candidate-failed-isolated-qa"
   },
   "model_stats": {
     "qwen2.5-coder-14b-instruct-q4_k_m": {
-      "attempts": 2,
+      "attempts": 4,
       "passed": 0,
       "statuses": {
-        "candidate-failed-isolated-qa": 1,
+        "candidate-failed-isolated-qa": 3,
         "unapproved-import": 1
       }
     },
@@ -299,11 +349,10 @@
   "repairs": {
     "IAI-008": {
       "checks": [
-        "Isolated failing assertion: self.assertEqual(fn([(\"A\",\"2\",\"X\"),(\"B\",\"1\",\"X\"),(\"A\",\"1\",\"Y\"),(\"A\",\"2\",\"X\")]), {\"A\":[(\"1\",\"Y\"),(\"2\",\"X\")],\"B\":[(\"1\",\"X\")]})",
-        "Isolated failing assertion: with self.assertRaises(ValueError): fn([(\"A\",\"1\",\"X\"),(\"A\",\"1\",\"Y\")])"
+        "Contract.test_examples"
       ],
-      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
-      "source": "def version_links(rows):\n    links = {}\n    for work_id, version_id, blob_id in rows:\n        if work_id not in links:\n            links[work_id] = set()\n        if (version_id, blob_id) in links[work_id]:\n            raise ValueError(f\"Conflicting blob {blob_id} for work {work_id} version {version_id}\")\n        links[work_id].add((version_id, blob_id))\n    return {work_id: sorted(list(blobs)) for work_id, blobs in links.items()}\n"
+      "model": "qwen2.5-coder-14b-instruct-q4_k_m",
+      "source": "def version_links(rows):\n    links = {}\n    for work_id, version_id, blob_id in rows:\n        if work_id not in links:\n            links[work_id] = {}\n        if version_id not in links[work_id]:\n            links[work_id][version_id] = set()\n        if blob_id in links[work_id][version_id]:\n            raise ValueError(f\"Conflicting blob {blob_id} for work {work_id} version {version_id}\")\n        links[work_id][version_id].add(blob_id)\n    return {work_id: sorted([(version_id, blob_id) for version_id, blobs in versions.items() for blob_id in blobs]) for work_id, versions in links.items()}\n"
     },
     "IAI-017": {
       "checks": [
