@@ -1,0 +1,27 @@
+def interval_intersection(a, b, c, d):
+    """
+    Function to find the intersection of inclusive integer intervals.
+
+    Parameters:
+    a (int): Start of first interval
+    b (int): End of first interval
+    c (int): Start of second interval
+    d (int): End of second interval
+
+    Returns:
+    tuple: Intersection of the two intervals. If no intersection, returns None.
+          Raises ValueError if either interval is reversed.
+    """
+    # Check for reversed intervals
+    if a > b or c > d:
+        raise ValueError("Intervals cannot be reversed")
+
+    # Calculate intersection
+    start = max(a, c)
+    end = min(b, d)
+
+    # Check for no intersection
+    if start > end:
+        return None
+
+    return (start, end)
