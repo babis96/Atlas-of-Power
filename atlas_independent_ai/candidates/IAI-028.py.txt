@@ -1,0 +1,6 @@
+def neighbors(edges, node):
+    node_neighbors = set()
+    for edge in edges:
+        if edge[0] == node:
+            node_neighbors.add(edge[1])
+    return sorted(node_neighbors)
