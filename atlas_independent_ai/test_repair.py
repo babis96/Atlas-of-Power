@@ -42,9 +42,10 @@ class RepairTests(unittest.TestCase):
             (root / "candidates").mkdir()
             (root / "backlog.json").write_text('[{"id":"IAI-002","spec":"synthetic"}]')
             (root / "checkpoint.json").write_text("{}")
-            prompts, tested = [], []
+            prompts, tested, sampling = [], [], []
             def fake(url, key, payload):
                 prompts.append(payload["messages"][1]["content"])
+                sampling.append((payload["temperature"], payload["max_tokens"]))
                 return {"choices": [{"finish_reason": "stop",
                                      "message": {"content": "def f(): return 1"}}]}
             def reject(code, *args):
@@ -56,5 +57,9 @@ class RepairTests(unittest.TestCase):
             self.assertNotIn("same candidate failed", prompts[0])
             self.assertNotIn("same candidate failed", prompts[1])
             self.assertIn("same candidate failed", prompts[2])
+            self.assertEqual(sampling, [(0.1, 1024), (0.1, 1024), (0.35, 1024)])
+            checkpoint = json.loads((root / "checkpoint.json").read_text())
+            self.assertEqual(checkpoint["events"][-1]["sampling"], "local-repeat-diversity")
+            self.assertEqual(len(checkpoint["calls"]["local"]), 3)
             self.assertEqual(len(tested), 3)
             self.assertFalse(list((root / "candidates").iterdir()))

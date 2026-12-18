@@ -101,7 +101,7 @@ def save(path, state):
     tmp.write_text(json.dumps(state, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     tmp.replace(path)
 
-def infer(name, task, feedback, state, state_path, env=os.environ, transport=request):
+def infer(name, task, feedback, state, state_path, env=os.environ, transport=request, *, diversify=False):
     base, keyname, _ = PROVIDERS[name]
     key = env.get(keyname) if keyname else None
     if name in ("kilo", "openrouter"):
@@ -143,6 +143,8 @@ def infer(name, task, feedback, state, state_path, env=os.environ, transport=req
     }
     if name == "local":
         payload["max_tokens"] = 1024
+        if diversify:
+            payload["temperature"] = 0.35
         # These are owner-authored synthetic fixtures, never historical records.
         acceptance = state_path.parent / "acceptance" / (task["id"] + ".py")
         if acceptance.is_file():
@@ -279,6 +281,7 @@ def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
             code = None
             try:
                 prompt_feedback = feedback
+                diversify = False
                 prior = state.get("repairs", {}).get(tid)
                 if prior:
                     event["role"] = "repair"
@@ -292,11 +295,15 @@ def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
                         for e in state.get("event_ledger", {}).values()
                     )
                     if same_failures >= 2:
+                        diversify = provider == "local"
                         prompt_feedback += ("\nThe same candidate failed isolated QA more than once. "
                                             "Make a substantive change; do not resubmit it unchanged.")
                     prompt_feedback += ("\nRepair the previous implementation. Failed or errored checks: "
                                         + ", ".join(prior["checks"]) + "\nPrevious source:\n" + prior["source"])
-                model, raw = infer(provider, task, prompt_feedback, state, state_path, env, transport)
+                if diversify:
+                    event["sampling"] = "local-repeat-diversity"
+                model, raw = infer(provider, task, prompt_feedback, state, state_path, env, transport,
+                                   diversify=diversify)
                 event["model"] = model
                 code = validate(raw)
                 if not tester(code, tid, root):
