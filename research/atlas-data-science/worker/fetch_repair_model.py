@@ -14,7 +14,7 @@ if info.get("gated") or info.get("private") or not re.fullmatch("[0-9a-f]{40}", 
 metadata = fetch(f"https://huggingface.co/api/models/{repo}/revision/{revision}?blobs=true")
 if metadata["sha"] != revision:
     raise ValueError("Revision mismatch")
-files = sorted([s for s in metadata["siblings"] if re.fullmatch(prefix + r"(?:-\d{5}-of-\d{5})?\.gguf", s["rfilename"])], key=lambda s: s["rfilename"])
+files = [s for s in metadata["siblings"] if s["rfilename"] == prefix + ".gguf"]
 if not files or sum(s["lfs"]["size"] for s in files) > 12_000_000_000:
     raise ValueError("Unexpected model artifacts")
 for shard in files:
