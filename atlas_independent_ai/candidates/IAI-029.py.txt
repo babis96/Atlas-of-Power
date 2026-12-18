@@ -1,0 +1,6 @@
+def indegree(edges, node):
+    incoming_edges = set()
+    for edge in edges:
+        if edge[1] == node:
+            incoming_edges.add(edge[0])
+    return len(incoming_edges)
