@@ -35,3 +35,26 @@ class RepairTests(unittest.TestCase):
             self.assertEqual(len(state["calls"]["local"]), 2)
             self.assertFalse(state["repairs"])
             self.assertIn("IAI-002",state["accepted"])
+
+    def test_only_confirmed_repeat_adds_repair_hint_and_keeps_qa(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "candidates").mkdir()
+            (root / "backlog.json").write_text('[{"id":"IAI-002","spec":"synthetic"}]')
+            (root / "checkpoint.json").write_text("{}")
+            prompts, tested = [], []
+            def fake(url, key, payload):
+                prompts.append(payload["messages"][1]["content"])
+                return {"choices": [{"finish_reason": "stop",
+                                     "message": {"content": "def f(): return 1"}}]}
+            def reject(code, *args):
+                tested.append(code)
+                raise engine.AcceptanceFailure(["Acceptance.test_exact"])
+            env = {"ATLAS_AI_LIVE": "1", "ATLAS_LOCAL_ONLY": "1"}
+            for _ in range(3):
+                engine.run(root, env, fake, reject)
+            self.assertNotIn("same candidate failed", prompts[0])
+            self.assertNotIn("same candidate failed", prompts[1])
+            self.assertIn("same candidate failed", prompts[2])
+            self.assertEqual(len(tested), 3)
+            self.assertFalse(list((root / "candidates").iterdir()))

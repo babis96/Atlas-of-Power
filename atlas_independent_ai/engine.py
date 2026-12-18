@@ -284,6 +284,16 @@ def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
                     event["role"] = "repair"
                     if prior.get("model"):
                         event["previous_model"] = prior["model"]
+                    digest = hashlib.sha256(prior["source"].encode("utf-8")).hexdigest()
+                    same_failures = sum(
+                        e.get("task") == tid
+                        and e.get("status") == "candidate-failed-isolated-qa"
+                        and e.get("candidate_sha256") == digest
+                        for e in state.get("event_ledger", {}).values()
+                    )
+                    if same_failures >= 2:
+                        prompt_feedback += ("\nThe same candidate failed isolated QA more than once. "
+                                            "Make a substantive change; do not resubmit it unchanged.")
                     prompt_feedback += ("\nRepair the previous implementation. Failed or errored checks: "
                                         + ", ".join(prior["checks"]) + "\nPrevious source:\n" + prior["source"])
                 model, raw = infer(provider, task, prompt_feedback, state, state_path, env, transport)
