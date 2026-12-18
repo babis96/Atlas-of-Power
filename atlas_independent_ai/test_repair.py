@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 import tempfile
@@ -21,6 +22,12 @@ class RepairTests(unittest.TestCase):
             env = {"ATLAS_AI_LIVE":"1","ATLAS_LOCAL_ONLY":"1"}
             engine.run(root, env, fake, reject)
             self.assertFalse(list((root/"candidates").iterdir()))
+            checkpoint = json.loads((root / "checkpoint.json").read_text())
+            failure, = checkpoint["event_ledger"].values()
+            self.assertEqual(failure["status"], "candidate-failed-isolated-qa")
+            self.assertEqual(failure["candidate_sha256"],
+                             hashlib.sha256(b"def f(): return 1\n").hexdigest())
+            self.assertNotIn("source", failure)
             engine.run(root, env, fake, lambda *args: True)
             self.assertIn("Acceptance.test_exact", prompts[1])
             self.assertIn("def f(): return 1", prompts[1])

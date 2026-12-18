@@ -29,3 +29,20 @@ class ReceiptTests(unittest.TestCase):
             path.write_text(json.dumps(state))
             with self.assertRaisesRegex(ValueError, "event"):
                 verify(root)
+
+    def test_explicit_malformed_local_handoffs_fail_closed(self):
+        for author, model in [("a", "a"), ("a", " a "), ("a", None), (None, "b"), ("", "b"), ("a", 9)]:
+            with self.subTest(author=author, model=model), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                receipt = dict(provider="local", model=model, repaired_from_model=author)
+                (root / "checkpoint.json").write_text(json.dumps({"accepted": {"IAI-005": receipt}}))
+                with self.assertRaisesRegex(ValueError, "independent model pair"):
+                    verify(root)
+
+    def test_non_handoff_and_interactive_receipts_are_not_counted(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            state = {"accepted": {"IAI-005": {"provider": "local", "model": "a"},
+                                  "IAI-006": {"provider": "interactive-session", "repaired_from_model": "a"}}}
+            (root / "checkpoint.json").write_text(json.dumps(state))
+            self.assertEqual(verify(root), [])

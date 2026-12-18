@@ -1,7 +1,23 @@
 """Read-only operational metrics; no inference or credential access."""
 import json
+import re
 from collections import Counter
 from engine import ROOT, eligible, now
+
+def failed_candidate_repeats(ledger):
+    total = known = 0
+    distinct = set()
+    for event in ledger.values():
+        if event.get("status") != "candidate-failed-isolated-qa":
+            continue
+        total += 1
+        task, digest = event.get("task"), event.get("candidate_sha256")
+        if isinstance(task, str) and task and isinstance(digest, str) and re.fullmatch(r"[a-f0-9]{64}", digest):
+            known += 1
+            distinct.add((task, digest))
+    return {"total": total, "fingerprinted": known, "distinct_task_candidates": len(distinct),
+            "repeat_attempts": known - len(distinct), "unknown": total - known}
+
 
 def report(root=ROOT, instant=None):
     instant = instant or now()
@@ -24,6 +40,7 @@ def report(root=ROOT, instant=None):
         ),
         "pending_repairs": [tid for tid in pending if state.get("repairs", {}).get(tid)],
         "ledger_events": len(ledger),
+        "failed_candidate_repeats": failed_candidate_repeats(ledger),
         "benchmark_counts": dict(Counter(r["model"] for r in benchmarks)),
         "benchmark_passes": dict(Counter(r["model"] for r in benchmarks if r.get("pass"))),
         "next_local_call_expiry_utc": datetime.fromtimestamp(rolling[0]+86400, timezone.utc).isoformat() if rolling else None,

@@ -191,7 +191,7 @@ def validate(code):
             raise Stop("private-attribute")
     return code + "\n"
 
-def qa(code, task_id, root=ROOT, method=None):
+def qa(code, task_id, root=ROOT, method=None, *, strict=False):
     # No source repo, credentials, Docker socket or network inside the container.
     if not re.fullmatch(r"IAI-[0-9]{3}", task_id):
         raise Stop("invalid-task")
@@ -217,9 +217,15 @@ def qa(code, task_id, root=ROOT, method=None):
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
             except (OSError, subprocess.TimeoutExpired):
                 pass
+            if strict:
+                raise Stop("qa-timeout") from None
             return False
         except OSError:
+            if strict:
+                raise Stop("qa-infrastructure-error") from None
             return False
+        if strict and result.returncode in (125, 126, 127):
+            raise Stop("qa-infrastructure-error")
         return result.returncode == 0
 
 class AcceptanceFailure(Stop):
@@ -228,14 +234,14 @@ class AcceptanceFailure(Stop):
         self.checks = checks
 
 def diagnose(code, task_id, root=ROOT):
-    if qa(code, task_id, root):
+    if qa(code, task_id, root, strict=True):
         return True
     # Derive selectors exclusively from trusted tests, never candidate output.
     source = (root / "acceptance" / (task_id + ".py")).read_text()
     checks = [f"{cls.name}.{method.name}" for cls in ast.parse(source).body
               if isinstance(cls, ast.ClassDef) for method in cls.body
               if isinstance(method, ast.FunctionDef) and method.name.startswith("test_")]
-    failed = [check for check in checks[:6] if not qa(code, task_id, root, method=check)]
+    failed = [check for check in checks[:6] if not qa(code, task_id, root, method=check, strict=True)]
     raise AcceptanceFailure(failed)
 
 def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
@@ -270,6 +276,7 @@ def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
                 return f"rotate:{run_limit - executed}"
             executed += 1
             event = {"task": tid, "provider": provider, "at": now().isoformat()}
+            code = None
             try:
                 prompt_feedback = feedback
                 prior = state.get("repairs", {}).get(tid)
@@ -298,6 +305,8 @@ def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
                 event["status"] = "http-" + str(error.code)
             except (OSError, ValueError, KeyError, IndexError, TypeError, Stop) as error:
                 event["status"] = str(error) if isinstance(error, Stop) else type(error).__name__
+                if code is not None and event["status"] == "candidate-failed-isolated-qa":
+                    event["candidate_sha256"] = hashlib.sha256(code.encode("utf-8")).hexdigest()
                 if isinstance(error, AcceptanceFailure):
                     event["failed_checks"] = error.checks
                     state.setdefault("repairs", {})[tid] = {"checks": error.checks, "source": code[:3000], "model": model}
@@ -311,7 +320,7 @@ def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
                     "unapproved-import", "forbidden-name", "private-attribute",
                     "candidate-failed-isolated-qa", "invalid-content",
                 }
-                if event["status"] not in candidate_failures:
+                if event["status"] not in candidate_failures | {"qa-timeout", "qa-infrastructure-error"}:
                     state.setdefault("cooldown", {})[provider] = now().timestamp() + 86400
             feedback = event["status"]
             state["feedback"][tid] = feedback
@@ -324,6 +333,8 @@ def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
             state["events"] = state["events"][-100:]
             save(state_path, state)
             print(tid, provider, event["status"], flush=True)
+            if event["status"] in {"qa-timeout", "qa-infrastructure-error"}:
+                return event["status"]
             if event["status"] == "candidate-pass":
                 if env.get("ATLAS_HANDOFF") == "1":
                     return "handoff-pass"
