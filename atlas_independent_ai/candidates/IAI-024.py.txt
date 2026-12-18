@@ -1,0 +1,14 @@
+def conflicting_values(records):
+    conflicting = []
+    claim_values = {}
+    for record in records:
+        claim_id = record['claim_id']
+        value = record['value']
+        if claim_id in claim_values:
+            if value not in claim_values[claim_id]:
+                claim_values[claim_id].add(value)
+            else:
+                conflicting.append(claim_id)
+        else:
+            claim_values[claim_id] = {value}
+    return [claim_id for claim_id in claim_values if len(claim_values[claim_id]) > 1]
