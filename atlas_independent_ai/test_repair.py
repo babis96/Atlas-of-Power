@@ -42,6 +42,10 @@ class RepairTests(unittest.TestCase):
             (root / "candidates").mkdir()
             (root / "backlog.json").write_text('[{"id":"IAI-002","spec":"synthetic"}]')
             (root / "checkpoint.json").write_text("{}")
+            (root / "acceptance").mkdir()
+            fixed_test = "# immutable synthetic acceptance fixture\n"
+            fixture = root / "acceptance" / "IAI-002.py"
+            fixture.write_text(fixed_test)
             prompts, tested, sampling = [], [], []
             def fake(url, key, payload):
                 prompts.append(payload["messages"][1]["content"])
@@ -52,14 +56,21 @@ class RepairTests(unittest.TestCase):
                 tested.append(code)
                 raise engine.AcceptanceFailure(["Acceptance.test_exact"])
             env = {"ATLAS_AI_LIVE": "1", "ATLAS_LOCAL_ONLY": "1"}
-            for _ in range(3):
+            for _ in range(5):
                 engine.run(root, env, fake, reject)
             self.assertNotIn("same candidate failed", prompts[0])
             self.assertNotIn("same candidate failed", prompts[1])
             self.assertIn("same candidate failed", prompts[2])
-            self.assertEqual(sampling, [(0.1, 1024), (0.1, 1024), (0.35, 1024)])
+            self.assertIn("def f(): return 1", prompts[3])
+            self.assertNotIn("def f(): return 1", prompts[4])
+            self.assertIn("Acceptance.test_exact", prompts[4])
+            self.assertIn("Write a fresh implementation", prompts[4])
+            self.assertEqual(sampling, [(0.1, 1024)] * 2 + [(0.35, 1024)] * 3)
             checkpoint = json.loads((root / "checkpoint.json").read_text())
             self.assertEqual(checkpoint["events"][-1]["sampling"], "local-repeat-diversity")
-            self.assertEqual(len(checkpoint["calls"]["local"]), 3)
-            self.assertEqual(len(tested), 3)
+            self.assertEqual(checkpoint["events"][-1]["repair_context"], "contract-only")
+            self.assertEqual(len(checkpoint["calls"]["local"]), 5)
+            self.assertTrue(all(fixed_test in prompt for prompt in prompts))
+            self.assertEqual(fixture.read_text(), fixed_test)
+            self.assertEqual(len(tested), 5)
             self.assertFalse(list((root / "candidates").iterdir()))

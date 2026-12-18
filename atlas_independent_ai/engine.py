@@ -298,8 +298,13 @@ def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
                         diversify = provider == "local"
                         prompt_feedback += ("\nThe same candidate failed isolated QA more than once. "
                                             "Make a substantive change; do not resubmit it unchanged.")
-                    prompt_feedback += ("\nRepair the previous implementation. Failed or errored checks: "
-                                        + ", ".join(prior["checks"]) + "\nPrevious source:\n" + prior["source"])
+                    if provider == "local" and same_failures >= 4:
+                        event["repair_context"] = "contract-only"
+                        prompt_feedback += ("\nWrite a fresh implementation from the task contract and fixed tests. "
+                                            "Failed or errored checks: " + ", ".join(prior["checks"]))
+                    else:
+                        prompt_feedback += ("\nRepair the previous implementation. Failed or errored checks: "
+                                            + ", ".join(prior["checks"]) + "\nPrevious source:\n" + prior["source"])
                 if diversify:
                     event["sampling"] = "local-repeat-diversity"
                 model, raw = infer(provider, task, prompt_feedback, state, state_path, env, transport,
