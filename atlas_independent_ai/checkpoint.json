@@ -1799,7 +1799,10 @@
       1797602211.550796,
       1797602300.598074,
       1797602321.562349,
-      1797602336.835763
+      1797602336.835763,
+      1797602403.452047,
+      1797602426.700422,
+      1797602441.223224
     ]
   },
   "cooldown": {
@@ -11473,6 +11476,22 @@
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-014"
     },
+    "8b05de6c1a10f6cab2cf521e4f6c184b6c851e7fac2b2c0b6efe498fec436d42": {
+      "at": "2026-12-18T14:00:26.700009+00:00",
+      "candidate_sha256": "681e9691221bd45515202411796dd96ffac6e2329d3f9206015ae53d72706daf",
+      "failed_checks": [
+        "Tests.test_contract"
+      ],
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "provider": "local",
+      "repair_context": "contract-only",
+      "repair_strategy": "validate-contract-cases",
+      "role": "repair",
+      "sampling": "local-repeat-diversity",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-006"
+    },
     "8b0ebfff5ab6c0c79c399cbcb7f68ecb97fe0d22437ddcad0cc22d1e8441e2bf": {
       "at": "2026-12-18T09:16:40.248192+00:00",
       "candidate_sha256": "900cc2e620243bc2dcaed282c86f21708cab227908587282d30d229e3dc4d25d",
@@ -17823,6 +17842,23 @@
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-029"
     },
+    "e95cb6bc8391aa8dd1fbacec9d1b5902caf0facfe56e61e0eeaf3a52841a7f00": {
+      "at": "2026-12-18T14:00:41.222886+00:00",
+      "candidate_sha256": "c500f78d1c33b6d792a386aa077895a97142c00198e12ad53d86a7e336e5c1c2",
+      "failed_case_hint": "source_coverage with a bare string must raise ValueError.",
+      "failed_checks": [
+        "Tests.test_contract"
+      ],
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "provider": "local",
+      "repair_context": "contract-only",
+      "repair_strategy": "validate-contract-cases",
+      "role": "repair",
+      "sampling": "local-repeat-diversity",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-007"
+    },
     "e99444156dded3ddb3d4102a1c8de29be2181d2a41ef67136e9a0dcdc819d97f": {
       "at": "2026-12-18T08:02:35.017789+00:00",
       "candidate_sha256": "634278c8af2934e91c79af823d958e0d46934b06eba023bc3dfcd2ee2b8efaf2",
@@ -19225,6 +19261,23 @@
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-006"
     },
+    "fb4fb58ef4ca63716b7f7a709069d9004f4158e08823c24a3566ad8fa8cabf60": {
+      "at": "2026-12-18T14:00:03.451768+00:00",
+      "candidate_sha256": "7393050bad0e70e27aa3205be90621462c7facf9bcfae1436157a7167df0aade",
+      "failed_case_hint": "coverage_ratio with a boolean count must raise ValueError.",
+      "failed_checks": [
+        "Tests.test_contract"
+      ],
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "provider": "local",
+      "repair_context": "contract-only",
+      "repair_strategy": "validate-contract-cases",
+      "role": "repair",
+      "sampling": "local-repeat-diversity",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-014"
+    },
     "fb50f198954e17282facfaa28d908e6c212b17d092a0091f8af445f012ab29d5": {
       "at": "2026-12-18T12:46:00.795882+00:00",
       "candidate_sha256": "4fd3fbf1aa94710eaac991f1d8398a5530f18a1efe6ade154f14bdfd80dc03da",
@@ -19648,48 +19701,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-18T12:55:40.980940+00:00",
-      "candidate_sha256": "e040da0fd178615b40fd687026327d1fd118723c078d825f71c878774f6bc514",
-      "failed_checks": [
-        "Tests.test_contract"
-      ],
-      "model": "qwen2.5-coder-3b-instruct-q4_k_m",
-      "previous_model": "qwen2.5-coder-7b-instruct-q4_k_m",
-      "provider": "local",
-      "role": "repair",
-      "sampling": "local-repeat-diversity",
-      "status": "candidate-failed-isolated-qa",
-      "task": "IAI-007"
-    },
-    {
-      "at": "2026-12-18T12:56:39.322938+00:00",
-      "candidate_sha256": "a8233463810b1dcf88c6c26e9187df2d9f981f5d350292edeb5de37c084f8c2d",
-      "failed_checks": [
-        "Tests.test_contract"
-      ],
-      "model": "granite-3.3-2b-instruct-q4_k_m",
-      "previous_model": "qwen2.5-coder-3b-instruct-q4_k_m",
-      "provider": "local",
-      "role": "repair",
-      "sampling": "local-repeat-diversity",
-      "status": "candidate-failed-isolated-qa",
-      "task": "IAI-014"
-    },
-    {
-      "at": "2026-12-18T12:56:54.086891+00:00",
-      "candidate_sha256": "26599c9050928dd678b3aa98b1047b4e78b5365138c172354527b1aad859c0ec",
-      "failed_checks": [
-        "Tests.test_contract"
-      ],
-      "model": "granite-3.3-2b-instruct-q4_k_m",
-      "previous_model": "qwen2.5-coder-3b-instruct-q4_k_m",
-      "provider": "local",
-      "role": "repair",
-      "sampling": "local-repeat-diversity",
-      "status": "candidate-failed-isolated-qa",
-      "task": "IAI-006"
-    },
     {
       "at": "2026-12-18T12:57:02.665609+00:00",
       "candidate_sha256": "e040da0fd178615b40fd687026327d1fd118723c078d825f71c878774f6bc514",
@@ -21071,6 +21082,56 @@
       "sampling": "local-repeat-diversity",
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-007"
+    },
+    {
+      "at": "2026-12-18T14:00:03.451768+00:00",
+      "candidate_sha256": "7393050bad0e70e27aa3205be90621462c7facf9bcfae1436157a7167df0aade",
+      "failed_case_hint": "coverage_ratio with a boolean count must raise ValueError.",
+      "failed_checks": [
+        "Tests.test_contract"
+      ],
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "provider": "local",
+      "repair_context": "contract-only",
+      "repair_strategy": "validate-contract-cases",
+      "role": "repair",
+      "sampling": "local-repeat-diversity",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-014"
+    },
+    {
+      "at": "2026-12-18T14:00:26.700009+00:00",
+      "candidate_sha256": "681e9691221bd45515202411796dd96ffac6e2329d3f9206015ae53d72706daf",
+      "failed_checks": [
+        "Tests.test_contract"
+      ],
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "provider": "local",
+      "repair_context": "contract-only",
+      "repair_strategy": "validate-contract-cases",
+      "role": "repair",
+      "sampling": "local-repeat-diversity",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-006"
+    },
+    {
+      "at": "2026-12-18T14:00:41.222886+00:00",
+      "candidate_sha256": "c500f78d1c33b6d792a386aa077895a97142c00198e12ad53d86a7e336e5c1c2",
+      "failed_case_hint": "source_coverage with a bare string must raise ValueError.",
+      "failed_checks": [
+        "Tests.test_contract"
+      ],
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "provider": "local",
+      "repair_context": "contract-only",
+      "repair_strategy": "validate-contract-cases",
+      "role": "repair",
+      "sampling": "local-repeat-diversity",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-007"
     }
   ],
   "feedback": {
@@ -21123,10 +21184,10 @@
       }
     },
     "granite-3.3-2b-instruct-q4_k_m": {
-      "attempts": 549,
+      "attempts": 552,
       "passed": 13,
       "statuses": {
-        "candidate-failed-isolated-qa": 535,
+        "candidate-failed-isolated-qa": 538,
         "candidate-pass": 13,
         "private-attribute": 1
       }
@@ -21167,31 +21228,30 @@
   },
   "repairs": {
     "IAI-006": {
-      "candidate_sha256": "83a9c3c0ba00380201737ed6eda14ed685045d9fba4674ee8612462a56f26010",
+      "candidate_sha256": "681e9691221bd45515202411796dd96ffac6e2329d3f9206015ae53d72706daf",
       "checks": [
         "Tests.test_contract"
       ],
-      "failed_case_hint": "year_bucket(True) must raise ValueError.",
-      "model": "qwen2.5-coder-3b-instruct-q4_k_m",
-      "source": "def year_bucket(year: int) -> int:\n    if not isinstance(year, int):\n        raise ValueError(\"Year must be an integer.\")\n    if year < 1 or year > 9999:\n        raise ValueError(\"Year must be between 1 and 9999 inclusive.\")\n\n    decade = (year // 10) * 10\n    return decade\n"
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "source": "from collections import hashlib\nfrom typing import Union\n\ndef year_bucket(year: Union[int, bool]) -> int:\n    if not isinstance(year, int):\n        raise ValueError(\"Input must be an integer\")\n    if year in (True, False, 0, 10000):\n        raise ValueError(\"Input must be an integer within the range 0-9999\")\n    \n    return (year // 10) * 10\n"
     },
     "IAI-007": {
-      "candidate_sha256": "9fa8dc77eb981ca4f85c3aad32ff082c1a36bae26f9baabd6670f8c1fc4213d5",
+      "candidate_sha256": "c500f78d1c33b6d792a386aa077895a97142c00198e12ad53d86a7e336e5c1c2",
       "checks": [
         "Tests.test_contract"
       ],
       "failed_case_hint": "source_coverage with a bare string must raise ValueError.",
-      "model": "qwen2.5-coder-3b-instruct-q4_k_m",
-      "source": "from collections import defaultdict\n\ndef source_coverage(records):\n    if not records:\n        return {}\n    if not all(isinstance(record, str) for record in records):\n        raise ValueError(\"All records must be nonempty strings.\")\n    \n    counts = defaultdict(int)\n    for record in records:\n        counts[record] += 1\n    \n    return dict(counts)\n"
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "source": "from collections import Counter\nfrom typing import List, Dict\n\ndef source_coverage(records: List[str]) -> Dict[str, int]:\n    if not records:\n        return {}\n    if not all(records):\n        raise ValueError(\"Input list cannot contain empty strings\")\n    return dict(Counter(records))\n"
     },
     "IAI-014": {
-      "candidate_sha256": "ab3eae1eea39f90289fdfe2b261d1c2cc6bb3199b3586c5d1031319670adf052",
+      "candidate_sha256": "7393050bad0e70e27aa3205be90621462c7facf9bcfae1436157a7167df0aade",
       "checks": [
         "Tests.test_contract"
       ],
       "failed_case_hint": "coverage_ratio with a boolean count must raise ValueError.",
-      "model": "qwen2.5-coder-3b-instruct-q4_k_m",
-      "source": "def coverage_ratio(found, total):\n    if not isinstance(found, int) or not isinstance(total, int):\n        raise ValueError(\"Both found and total must be integers.\")\n    if total == 0:\n        return 0.0\n    if found > total:\n        raise ValueError(\"found must be less than or equal to total.\")\n    return found / total\n"
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "source": "from collections import defaultdict\nfrom typing import Union\n\ndef coverage_ratio(found: int, total: int) -> Union[float, str]:\n    if total == 0:\n        return \"0.0\"\n    if not isinstance(found, int) or not isinstance(total, int):\n        raise ValueError(\"Both inputs must be integers.\")\n    if found < 0 or total < 0:\n        raise ValueError(\"Both inputs must be non-negative integers.\")\n    if total == 0:\n        return \"0.0\"\n    return found / total\n"
     }
   }
 }
