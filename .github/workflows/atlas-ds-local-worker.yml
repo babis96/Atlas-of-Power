@@ -1,0 +1,37 @@
+name: Atlas Data Science local worker
+on:
+  push:
+    branches: [atlas-data-science-engine]
+    paths: ['research/atlas-data-science/worker/**', '.github/workflows/atlas-ds-local-worker.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: atlas-data-science-local-worker
+jobs:
+  implement:
+    if: github.repository == 'babis96/Atlas-of-Power' && github.ref == 'refs/heads/atlas-data-science-engine' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 4aa74f40d1f9ae49ab11f0f0a60777debdc2e43a
+          path: .worker
+          persist-credentials: false
+      - run: docker pull python:3.12-slim
+      - run: bash research/atlas-data-science/worker/run.sh
+      - name: Save worker outputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add -- research/atlas-data-science/worker/checkpoint.json
+          if test -d research/atlas-data-science/worker/candidates; then git add -A -- research/atlas-data-science/worker/candidates; fi
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "Atlas Data Science Worker"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Data Science worker: record isolated local implementation batch"
+          gh auth setup-git
+          git push origin HEAD:refs/heads/atlas-data-science-engine

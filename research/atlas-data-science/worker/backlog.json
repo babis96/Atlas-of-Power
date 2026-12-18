@@ -1,0 +1,14 @@
+[
+  {
+    "id": "IAI-008",
+    "spec": "Implement version_links(rows) returning a dict mapping each work_id to a sorted list of distinct (version_id, blob_id) tuples. Rows are triples of non-empty strings. Preserve shared blobs across works. Conflicting blobs for one work/version raise ValueError."
+  },
+  {
+    "id": "IAI-009",
+    "spec": "Implement source_key(namespace, source_id) returning a tuple of the two exact strings. Reject nonstrings and empty or whitespace-only arguments with ValueError. Preserve casing and internal punctuation."
+  },
+  {
+    "id": "IAI-017",
+    "spec": "Implement reconcile_counts(seen, success, skipped, failed, blocked). Inputs must be nonnegative exact integers. Return True if and only if the four outcomes sum to seen. Raise ValueError for invalid inputs."
+  }
+]

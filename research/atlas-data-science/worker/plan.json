@@ -1,0 +1,1006 @@
+{
+  "source_commit": "02a97018604e04b1d74cfcf32d47422a5b137d38",
+  "source_path": "docs/ATLAS_DATA_SCIENCE_MASTER_PLAN_TB200.md",
+  "tasks": [
+    {
+      "tb": "001",
+      "deliverable": "Local precheck root, active PID/port, Python, SQLite/FTS, CPU/RAM/disk & versions",
+      "acceptance": "receipt με πραγματικές τιμές και no-write sentinel"
+    },
+    {
+      "tb": "002",
+      "deliverable": "Απογραφή όλων των ενεργών DBs, `sqlite_master`, table_xinfo, triggers/views/FKs/indices, WAL",
+      "acceptance": "ενεργό DB κάθε provider βεβαιωμένο, schema hashes"
+    },
+    {
+      "tb": "003",
+      "deliverable": "Consistent SQLite backup via API + code/config manifest σε safe folder",
+      "acceptance": "quick_check, counts και restore στο staging, όχι live copy WAL"
+    },
+    {
+      "tb": "004",
+      "deliverable": "Enumerate running routes/read wrappers `atlas_knowledge`, `atlas_mentions`, review, ownership",
+      "acceptance": "πραγματικά request/response receipts και effective DBNAME mapping"
+    },
+    {
+      "tb": "005",
+      "deliverable": "Replay baseline existing test suites + live entity/profile/anchor queries",
+      "acceptance": "logs για pass/fail/preexisting, no regression baseline"
+    },
+    {
+      "tb": "006",
+      "deliverable": "Pin Git snapshots (workstation/population/source) & diff installed code",
+      "acceptance": "HEAD check, code hash mismatch reported, όχι guessed version"
+    },
+    {
+      "tb": "007",
+      "deliverable": "Crosswalk existing ontology TB064/Systems tables to DS logical objects",
+      "acceptance": "κάθε field mapping, unresolved schema marked blocked"
+    },
+    {
+      "tb": "008",
+      "deliverable": "Source/work/version/blob mapping, origin group vocabulary",
+      "acceptance": "one work multiple versions, same blob multiple works tests"
+    },
+    {
+      "tb": "009",
+      "deliverable": "Existing ID namespaces + alias/redirect contract",
+      "acceptance": "same name distinct IDs, repeated source ID stable within namespace"
+    },
+    {
+      "tb": "010",
+      "deliverable": "Claim/assessment/review state mapping + knowledge-time availability",
+      "acceptance": "future assessment not visible before recorded time"
+    },
+    {
+      "tb": "011",
+      "deliverable": "Temporal bounds contract with source/event/knowledge time",
+      "acceptance": "point/interval/unknown strict overlap fixtures"
+    },
+    {
+      "tb": "012",
+      "deliverable": "World isolation constraints at storage, adapters and API",
+      "acceptance": "synthetic pointers in historical query rejected"
+    },
+    {
+      "tb": "013",
+      "deliverable": "Exact Decimal/unit/period vocabulary mapping financial tables",
+      "acceptance": "zeros, NULL, signed values, precision and scope round-trip"
+    },
+    {
+      "tb": "014",
+      "deliverable": "Migration dry-run plan, version guard/additive SQL",
+      "acceptance": "incorrect schema version aborts with no DB change"
+    },
+    {
+      "tb": "015",
+      "deliverable": "Dependency DAG, result identity, snapshot fingerprint spec",
+      "acceptance": "deterministic hash for reordered set, changed inputs invalidate"
+    },
+    {
+      "tb": "016",
+      "deliverable": "Security & rights registry, permitted source export and local-only guards",
+      "acceptance": "restricted fixture not exported, path traversal/input rejected"
+    },
+    {
+      "tb": "017",
+      "deliverable": "Instrument data counters, error taxonomy and baseline manifest",
+      "acceptance": "reconcile seen versus success/skipped/failed/blocked"
+    },
+    {
+      "tb": "018",
+      "deliverable": "Define benchmark corpora and human QA instructions, annotation budget",
+      "acceptance": "frozen scopes, no claim of measured gold yet"
+    },
+    {
+      "tb": "019",
+      "deliverable": "Verify restore/revision reconciliation procedure on disposable copy",
+      "acceptance": "restore old views and preserve simulated new review records"
+    },
+    {
+      "tb": "020",
+      "deliverable": "DS-G0 review + agreed mapping/changed-files plan for A–C",
+      "acceptance": "go/no-go receipt; if blocked report precise missing field or approval"
+    },
+    {
+      "tb": "021",
+      "deliverable": "Pinned manifest adapters for atlas.sqlite/objects/source-research branch",
+      "acceptance": "all eligible units have immutable refs; no bulk branch merge"
+    },
+    {
+      "tb": "022",
+      "deliverable": "Stream Eλένη raw source partitions and v1.2 persisted records",
+      "acceptance": "each decade hash/count vs report; mismatch quarantined"
+    },
+    {
+      "tb": "023",
+      "deliverable": "Import NER-v1 candidate records with original row, provenance and labels",
+      "acceptance": "raw line slice/hash, excluded withdrawn rows; counts not added to speaker records"
+    },
+    {
+      "tb": "024",
+      "deliverable": "Adapter for speaker labels; speaker vs cited person channels",
+      "acceptance": "same row can bear both distinct annotation roles, no duplicate person entity"
+    },
+    {
+      "tb": "025",
+      "deliverable": "Directory adapter (Igglesis/Boukas/Patras sample where obtainable)",
+      "acceptance": "real page/row/column anchors or explicit inaccessible state"
+    },
+    {
+      "tb": "026",
+      "deliverable": "FEK article/paragraph hierarchy and versioned legal number",
+      "acceptance": "two amendment versions distinct; absent effective date unknown"
+    },
+    {
+      "tb": "027",
+      "deliverable": "Structured CSV/JSON namespace/record/path parser",
+      "acceptance": "schema mismatch and missing fields reported, idempotent imports"
+    },
+    {
+      "tb": "028",
+      "deliverable": "Language/date/genre and source eligibility manifest",
+      "acceptance": "unknown language/date stays unknown, expected count nullable"
+    },
+    {
+      "tb": "029",
+      "deliverable": "Byte/version/source duplicate and origin dependence matcher",
+      "acceptance": "copied paragraph across editions grouped only with evidence, not independent votes"
+    },
+    {
+      "tb": "030",
+      "deliverable": "Native PDF text extraction and quality flags using active page index",
+      "acceptance": "body hashes verified; garbled extraction routed not dropped"
+    },
+    {
+      "tb": "031",
+      "deliverable": "Page render/deskew and transform storage",
+      "acceptance": "verified anchor bbox maps back to same original page/rotation"
+    },
+    {
+      "tb": "032",
+      "deliverable": "Column/block ordering parser with layout fixtures",
+      "acceptance": "two newspaper columns not incorrectly concatenated"
+    },
+    {
+      "tb": "033",
+      "deliverable": "Optional local OCR baseline and word/line coords",
+      "acceptance": "CER/WER manually on seed pages; exact original preserved"
+    },
+    {
+      "tb": "034",
+      "deliverable": "Reversible normalization + whitespace/hyphen maps",
+      "acceptance": "polytonic, mixed script, supplementary-char, multiline offsets roundtrip"
+    },
+    {
+      "tb": "035",
+      "deliverable": "Table extraction skeleton: cells/header/footnote and continuation",
+      "acceptance": "merged header and row label association fixtures"
+    },
+    {
+      "tb": "036",
+      "deliverable": "Evidence anchor adapter E42/E44 currently active",
+      "acceptance": "raw locator opens verified original; no fake crops without bytes"
+    },
+    {
+      "tb": "037",
+      "deliverable": "Per-unit quality/rejected-page audit",
+      "acceptance": "no silently skipped low-quality unit, counts reconcile"
+    },
+    {
+      "tb": "038",
+      "deliverable": "Streaming partition writer/checkpoint/lease/retry/cancel",
+      "acceptance": "crash midpartition resume without duplicate commit"
+    },
+    {
+      "tb": "039",
+      "deliverable": "Build generation staging, hash manifests, activate read-only index",
+      "acceptance": "old active readers stable, failed QA leaves pointer unchanged"
+    },
+    {
+      "tb": "040",
+      "deliverable": "DS-G1 exact-anchor and raw-preservation gate",
+      "acceptance": "100% published exact anchor revalidation/no new orphans; blocked units reported"
+    },
+    {
+      "tb": "041",
+      "deliverable": "Freeze legacy baseline rules/tables 302 and POP130 as shadow",
+      "acceptance": "same-input legacy output fingerprint or documented mismatch"
+    },
+    {
+      "tb": "042",
+      "deliverable": "PER/ORG/LOC/ASSET/ROLE/DATE/MONEY/PERCENT tag guidelines",
+      "acceptance": "representative nested name/role/ambiguity cases annotated"
+    },
+    {
+      "tb": "043",
+      "deliverable": "Gold sampler by source+decade+quality with negatives/zero-candidate rows",
+      "acceptance": "manifest reproducible, sampling probabilities stored"
+    },
+    {
+      "tb": "044",
+      "deliverable": "Annotation workflow with double annotation test and adjudication",
+      "acceptance": "disagreement log, source/offset integrity, frozen guideline v"
+    },
+    {
+      "tb": "045",
+      "deliverable": "Split corpus by origin, entity challenge, chronological challenge",
+      "acceptance": "no train/test work leakage; shared-source conflict reported"
+    },
+    {
+      "tb": "046",
+      "deliverable": "Exact alias dictionary token matcher, prefix trie/FTS",
+      "acceptance": "accented/abbrev/multiword and word-boundary cases"
+    },
+    {
+      "tb": "047",
+      "deliverable": "Name candidate normalization, surname-first, initials, variants",
+      "acceptance": "exact surface stays identical; partial initials not expanded as facts"
+    },
+    {
+      "tb": "048",
+      "deliverable": "Greek historical open PER patterns beyond honorifics",
+      "acceptance": "unseen names in uppercase, surname-first, genitive challenge candidates"
+    },
+    {
+      "tb": "049",
+      "deliverable": "Open ORG prefixes/suffixes/legal forms/abbr/foreign tokens",
+      "acceptance": "generic headers rejected, nested place retained, organization not person"
+    },
+    {
+      "tb": "050",
+      "deliverable": "English/French candidate rules and language-routing tests",
+      "acceptance": "Greek-to-Latin variants retained; unsupported languages flagged"
+    },
+    {
+      "tb": "051",
+      "deliverable": "Directory layout row candidate parser with heading inheritance",
+      "acceptance": "entity cell, trade names and profession separated, exact cell witness"
+    },
+    {
+      "tb": "052",
+      "deliverable": "N-gram/shape/open-span proposals + rarity features",
+      "acceptance": "detects held-out name not in any dictionary, false positives sampled"
+    },
+    {
+      "tb": "053",
+      "deliverable": "Merge proposal lattice with overlaps and separate votes",
+      "acceptance": "identical span dedup, alternative boundary/type not lost"
+    },
+    {
+      "tb": "054",
+      "deliverable": "Remove 120-hits cap as silent truncation; process resumably",
+      "acceptance": "long unit all partitions accounted incl boundary candidates"
+    },
+    {
+      "tb": "055",
+      "deliverable": "Train local CRF/perceptron baseline if gold support adequate",
+      "acceptance": "frozen code/data seed/model hash and dev metrics, no test tuning"
+    },
+    {
+      "tb": "056",
+      "deliverable": "Optional shadow transformer benchmark or explicit blocked reason",
+      "acceptance": "compare with B0/B1/B2, license/memory receipt, no paid API"
+    },
+    {
+      "tb": "057",
+      "deliverable": "Confidence calibration and OOD/abstention routing",
+      "acceptance": "ECE/Brier/support, uncalibrated strata not probabilities"
+    },
+    {
+      "tb": "058",
+      "deliverable": "Evaluate exact PER/ORG precision/recall, unseen names, corpus drift",
+      "acceptance": "group CIs/subgroups/error buckets and DQ checks"
+    },
+    {
+      "tb": "059",
+      "deliverable": "Discovery inbox candidate query/sort states, old mode compatibility",
+      "acceptance": "separate people/orgs; equal name key doesn't merge; pagination stable"
+    },
+    {
+      "tb": "060",
+      "deliverable": "DS-G2 review and MVP-1 staged candidate release",
+      "acceptance": "measured gates or candidate-only restricted scope, no new canonical entities"
+    },
+    {
+      "tb": "061",
+      "deliverable": "Build versioned known index from active entity+alias and namespace",
+      "acceptance": "counts/ID crosswalk equal snapshot, no duplicate canonical IDs"
+    },
+    {
+      "tb": "062",
+      "deliverable": "Source identifier blocking with namespace and kind",
+      "acceptance": "same external identifier in different namespaces not conflated"
+    },
+    {
+      "tb": "063",
+      "deliverable": "Fuzzy blocks for trigram, edit, initials, translit, org tokens",
+      "acceptance": "recall@200 measured; large-block truncation flagged"
+    },
+    {
+      "tb": "064",
+      "deliverable": "Add temporal/place/context block hints with explicit provenance",
+      "acceptance": "conflicting role/date not forcibly eliminated, unknown retained"
+    },
+    {
+      "tb": "065",
+      "deliverable": "Retrieve candidate union with deterministic ranking/top-k",
+      "acceptance": "shuffled inputs yield same candidate IDs/order; gold candidate recall"
+    },
+    {
+      "tb": "066",
+      "deliverable": "Pair gold labels incl hard common surname, NIL and org succession",
+      "acceptance": "≥planned minima or report insufficient support; duplicate-origin split check"
+    },
+    {
+      "tb": "067",
+      "deliverable": "Pair features and missing indicators, exact ID evidence",
+      "acceptance": "features explainable, unknown !== negative, test no future leak"
+    },
+    {
+      "tb": "068",
+      "deliverable": "Estimate logistic or Fellegi–Sunter baseline and calibrate",
+      "acceptance": "eval gold pairs + proper prior, held-out reliability curves"
+    },
+    {
+      "tb": "069",
+      "deliverable": "Detect incompatible confirmed type/namespace/bounds",
+      "acceptance": "fixture hard constraints block, retrospective doc not fake conflict"
+    },
+    {
+      "tb": "070",
+      "deliverable": "NIL/no-match evaluation distinct from outside-block miss",
+      "acceptance": "NIL score/recall, unmatched false-negative audit"
+    },
+    {
+      "tb": "071",
+      "deliverable": "Conservative provisional clustering with cannot-link",
+      "acceptance": "A-B-C bridge with A≠C not merged; singleton preserved"
+    },
+    {
+      "tb": "072",
+      "deliverable": "Cluster split/merge proposal, stable provisional revision IDs",
+      "acceptance": "multiple alternatives preserved, prior snapshot reconstructible"
+    },
+    {
+      "tb": "073",
+      "deliverable": "Identity review inbox with original evidence, disagreement, priority",
+      "acceptance": "accept/reject/defer/new choices use exact target/version"
+    },
+    {
+      "tb": "074",
+      "deliverable": "Reviewer decision state machine and append-only receipts",
+      "acceptance": "stale revision 409; no raw/canonical write without accepted adapter"
+    },
+    {
+      "tb": "075",
+      "deliverable": "Explicit ontology adapter new entity/alias/link promotion",
+      "acceptance": "two homonyms remain different IDs; accepted name provenance linked"
+    },
+    {
+      "tb": "076",
+      "deliverable": "Impact preview for existing canonical merge/split and redirection",
+      "acceptance": "show affected claims/observations/edges; old IDs remain queryable"
+    },
+    {
+      "tb": "077",
+      "deliverable": "Undo/supersede decisions and stale dependency invalidation",
+      "acceptance": "after undo old graph fingerprint restored for current relevant scope"
+    },
+    {
+      "tb": "078",
+      "deliverable": "Link/cluster holdout evaluation with NIL/high-risk stratification",
+      "acceptance": "recall/precision/B-cubed and CI, hard violations = zero"
+    },
+    {
+      "tb": "079",
+      "deliverable": "Audit new accepted IDs vs forms vs matches and reviewer throughput",
+      "acceptance": "sample exact ID accuracy and distinct counter reconciliation"
+    },
+    {
+      "tb": "080",
+      "deliverable": "DS-G3 identity checkpoint, actual pilot adjudication",
+      "acceptance": "only reviewed IDs passed to subsequent claims, no bulk merge"
+    },
+    {
+      "tb": "081",
+      "deliverable": "Predicate registry and ontology constraints mapping",
+      "acceptance": "subject/object kinds, inverses, scope and qualifiers test"
+    },
+    {
+      "tb": "082",
+      "deliverable": "Split clauses/rows; candidate argument lattice anchored",
+      "acceptance": "historical abbreviation, same-sentence vs other clause tests"
+    },
+    {
+      "tb": "083",
+      "deliverable": "Person life/education/office extraction rules & reviewed labels",
+      "acceptance": "biography date not document time; title alone not occupant"
+    },
+    {
+      "tb": "084",
+      "deliverable": "Board/member/election/appointment/resignation extraction",
+      "acceptance": "point snapshot not continuous tenure; record role/stage"
+    },
+    {
+      "tb": "085",
+      "deliverable": "Family extraction explicit relationships (manual review gate)",
+      "acceptance": "same surname/board fellowship generates no kinship claim"
+    },
+    {
+      "tb": "086",
+      "deliverable": "Legal entity founding/rename/succession/liquidation extraction",
+      "acceptance": "merger/successor stays distinct unless legal continuity verified"
+    },
+    {
+      "tb": "087",
+      "deliverable": "Ownership/share/vote/control/benefit candidate extraction",
+      "acceptance": "class/denominator missing => incomplete, not inferred control"
+    },
+    {
+      "tb": "088",
+      "deliverable": "Credit/loan/guarantee stages and participant roles",
+      "acceptance": "proposal not signed/disbursed, guarantee not loan"
+    },
+    {
+      "tb": "089",
+      "deliverable": "Public contract/decree/benefit candidate extraction",
+      "acceptance": "eligibility/award/payment separate, explicit legal reference"
+    },
+    {
+      "tb": "090",
+      "deliverable": "Ship/asset transfer/ownership/operator candidate extraction",
+      "acceptance": "same vessel name distinct identifier/time; agreement ≠ registration"
+    },
+    {
+      "tb": "091",
+      "deliverable": "Historical place/facility/location roles and precision",
+      "acceptance": "HQ not factory, unknown point not mapped"
+    },
+    {
+      "tb": "092",
+      "deliverable": "Negation/modality/quotation attribution classifier",
+      "acceptance": "reported allegation/denial/proposed/hypothetical preserved"
+    },
+    {
+      "tb": "093",
+      "deliverable": "Context/coreference candidates with conservative proof path",
+      "acceptance": "ambiguous pronouns abstain; source IDs retained"
+    },
+    {
+      "tb": "094",
+      "deliverable": "Train/evaluate relation classifier against no-relation hard negatives",
+      "acceptance": "exact predicate/role/arguments/polarity results; co-mention not relation"
+    },
+    {
+      "tb": "095",
+      "deliverable": "Event identity candidates and source-local claim dedup",
+      "acceptance": "same amount different stage/day distinct; copies same origin not new facts"
+    },
+    {
+      "tb": "096",
+      "deliverable": "Review conflicting candidate claims including endpoint option",
+      "acceptance": "unresolved endpoint cannot promote; competing sources retained"
+    },
+    {
+      "tb": "097",
+      "deliverable": "Numeric extraction raw token+locale/scale/negative/missing rules",
+      "acceptance": "decimal/comma/parentheses/dash edge cases exact"
+    },
+    {
+      "tb": "098",
+      "deliverable": "Link table values to header/footnote, date, basis, perimeter",
+      "acceptance": "tuple exact, ambiguous unit quarantined; no silent inference"
+    },
+    {
+      "tb": "099",
+      "deliverable": "Metric + event mappings through canonical adapter with assessment histories",
+      "acceptance": "scalar/relation/event provenance closure; existing QA unchanged"
+    },
+    {
+      "tb": "100",
+      "deliverable": "DS-G3 claims/numeric release check with sample real dossiers",
+      "acceptance": "class metrics, conflicts, no unreviewed/high-risk facts promoted"
+    },
+    {
+      "tb": "101",
+      "deliverable": "FTS schema on original and search-normalized layers",
+      "acceptance": "exact phrase returns raw text+source; accent variants don't erase original"
+    },
+    {
+      "tb": "102",
+      "deliverable": "Indexed date/type/source/metric filters + query plan tuning",
+      "acceptance": "relevant scoped results and EXPLAIN no full scan typical query"
+    },
+    {
+      "tb": "103",
+      "deliverable": "Alias expansion and fuzzy query retrieval",
+      "acceptance": "initials/translit options labeled, homonym results separate"
+    },
+    {
+      "tb": "104",
+      "deliverable": "Optional offline semantic retrieval benchmark vs lexical",
+      "acceptance": "improvement on frozen qrels or disable; semantic ≠ exact match"
+    },
+    {
+      "tb": "105",
+      "deliverable": "RRF/rerank, duplicate origin and counterevidence diversity",
+      "acceptance": "copied pages not top repeated; conflicting claims appear"
+    },
+    {
+      "tb": "106",
+      "deliverable": "Query log, structured missing/negative search receipts",
+      "acceptance": "not_found vs access denied vs empty scope distinguishable"
+    },
+    {
+      "tb": "107",
+      "deliverable": "Qrels ≥150 and benchmark (recall@20, MRR, nDCG)",
+      "acceptance": "Master G3 target or documented limitation with per-family metrics"
+    },
+    {
+      "tb": "108",
+      "deliverable": "Versioned snapshot API (historical + knowledge time)",
+      "acceptance": "past cutoff excludes later acquisition/assessment/identity"
+    },
+    {
+      "tb": "109",
+      "deliverable": "Scoped population/candidate endpoints with cursor and coverage",
+      "acceptance": "old calls compatible; totals stable for snapshot"
+    },
+    {
+      "tb": "110",
+      "deliverable": "Candidate review API with expected revision and idempotency",
+      "acceptance": "stale/duplicate write tests, malicious query rejected"
+    },
+    {
+      "tb": "111",
+      "deliverable": "Unified entity-first Profiles people/orgs and unresolved inbox",
+      "acceptance": "candidate not canonical profile, no cross-world or scope leakage"
+    },
+    {
+      "tb": "112",
+      "deliverable": "Canvas/Desk shared TB150 selection state + evidence open",
+      "acceptance": "mode switch only mode, IDs/filter/pins stay valid, Back behavior"
+    },
+    {
+      "tb": "113",
+      "deliverable": "Timeline/chart/table same projection and missingness cues",
+      "acceptance": "point/interval, unknown vs zero, comparable metrics consistent"
+    },
+    {
+      "tb": "114",
+      "deliverable": "Exact anchor inspector source-only pin/export",
+      "acceptance": "original where available, unverified locator explicit, source-only export"
+    },
+    {
+      "tb": "115",
+      "deliverable": "Research goal, task/queue filters and hypothesis stubs",
+      "acceptance": "queued action scoped, no auto assertion, duplicate task dedup"
+    },
+    {
+      "tb": "116",
+      "deliverable": "Reproducible case export with transitive dependency closure",
+      "acceptance": "re-import test exact IDs/hashes and source rights guard"
+    },
+    {
+      "tb": "117",
+      "deliverable": "Fault injection, cancel/restart, memory/disk cap",
+      "acceptance": "crash/replay and active pointer safe; no raw purge"
+    },
+    {
+      "tb": "118",
+      "deliverable": "Real PC warm/cold benchmarks and old UI regression",
+      "acceptance": "P50/P95/P99+RSS+scope/QA actual logs, not synthetic proof"
+    },
+    {
+      "tb": "119",
+      "deliverable": "Manual usability tasks per TB150 incl evidence/compare/back",
+      "acceptance": "recorded task success/source errors, accessibility test"
+    },
+    {
+      "tb": "120",
+      "deliverable": "DS-G4 and master G1–G6 review with release approval",
+      "acceptance": "no broad Discovery/Fact Checker release if gate blocked"
+    },
+    {
+      "tb": "121",
+      "deliverable": "Canonical factual-layer projection from reviewed claims",
+      "acceptance": "contradicted/rejected/unresolved edges excluded in strict policy"
+    },
+    {
+      "tb": "122",
+      "deliverable": "Source-only co-occurrence layer with distinct UI semantics",
+      "acceptance": "same page names do not form factual edge"
+    },
+    {
+      "tb": "123",
+      "deliverable": "Date-bounded projection and point/definite/possible policies",
+      "acceptance": "half-open edge and unknown bound fixture"
+    },
+    {
+      "tb": "124",
+      "deliverable": "Scope/cutoff consistent graph/matrix/edge list",
+      "acceptance": "same IDs and counts across representations"
+    },
+    {
+      "tb": "125",
+      "deliverable": "Typed ego graph pagination and traversal witnesses",
+      "acceptance": "larger graph cap visible, no uncapped UI overload"
+    },
+    {
+      "tb": "126",
+      "deliverable": "Temporal board interlock sweep exact and uncertainty intervals",
+      "acceptance": "disjoint tenures no definite interlock; date snapshot only"
+    },
+    {
+      "tb": "127",
+      "deliverable": "Time-respecting reachability with event ordering",
+      "acceptance": "out-of-order/static false paths rejected"
+    },
+    {
+      "tb": "128",
+      "deliverable": "Degree/in/out/harmonic measures by layer with normalization",
+      "acceptance": "exact small graph expected values and disconnected behavior"
+    },
+    {
+      "tb": "129",
+      "deliverable": "Betweenness/components/articulation exact + approximation benchmark",
+      "acceptance": "planted graphs agreement and approximation deviation receipt"
+    },
+    {
+      "tb": "130",
+      "deliverable": "Multiplex constraints and no composite person power score",
+      "acceptance": "office/debt/kinship metrics kept separate"
+    },
+    {
+      "tb": "131",
+      "deliverable": "Community baseline and optional Leiden validation",
+      "acceptance": "seed/resolution stability, labeled computed not documented group"
+    },
+    {
+      "tb": "132",
+      "deliverable": "Group/system definition versioning, overlapping memberships",
+      "acceptance": "DISTINCT counts and intersection/union no double count"
+    },
+    {
+      "tb": "133",
+      "deliverable": "Historical snapshots change comparison and coverage attribution",
+      "acceptance": "missing source not real exit/termination"
+    },
+    {
+      "tb": "134",
+      "deliverable": "Motif algorithm date/role/lag/dedup and explicit witnesses",
+      "acceptance": "small planted motif exact brute force count"
+    },
+    {
+      "tb": "135",
+      "deliverable": "Typed time/degree/sector preserving null model and tests",
+      "acceptance": "permutations retain declared invariant, failed mixing abstain"
+    },
+    {
+      "tb": "136",
+      "deliverable": "Empirical p/q, effect size and test-family registry",
+      "acceptance": "planted/no-signal simulation and dependency caveat"
+    },
+    {
+      "tb": "137",
+      "deliverable": "Link prediction candidates with temporal/identity holdouts",
+      "acceptance": "precision@K vs baseline, no predicted edge publication"
+    },
+    {
+      "tb": "138",
+      "deliverable": "Versioned gazetteer and candidate place join",
+      "acceptance": "historical name ambiguity and precision/CRS tests"
+    },
+    {
+      "tb": "139",
+      "deliverable": "Spatial/cohort aggregates with unknown location/denominator",
+      "acceptance": "no guessed coordinates or population rate from corpus counts"
+    },
+    {
+      "tb": "140",
+      "deliverable": "DS-G5 graph/system checkpoint",
+      "acceptance": "exact witness/evidence closure, real reviewed subset, sensitivity"
+    },
+    {
+      "tb": "141",
+      "deliverable": "Financial comparability cube and versioned metric catalog",
+      "acceptance": "no aggregation across mixed unit/scope/stock-flow/date"
+    },
+    {
+      "tb": "142",
+      "deliverable": "Balance sheet and table arithmetic reconciliation",
+      "acceptance": "rounding tolerance derived from printed precision, mismatch flagged"
+    },
+    {
+      "tb": "143",
+      "deliverable": "Share class/denominator/residual and as-of interest snapshots",
+      "acceptance": "over-allocation rejected, unexplained residual visible"
+    },
+    {
+      "tb": "144",
+      "deliverable": "Acyclic economic path product with duplicate-path guard",
+      "acceptance": ".6×.4=.24 synthetic; no vote/control conflation"
+    },
+    {
+      "tb": "145",
+      "deliverable": "SCC cross-holding absorbing solver dense exact fixture",
+      "acceptance": "column conservation, singular/closed component blocked"
+    },
+    {
+      "tb": "146",
+      "deliverable": "Sparse SCC implementation and conditional/error benchmarks",
+      "acceptance": "small vs exact equality/tolerance, condition sensitivity"
+    },
+    {
+      "tb": "147",
+      "deliverable": "Distinguish legal voting/control and cashflow rights in UI",
+      "acceptance": "60% equity with differentiated vote doesn't establish control"
+    },
+    {
+      "tb": "148",
+      "deliverable": "HHI/Top-k bounds with unknown residual assignments",
+      "acceptance": "synthetic bound cases including residual to known holder"
+    },
+    {
+      "tb": "149",
+      "deliverable": "Loan facility and distinct financial movement event IDs",
+      "acceptance": "commitments vs disbursements, repeated source one event group"
+    },
+    {
+      "tb": "150",
+      "deliverable": "Outstanding exposures/guarantees and stock/flow stage views",
+      "acceptance": "no approved+disbursed sum; date/basis explicit"
+    },
+    {
+      "tb": "151",
+      "deliverable": "Currency/reform/FX and deflator registry sourced conversions",
+      "acceptance": "ambiguous or absent rate blocks conversion; original preserved"
+    },
+    {
+      "tb": "152",
+      "deliverable": "Time-series growth/revision/gap display",
+      "acceptance": "zero/negative base, mixed vintages and missing values guarded"
+    },
+    {
+      "tb": "153",
+      "deliverable": "Coverage heatmap source family×time and known denominator",
+      "acceptance": "declared inventory needed for rates; missing ≠ zero"
+    },
+    {
+      "tb": "154",
+      "deliverable": "Cohort/person-year/censoring descriptive summaries",
+      "acceptance": "only explicit intervals/eligible denominator, no population overclaim"
+    },
+    {
+      "tb": "155",
+      "deliverable": "Robust MAD outlier and reconciliation review queue",
+      "acceptance": "MAD=0 abstain, OCR error only candidate"
+    },
+    {
+      "tb": "156",
+      "deliverable": "One-break baseline and PELT candidate segmentation",
+      "acceptance": "planted change/no-change and coverage break diagnostics"
+    },
+    {
+      "tb": "157",
+      "deliverable": "Correlation/lag and block bootstrap uncertainty",
+      "acceptance": "time dependence and N/CI/exclusion receipts; no causal claim"
+    },
+    {
+      "tb": "158",
+      "deliverable": "Financial real case NIBID staged commitments/holdings audit",
+      "acceptance": "original anchors verified, unknown amounts not estimated"
+    },
+    {
+      "tb": "159",
+      "deliverable": "Shipping/industry/FEK real comparative dossier",
+      "acceptance": "same subject/date/definition before totals, scope-specific evidence"
+    },
+    {
+      "tb": "160",
+      "deliverable": "DS-G5 numeric/statistics checkpoint",
+      "acceptance": "exact Decimal/interval/solver QA and independent real review"
+    },
+    {
+      "tb": "161",
+      "deliverable": "Gap detector for unresolved aliases and missing dated identity evidence",
+      "acceptance": "targeted search task, no new canonical identity"
+    },
+    {
+      "tb": "162",
+      "deliverable": "Ownership denominator/credit stage/document gap templates",
+      "acceptance": "missing signed/disbursed evidence task, no assumed payment"
+    },
+    {
+      "tb": "163",
+      "deliverable": "Claim conflict search and independent origin evidence plan",
+      "acceptance": "competing claim not erased or vote-counted from duplicated origin"
+    },
+    {
+      "tb": "164",
+      "deliverable": "Hypothesis object with testable question, alternative/falsifier",
+      "acceptance": "reject missing falsifier/refs; candidate vs supported separate"
+    },
+    {
+      "tb": "165",
+      "deliverable": "Expected-information/effort research task priority with diversity",
+      "acceptance": "user priority + random/underrepresented quota; reasons reproducible"
+    },
+    {
+      "tb": "166",
+      "deliverable": "Connect to permitted harvest queue and task status receipts",
+      "acceptance": "retry/rate limit/rights/checkpoint; no paid or unsupported source"
+    },
+    {
+      "tb": "167",
+      "deliverable": "New evidence triggers selective units/candidate refresh",
+      "acceptance": "unaffected dependency fingerprints unchanged"
+    },
+    {
+      "tb": "168",
+      "deliverable": "Downstream invalidation of hypotheses/metrics/narratives",
+      "acceptance": "amended claim marks only dependent findings stale"
+    },
+    {
+      "tb": "169",
+      "deliverable": "Negative search registry and source coverage display",
+      "acceptance": "no-hit doesn't assert absence, alternative query visible"
+    },
+    {
+      "tb": "170",
+      "deliverable": "Predictive candidate comparison typed motifs vs sampled negatives",
+      "acceptance": "holdout by time+origin, unknown not labeled definite false"
+    },
+    {
+      "tb": "171",
+      "deliverable": "Active-learning disagreement/uncertainty review selector",
+      "acceptance": "query budget and random holdout retained; reviewer corrections logged"
+    },
+    {
+      "tb": "172",
+      "deliverable": "Period/genre/model drift monitor",
+      "acceptance": "shift thresholds on source mix and calibration; block unsupported strata"
+    },
+    {
+      "tb": "173",
+      "deliverable": "Deterministic evidence-first short profile narrative",
+      "acceptance": "each sentence active claim/anchor, counterevidence and unknowns"
+    },
+    {
+      "tb": "174",
+      "deliverable": "Synthesis question plan, scope/terms/claim selection",
+      "acceptance": "no conflicting units/time in same answer; source-only raw allowed"
+    },
+    {
+      "tb": "175",
+      "deliverable": "Optional local constrained text generation pilot or explicit defer",
+      "acceptance": "JSON claim plan trace and no unsupported sentences, no remote data"
+    },
+    {
+      "tb": "176",
+      "deliverable": "Narrative contradiction/scope/stale-version validator",
+      "acceptance": "generated unsupported claim/number fails with fallback"
+    },
+    {
+      "tb": "177",
+      "deliverable": "Evidence completeness vs claim confidence report",
+      "acceptance": "separate dimensions, missing originals explicit, no authority score"
+    },
+    {
+      "tb": "178",
+      "deliverable": "Research case reopen, compare old/new findings and audit",
+      "acceptance": "revisions reproducible as of their cutoff, pin behavior preserved"
+    },
+    {
+      "tb": "179",
+      "deliverable": "Real investigator task review end-to-end (new name→evidence→hypothesis)",
+      "acceptance": "independent review task results/errors and export closure"
+    },
+    {
+      "tb": "180",
+      "deliverable": "DS-G6 synthesis/research gate",
+      "acceptance": "release candidate narrative only supported scope, outstanding issues blocked"
+    },
+    {
+      "tb": "181",
+      "deliverable": "Versioned research protocol/estimand/DAG/assumption schema",
+      "acceptance": "no causal result without stated identification and source scope"
+    },
+    {
+      "tb": "182",
+      "deliverable": "Comparable longitudinal/panel data extraction",
+      "acceptance": "left/right censoring, repeated/vintage/missingness explicit"
+    },
+    {
+      "tb": "183",
+      "deliverable": "Selection and missingness sensitivity (complete-case/scenario bounds)",
+      "acceptance": "no arbitrary imputation; results labeled conditional"
+    },
+    {
+      "tb": "184",
+      "deliverable": "Difference-in-differences descriptive baseline & synthetic tests",
+      "acceptance": "planted effect recovered, bad pretrend diagnostic"
+    },
+    {
+      "tb": "185",
+      "deliverable": "Staggered adoption cohort-time estimator design/benchmark",
+      "acceptance": "heterogeneous effect synthetic checks, unsupported cases abstain"
+    },
+    {
+      "tb": "186",
+      "deliverable": "Interrupted time-series and concurrent-event diagnostics",
+      "acceptance": "insufficient pre/post data => not_identified"
+    },
+    {
+      "tb": "187",
+      "deliverable": "Synthetic control with fit/overlap/placebo diagnostics",
+      "acceptance": "poor donor/pre-fit blocks causal claim"
+    },
+    {
+      "tb": "188",
+      "deliverable": "Cluster-level uncertainty and placebo/negative control registry",
+      "acceptance": "known simulation coverage and small-cluster warnings"
+    },
+    {
+      "tb": "189",
+      "deliverable": "Confounder/counterfactual sensitivity scenarios",
+      "acceptance": "effect ranges conditional, incompatible designs not combined"
+    },
+    {
+      "tb": "190",
+      "deliverable": "Monte Carlo scenario engine seeded distributions/uncertainty",
+      "acceptance": "exact small fixture, seed repeat, unknown distributions remain bounds"
+    },
+    {
+      "tb": "191",
+      "deliverable": "Input-output scenario using documented coefficient matrix",
+      "acceptance": "nonproductive/singular system rejected; units/perimeter checked"
+    },
+    {
+      "tb": "192",
+      "deliverable": "Documented social mobility/cohort transitions and survival",
+      "acceptance": "explicit censoring, missing records not event occurrence, kinship verified"
+    },
+    {
+      "tb": "193",
+      "deliverable": "Lab result manifest: code/data/params/seed/inputs/dependencies",
+      "acceptance": "reproduce offline on approved snapshot, historical/synthetic separated"
+    },
+    {
+      "tb": "194",
+      "deliverable": "Scientific pre-registration and multiplicity audit",
+      "acceptance": "hypothesis family fixed, show corrected/uncorrected effect+CI"
+    },
+    {
+      "tb": "195",
+      "deliverable": "Comparative real history case and independent methodological review",
+      "acceptance": "evidence authenticity separate, identification review or not_identified"
+    },
+    {
+      "tb": "196",
+      "deliverable": "Full-system scalability 10k/100k/1M and resource dashboard in Desk",
+      "acceptance": "measured latency/peak memory/QA; no synthetic SLA claim"
+    },
+    {
+      "tb": "197",
+      "deliverable": "Model/dependency drift, registry approval and rollback test",
+      "acceptance": "old model/generation selectable, stale downstream artifacts identified"
+    },
+    {
+      "tb": "198",
+      "deliverable": "Re-run all gates G0–G7, rights/security and prior Master regressions",
+      "acceptance": "consolidated PASS/FAIL/BLOCKED/NOT_RUN receipts, no new data loss"
+    },
+    {
+      "tb": "199",
+      "deliverable": "Release artifact/installer plan via user-approved single PowerShell helper",
+      "acceptance": "executable only after approved diff+restore+actual-PC QA, no unintended files"
+    },
+    {
+      "tb": "200",
+      "deliverable": "Final audit + maintenance protocol/new TB backlog",
+      "acceptance": "actual measured baseline vs acceptance, hashes/head/limits/next tasks; no false 6.0 certificate"
+    }
+  ]
+}
