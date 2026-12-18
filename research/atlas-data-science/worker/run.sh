@@ -34,5 +34,7 @@ from pathlib import Path
 from engine import run
 from stages import activate
 activate(Path.cwd())
+from repair_diagnostics import annotate
+annotate(Path.cwd())
 print(run(root=Path.cwd(), env={"ATLAS_AI_LIVE":"1","ATLAS_LOCAL_ONLY":"1","ATLAS_LOCAL_MODEL":"7b"}))
 PY
