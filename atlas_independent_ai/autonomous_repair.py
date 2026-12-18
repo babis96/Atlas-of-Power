@@ -46,6 +46,25 @@ def rank_for_repairs(state, repairs, instant):
     return sorted(rank_models(coverage, state), key=lambda model: -coverage[model])
 
 
+def normal_variant(state, instant):
+    counts = Counter(row["model"] for row in state.get("benchmarks", []))
+    last_work = {}
+    for event in state.get("event_ledger", {}).values():
+        model = event.get("model")
+        if event.get("provider") != "local" or model not in MODELS.values():
+            continue
+        try:
+            age = datetime.fromisoformat(event["at"]).timestamp()
+        except (KeyError, ValueError, TypeError):
+            continue
+        if age <= instant.timestamp():
+            last_work[model] = max(last_work.get(model, 0), age)
+    order = list(MODELS)
+    offset = int(instant.timestamp()) // 10800 % len(order)
+    order = order[offset:] + order[:offset]
+    return min(order, key=lambda variant: (counts[MODELS[variant]], last_work.get(MODELS[variant], 0)))
+
+
 if __name__ == "__main__":
     state = json.loads((ROOT / "checkpoint.json").read_text())
     repairs = choices(state)

@@ -29,3 +29,15 @@ class RotationTests(unittest.TestCase):
         self.assertEqual(choices(state), [("IAI-006", "a")])
         state["accepted"]["IAI-005"]["qa"] = "isolated-pass"
         self.assertEqual(choices(state), [])
+
+    def test_normal_model_rotation_uses_last_work_after_benchmarks_tie(self):
+        from autonomous_repair import normal_variant
+        instant = datetime(2026, 12, 18, 8, 30, tzinfo=timezone.utc)
+        state = {"benchmarks": [{"model": model} for model in MODELS.values()], "event_ledger": {
+            name: dict(at=instant.replace(minute=minute).isoformat(), model=MODELS[name],
+                       provider="local", status="candidate-failed-isolated-qa")
+            for name, minute in [("granite", 29), ("3b", 20), ("deepseek", 27), ("7b", 26)]
+        }}
+        self.assertEqual(normal_variant(state, instant), "3b")
+        state["benchmarks"] = [row for row in state["benchmarks"] if row["model"] != MODELS["granite"]]
+        self.assertEqual(normal_variant(state, instant), "granite")
