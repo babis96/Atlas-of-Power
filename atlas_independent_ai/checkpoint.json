@@ -1542,7 +1542,10 @@
       1797592534.421999,
       1797592597.320433,
       1797592630.003694,
-      1797592647.423775
+      1797592647.423775,
+      1797592711.533821,
+      1797592739.440816,
+      1797592751.457951
     ]
   },
   "cooldown": {
@@ -12322,6 +12325,19 @@
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-029"
     },
+    "c2e911327222595793efcc00e07447e4c85ff77d25af9f3386cdb777a6ec3aa8": {
+      "at": "2026-12-18T11:18:59.440671+00:00",
+      "candidate_sha256": "6b596f7d2091ad7568405a686001e2dba77ea8c1016075763d5b5a06425ccc24",
+      "failed_checks": [
+        "Tests.test_contract"
+      ],
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-006"
+    },
     "c2fbe6e60b236e5389bf5bd8fe60eae515ad2ea313a2e0e3a5ae10227033cde7": {
       "at": "2026-12-18T06:34:14.589871+00:00",
       "candidate_sha256": "4bc1b3ac9517530fbe53fd16556aba5e16738a6e36cd3fc53e88c724d7862e51",
@@ -13557,6 +13573,20 @@
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-002"
     },
+    "d5e04815c158552c40763b55f86cc9ad6567a556e4c567e1fc27bd3f2f48f823": {
+      "at": "2026-12-18T11:19:11.457708+00:00",
+      "candidate_sha256": "e8ce18d9348679cc7ec67d558cfcc0d7c3c333a9cb09b97f0929803d9f484f6a",
+      "failed_checks": [
+        "Tests.test_contract"
+      ],
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "sampling": "local-repeat-diversity",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-007"
+    },
     "d6b56e7fa0ee3d6c4c0fbd63130abf4cc4c5d4fe06d02debf14ac787feb744f6": {
       "at": "2026-12-18T01:20:21.230775+00:00",
       "failed_checks": [
@@ -13985,6 +14015,19 @@
       "role": "repair",
       "status": "finish-length",
       "task": "IAI-029"
+    },
+    "dda63cf80f86a64cf4daded81796284fc68e2e2fad5ae11343c6d11ee2156d2c": {
+      "at": "2026-12-18T11:18:31.533710+00:00",
+      "candidate_sha256": "40b266f2da8b6660ba8a4a50b09f738af986917facd0742477ecd07c4ae17482",
+      "failed_checks": [
+        "Acceptance.test_invalid"
+      ],
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-002"
     },
     "ddd7b3817200e09e00562699e46939ef71e50ede0d438e9dcc6d69edaf0eafaf": {
       "at": "2026-12-18T06:01:18.615655+00:00",
@@ -16030,41 +16073,6 @@
   },
   "events": [
     {
-      "at": "2026-12-18T10:11:17.685688+00:00",
-      "candidate_sha256": "c7e02beb539b38ddf67aefa7c3d0819156c643b400b0a4ebf166886e13d5b8eb",
-      "failed_checks": [
-        "Tests.test_contract"
-      ],
-      "model": "qwen2.5-coder-3b-instruct-q4_k_m",
-      "previous_model": "qwen2.5-coder-3b-instruct-q4_k_m",
-      "provider": "local",
-      "repair_context": "contract-only",
-      "role": "repair",
-      "sampling": "local-repeat-diversity",
-      "status": "candidate-failed-isolated-qa",
-      "task": "IAI-005"
-    },
-    {
-      "at": "2026-12-18T10:12:33.846299+00:00",
-      "model": "deepseek-coder-1.3b-instruct-q4_k_m",
-      "previous_model": "qwen2.5-coder-3b-instruct-q4_k_m",
-      "provider": "local",
-      "role": "repair",
-      "status": "finish-length",
-      "task": "IAI-029"
-    },
-    {
-      "at": "2026-12-18T10:13:07.830833+00:00",
-      "model": "deepseek-coder-1.3b-instruct-q4_k_m",
-      "previous_model": "qwen2.5-coder-7b-instruct-q4_k_m",
-      "provider": "local",
-      "repair_context": "contract-only",
-      "role": "repair",
-      "sampling": "local-repeat-diversity",
-      "status": "finish-length",
-      "task": "IAI-002"
-    },
-    {
       "at": "2026-12-18T10:13:44.713778+00:00",
       "model": "deepseek-coder-1.3b-instruct-q4_k_m",
       "previous_model": "granite-3.3-2b-instruct-q4_k_m",
@@ -17390,11 +17398,51 @@
       "sampling": "local-repeat-diversity",
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-005"
+    },
+    {
+      "at": "2026-12-18T11:18:31.533710+00:00",
+      "candidate_sha256": "40b266f2da8b6660ba8a4a50b09f738af986917facd0742477ecd07c4ae17482",
+      "failed_checks": [
+        "Acceptance.test_invalid"
+      ],
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-002"
+    },
+    {
+      "at": "2026-12-18T11:18:59.440671+00:00",
+      "candidate_sha256": "6b596f7d2091ad7568405a686001e2dba77ea8c1016075763d5b5a06425ccc24",
+      "failed_checks": [
+        "Tests.test_contract"
+      ],
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-006"
+    },
+    {
+      "at": "2026-12-18T11:19:11.457708+00:00",
+      "candidate_sha256": "e8ce18d9348679cc7ec67d558cfcc0d7c3c333a9cb09b97f0929803d9f484f6a",
+      "failed_checks": [
+        "Tests.test_contract"
+      ],
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "sampling": "local-repeat-diversity",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-007"
     }
   ],
   "feedback": {
     "IAI-001": "candidate-pass",
-    "IAI-002": "unapproved-import",
+    "IAI-002": "candidate-failed-isolated-qa",
     "IAI-003": "candidate-pass",
     "IAI-004": "candidate-pass",
     "IAI-005": "candidate-failed-isolated-qa",
@@ -17442,10 +17490,10 @@
       }
     },
     "granite-3.3-2b-instruct-q4_k_m": {
-      "attempts": 468,
+      "attempts": 471,
       "passed": 12,
       "statuses": {
-        "candidate-failed-isolated-qa": 456,
+        "candidate-failed-isolated-qa": 459,
         "candidate-pass": 12
       }
     },
@@ -17485,12 +17533,12 @@
   },
   "repairs": {
     "IAI-002": {
-      "candidate_sha256": "81eb911498bbcd105e2a44eccf7870ddf48535f0ffc5da331206e6d329a1121b",
+      "candidate_sha256": "40b266f2da8b6660ba8a4a50b09f738af986917facd0742477ecd07c4ae17482",
       "checks": [
         "Acceptance.test_invalid"
       ],
-      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
-      "source": "import hashlib, json\n\ndef evidence_id(source_id: str, locator: str, quote: str) -> str:\n    if not all([source_id, locator, quote]):\n        raise ValueError(\"All arguments must be nonempty strings\")\n    data = [source_id, locator, quote]\n    json_str = json.dumps(data, ensure_ascii=False, separators=(',', ':'))\n    return hashlib.sha256(json_str.encode()).hexdigest()\n"
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "source": "import hashlib\nimport json\n\ndef evidence_id(source_id: str, locator: str, quote: str) -> str:\n    if not all([source_id, locator, quote]):\n        raise ValueError(\"All arguments must be nonempty strings\")\n    data = [source_id, locator, quote]\n    json_str = json.dumps(data, ensure_ascii=False, separators=(',', ':'))\n    return hashlib.sha256(json_str.encode()).hexdigest()\n"
     },
     "IAI-005": {
       "candidate_sha256": "fbb5e44d13d4aa694aad7a8fa8824e749171a52db69546d6666d987319f14d33",
@@ -17505,7 +17553,7 @@
       "checks": [
         "Tests.test_contract"
       ],
-      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "model": "granite-3.3-2b-instruct-q4_k_m",
       "source": "def year_bucket(year):\n    if not isinstance(year, int) or year < 1 or year > 9999:\n        raise ValueError(\"Input must be an integer between 1 and 9999 inclusive\")\n    return (year // 10) * 10\n"
     },
     "IAI-007": {
@@ -17513,7 +17561,7 @@
       "checks": [
         "Tests.test_contract"
       ],
-      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "model": "granite-3.3-2b-instruct-q4_k_m",
       "source": "def source_coverage(records):\n    if not records:\n        return {}\n    result = {}\n    for source in records:\n        if not isinstance(source, str) or source == \"\":\n            raise ValueError(\"Empty source identifier is not allowed.\")\n        result[source] = result.get(source, 0) + 1\n    return result\n"
     },
     "IAI-014": {
