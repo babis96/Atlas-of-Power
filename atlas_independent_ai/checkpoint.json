@@ -237,6 +237,61 @@
       "task": "IAI-005",
       "tokens": 220,
       "tokens_per_second": 13.59781982863891
+    },
+    {
+      "at": "2026-12-18T06:59:19.705554+00:00",
+      "model": "deepseek-coder-1.3b-instruct-q4_k_m",
+      "pass": false,
+      "qa": "exact-answer",
+      "seconds": 2.466,
+      "suite": "atlas-fixed-v1",
+      "task": "arithmetic",
+      "tokens": 64,
+      "tokens_per_second": 33.95331365478319
+    },
+    {
+      "at": "2026-12-18T06:59:22.179933+00:00",
+      "model": "deepseek-coder-1.3b-instruct-q4_k_m",
+      "pass": false,
+      "qa": "exact-answer",
+      "seconds": 2.719,
+      "suite": "atlas-fixed-v1",
+      "task": "interval",
+      "tokens": 64,
+      "tokens_per_second": 33.59928321529141
+    },
+    {
+      "at": "2026-12-18T06:59:24.908927+00:00",
+      "model": "deepseek-coder-1.3b-instruct-q4_k_m",
+      "pass": false,
+      "qa": "exact-answer",
+      "seconds": 2.486,
+      "suite": "atlas-fixed-v1",
+      "task": "dedup",
+      "tokens": 64,
+      "tokens_per_second": 33.89161247146783
+    },
+    {
+      "at": "2026-12-18T06:59:27.403987+00:00",
+      "model": "deepseek-coder-1.3b-instruct-q4_k_m",
+      "pass": false,
+      "qa": "isolated-docker",
+      "seconds": 44.81,
+      "suite": "atlas-fixed-v1",
+      "task": "IAI-004",
+      "tokens": 1024,
+      "tokens_per_second": 23.578871128008817
+    },
+    {
+      "at": "2026-12-18T07:00:12.222919+00:00",
+      "model": "deepseek-coder-1.3b-instruct-q4_k_m",
+      "pass": false,
+      "qa": "isolated-docker",
+      "seconds": 43.466,
+      "suite": "atlas-fixed-v1",
+      "task": "IAI-005",
+      "tokens": 1024,
+      "tokens_per_second": 24.059417872154036
     }
   ],
   "calls": {
@@ -1010,7 +1065,15 @@
       1797577075.806253,
       1797577092.384659,
       1797577098.3677,
-      1797577106.30856
+      1797577106.30856,
+      1797577159.705554,
+      1797577162.179933,
+      1797577164.908927,
+      1797577167.403987,
+      1797577212.222919,
+      1797577255.702653,
+      1797577315.687936,
+      1797577367.525504
     ]
   },
   "cooldown": {
@@ -5690,6 +5753,15 @@
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-005"
     },
+    "81c2905df90233c5bbc563a743544d56f01538cdb3293df8e39897b4249ce972": {
+      "at": "2026-12-18T07:00:55.702579+00:00",
+      "model": "deepseek-coder-1.3b-instruct-q4_k_m",
+      "previous_model": "granite-3.3-2b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "status": "finish-length",
+      "task": "IAI-020"
+    },
     "81d1363d7e4d74409d699116f6cba87fa40790efa69af204e3a44aa27e447c4c": {
       "at": "2026-12-18T00:49:20.638584+00:00",
       "failed_checks": [
@@ -6299,6 +6371,15 @@
       "role": "repair",
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-005"
+    },
+    "94277b6d6206dec00c28df7ff7ee90b3306e85eaf218fdac4859422f2a3f1f99": {
+      "at": "2026-12-18T07:02:47.525416+00:00",
+      "model": "deepseek-coder-1.3b-instruct-q4_k_m",
+      "previous_model": "granite-3.3-2b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "status": "finish-length",
+      "task": "IAI-017"
     },
     "9445b7ca413d69443e65c69593a089187454beafca3c3e263016dd20b3daad63": {
       "at": "2026-12-18T06:40:45.217161+00:00",
@@ -8359,6 +8440,13 @@
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-015"
     },
+    "cd46c675af1b6cd54d036d681d38897a59bab397f2722f6a7bbe554242a2d546": {
+      "at": "2026-12-18T07:01:55.687920+00:00",
+      "model": "deepseek-coder-1.3b-instruct-q4_k_m",
+      "provider": "local",
+      "status": "finish-length",
+      "task": "IAI-021"
+    },
     "cd7dedad23681fc7d606cb5b476d1a3e730cb3a66efc639fd9bd88e903b2327c": {
       "at": "2026-12-18T02:15:24.795811+00:00",
       "failed_checks": [
@@ -10310,47 +10398,6 @@
   },
   "events": [
     {
-      "at": "2026-12-18T05:58:45.981127+00:00",
-      "candidate_sha256": "9347303ed87079ba3b726efd82f3e77d24418bfcc8ef76c92981a04b689e1873",
-      "failed_checks": [
-        "Tests.test_contract"
-      ],
-      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
-      "previous_model": "granite-3.3-2b-instruct-q4_k_m",
-      "provider": "local",
-      "role": "repair",
-      "sampling": "local-repeat-diversity",
-      "status": "candidate-failed-isolated-qa",
-      "task": "IAI-014"
-    },
-    {
-      "at": "2026-12-18T05:59:25.474837+00:00",
-      "candidate_sha256": "cb45e46960d4afe07d53a3ee85dde2b117cb4bdd77e28ec79bfe2e16b35492c4",
-      "failed_checks": [
-        "Tests.test_contract"
-      ],
-      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
-      "previous_model": "granite-3.3-2b-instruct-q4_k_m",
-      "provider": "local",
-      "role": "repair",
-      "sampling": "local-repeat-diversity",
-      "status": "candidate-failed-isolated-qa",
-      "task": "IAI-015"
-    },
-    {
-      "at": "2026-12-18T05:59:49.146331+00:00",
-      "candidate_sha256": "92e71dbaf29ec1c132a784d1b458ac1b2095cadf046bf07a8c4d9d2f7aa5210e",
-      "failed_checks": [
-        "Tests.test_contract"
-      ],
-      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
-      "previous_model": "qwen2.5-coder-3b-instruct-q4_k_m",
-      "provider": "local",
-      "role": "repair",
-      "status": "candidate-failed-isolated-qa",
-      "task": "IAI-005"
-    },
-    {
       "at": "2026-12-18T06:01:03.902322+00:00",
       "candidate_sha256": "33d9408740f557ff067e029731c5c945ba1b8d63d45d633fe61aa262669ed33a",
       "failed_checks": [
@@ -11690,6 +11737,31 @@
       "provider": "local",
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-020"
+    },
+    {
+      "at": "2026-12-18T07:00:55.702579+00:00",
+      "model": "deepseek-coder-1.3b-instruct-q4_k_m",
+      "previous_model": "granite-3.3-2b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "status": "finish-length",
+      "task": "IAI-020"
+    },
+    {
+      "at": "2026-12-18T07:01:55.687920+00:00",
+      "model": "deepseek-coder-1.3b-instruct-q4_k_m",
+      "provider": "local",
+      "status": "finish-length",
+      "task": "IAI-021"
+    },
+    {
+      "at": "2026-12-18T07:02:47.525416+00:00",
+      "model": "deepseek-coder-1.3b-instruct-q4_k_m",
+      "previous_model": "granite-3.3-2b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "status": "finish-length",
+      "task": "IAI-017"
     }
   ],
   "feedback": {
@@ -11709,10 +11781,11 @@
     "IAI-014": "candidate-failed-isolated-qa",
     "IAI-015": "candidate-pass",
     "IAI-016": "candidate-pass",
-    "IAI-017": "candidate-failed-isolated-qa",
+    "IAI-017": "finish-length",
     "IAI-018": "candidate-pass",
     "IAI-019": "candidate-pass",
-    "IAI-020": "candidate-failed-isolated-qa"
+    "IAI-020": "finish-length",
+    "IAI-021": "finish-length"
   },
   "migrations": [
     {
@@ -11723,10 +11796,10 @@
   ],
   "model_stats": {
     "deepseek-coder-1.3b-instruct-q4_k_m": {
-      "attempts": 3,
+      "attempts": 6,
       "passed": 0,
       "statuses": {
-        "finish-length": 3
+        "finish-length": 6
       }
     },
     "granite-3.3-2b-instruct-q4_k_m": {
