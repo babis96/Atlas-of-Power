@@ -276,6 +276,7 @@ def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
                 return f"rotate:{run_limit - executed}"
             executed += 1
             event = {"task": tid, "provider": provider, "at": now().isoformat()}
+            code = None
             try:
                 prompt_feedback = feedback
                 prior = state.get("repairs", {}).get(tid)
@@ -304,6 +305,8 @@ def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
                 event["status"] = "http-" + str(error.code)
             except (OSError, ValueError, KeyError, IndexError, TypeError, Stop) as error:
                 event["status"] = str(error) if isinstance(error, Stop) else type(error).__name__
+                if code is not None and event["status"] == "candidate-failed-isolated-qa":
+                    event["candidate_sha256"] = hashlib.sha256(code.encode("utf-8")).hexdigest()
                 if isinstance(error, AcceptanceFailure):
                     event["failed_checks"] = error.checks
                     state.setdefault("repairs", {})[tid] = {"checks": error.checks, "source": code[:3000], "model": model}
