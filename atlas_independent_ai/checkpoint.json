@@ -189,7 +189,10 @@
       1797552834.242764,
       1797552915.346186,
       1797552942.659763,
-      1797552962.947088
+      1797552962.947088,
+      1797553031.24713,
+      1797553052.868701,
+      1797553064.754333
     ]
   },
   "cooldown": {
@@ -207,6 +210,18 @@
       "role": "repair",
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-006"
+    },
+    "058cd527eeb129335050fa01882f46b67df23d9e9a49d90e849f6c8d52e2b4ba": {
+      "at": "2026-12-18T00:17:44.754311+00:00",
+      "failed_checks": [
+        "Tests.test_contract"
+      ],
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-005"
     },
     "07167c41d538e7842235e279f4dac935cfcd00b4e7ad8da207f072574ed2de19": {
       "at": "2026-12-18T00:06:51.468432+00:00",
@@ -706,6 +721,18 @@
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-005"
     },
+    "b6b8880ef05e5ba7b3b03c140108a2e4c5e6f65f63d714924717bf506dd62eab": {
+      "at": "2026-12-18T00:17:11.247115+00:00",
+      "failed_checks": [
+        "Tests.test_contract"
+      ],
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-014"
+    },
     "b805b4da03ecc78ae249d83d8aa99dcc8440bf5b3aa1c4416f861bb528bf28ec": {
       "at": "2026-12-17T17:35:27.419938+00:00",
       "model": "qwen2.5-coder-7b-instruct-q4_k_m",
@@ -821,6 +848,18 @@
       "provider": "local",
       "status": "candidate-pass",
       "task": "IAI-012"
+    },
+    "ea720592b9c492feedbd559e86464961103642ebb1e3fe52cecf0e329ae1189a": {
+      "at": "2026-12-18T00:17:32.868679+00:00",
+      "failed_checks": [
+        "Tests.test_contract"
+      ],
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-015"
     },
     "ec972961b4b58d421833e574bfefa60be4ff5783759da8f0bc418aff81a8ff49": {
       "at": "2026-12-18T00:07:51.108306+00:00",
@@ -1699,6 +1738,42 @@
       "role": "repair",
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-007"
+    },
+    {
+      "at": "2026-12-18T00:17:11.247115+00:00",
+      "failed_checks": [
+        "Tests.test_contract"
+      ],
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-014"
+    },
+    {
+      "at": "2026-12-18T00:17:32.868679+00:00",
+      "failed_checks": [
+        "Tests.test_contract"
+      ],
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-015"
+    },
+    {
+      "at": "2026-12-18T00:17:44.754311+00:00",
+      "failed_checks": [
+        "Tests.test_contract"
+      ],
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-005"
     }
   ],
   "feedback": {
@@ -1735,10 +1810,10 @@
       }
     },
     "granite-3.3-2b-instruct-q4_k_m": {
-      "attempts": 15,
+      "attempts": 18,
       "passed": 0,
       "statuses": {
-        "candidate-failed-isolated-qa": 15
+        "candidate-failed-isolated-qa": 18
       }
     },
     "qwen2.5-coder-1.5b-instruct-q4_k_m": {
@@ -1777,7 +1852,7 @@
       "checks": [
         "Tests.test_contract"
       ],
-      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "model": "granite-3.3-2b-instruct-q4_k_m",
       "source": "def unique_ordered(values):\n    if not all(isinstance(v, str) for v in values):\n        raise ValueError(\"All elements must be strings\")\n    seen = set()\n    result = []\n    for v in values:\n        if v not in seen:\n            seen.add(v)\n            result.append(v)\n    return result\n"
     },
     "IAI-006": {
@@ -1798,14 +1873,14 @@
       "checks": [
         "Tests.test_contract"
       ],
-      "model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "model": "granite-3.3-2b-instruct-q4_k_m",
       "source": "def coverage_ratio(found, total):\n    if not isinstance(found, int) or not isinstance(total, int):\n        raise ValueError(\"Both found and total must be integers\")\n    if found < 0 or total < 0:\n        raise ValueError(\"Both found and total must be nonnegative\")\n    if found > total:\n        raise ValueError(\"found must be less than or equal to total\")\n    if total == 0:\n        return 0.0\n    return found / total\n"
     },
     "IAI-015": {
       "checks": [
         "Tests.test_contract"
       ],
-      "model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "model": "granite-3.3-2b-instruct-q4_k_m",
       "source": "def year_gap(a, b):\n    if not (isinstance(a, int) and isinstance(b, int)):\n        raise ValueError(\"Both inputs must be integers\")\n    return abs(a - b)\n"
     }
   }
