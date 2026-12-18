@@ -1548,7 +1548,10 @@
       1797592751.457951,
       1797592832.893436,
       1797592863.277949,
-      1797592889.955088
+      1797592889.955088,
+      1797592961.313046,
+      1797592988.122448,
+      1797593001.891632
     ]
   },
   "cooldown": {
@@ -7098,6 +7101,16 @@
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-020"
     },
+    "622cc87e4a8db972dfc1bd90305991f3c7e0b8f2308c2ba31a78c7b506fe2ea9": {
+      "at": "2026-12-18T11:22:41.312921+00:00",
+      "model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "sampling": "local-repeat-diversity",
+      "status": "unapproved-import",
+      "task": "IAI-002"
+    },
     "6237739f842809a13a45f7db0a70528beaac2ac2aac1765e72a29727ee209e38": {
       "at": "2026-12-18T01:39:55.152123+00:00",
       "failed_checks": [
@@ -7744,6 +7757,20 @@
       "sampling": "local-repeat-diversity",
       "status": "finish-length",
       "task": "IAI-002"
+    },
+    "6e479930330668bb900da57ece948e5d855fbac057c21957bc3e76956631ebd5": {
+      "at": "2026-12-18T11:23:08.122216+00:00",
+      "candidate_sha256": "6b596f7d2091ad7568405a686001e2dba77ea8c1016075763d5b5a06425ccc24",
+      "failed_checks": [
+        "Tests.test_contract"
+      ],
+      "model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "previous_model": "granite-3.3-2b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "sampling": "local-repeat-diversity",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-006"
     },
     "6e4d26ae297857cb454afdbe8e4c5b39a21187bd3d0882ba73775971ffd61e60": {
       "at": "2026-12-18T00:20:38.135875+00:00",
@@ -13151,6 +13178,21 @@
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-029"
     },
+    "d09589e49275e3df0b32566565fada483afe66af63544ef831a3ca523689d02c": {
+      "at": "2026-12-18T11:23:21.891426+00:00",
+      "candidate_sha256": "b26f2036ca9e636060491e3c882d7ba02073c39abd94e58e21a3a053964d012a",
+      "failed_checks": [
+        "Tests.test_contract"
+      ],
+      "model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "previous_model": "granite-3.3-2b-instruct-q4_k_m",
+      "provider": "local",
+      "repair_context": "contract-only",
+      "role": "repair",
+      "sampling": "local-repeat-diversity",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-007"
+    },
     "d0bbe0174e57990e3474ff36c8011f4c647a949e0487d9cec7ea3b11165cf21f": {
       "at": "2026-12-18T04:10:00.914010+00:00",
       "failed_checks": [
@@ -16116,47 +16158,6 @@
   },
   "events": [
     {
-      "at": "2026-12-18T10:15:41.404114+00:00",
-      "candidate_sha256": "defc4d157cb46f4ad53adaeafdb2897a61bf1edb45d90dbdf17a178ff2f92f6a",
-      "failed_checks": [
-        "Tests.test_contract"
-      ],
-      "model": "granite-3.3-2b-instruct-q4_k_m",
-      "previous_model": "granite-3.3-2b-instruct-q4_k_m",
-      "provider": "local",
-      "role": "repair",
-      "sampling": "local-repeat-diversity",
-      "status": "candidate-failed-isolated-qa",
-      "task": "IAI-007"
-    },
-    {
-      "at": "2026-12-18T10:16:58.514082+00:00",
-      "candidate_sha256": "17113ce272f428f83b7b4fa5056d3c6b4d140200061418feeba9dc11884c18de",
-      "failed_checks": [
-        "Tests.test_contract"
-      ],
-      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
-      "previous_model": "granite-3.3-2b-instruct-q4_k_m",
-      "provider": "local",
-      "role": "repair",
-      "sampling": "local-repeat-diversity",
-      "status": "candidate-failed-isolated-qa",
-      "task": "IAI-029"
-    },
-    {
-      "at": "2026-12-18T10:17:13.539050+00:00",
-      "candidate_sha256": "53e79913a87b2ed47598403ebe6889eed3ad160ff705a82fb223a3d3e9539ccd",
-      "failed_checks": [
-        "Acceptance.test_invalid"
-      ],
-      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
-      "previous_model": "granite-3.3-2b-instruct-q4_k_m",
-      "provider": "local",
-      "role": "repair",
-      "status": "candidate-failed-isolated-qa",
-      "task": "IAI-002"
-    },
-    {
       "at": "2026-12-18T10:17:38.693915+00:00",
       "candidate_sha256": "e7e21616865fa0c27a12ff266abeb5d6281713e9349cf83921fe2edbd70a1020",
       "failed_checks": [
@@ -17482,11 +17483,50 @@
       "role": "repair",
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-005"
+    },
+    {
+      "at": "2026-12-18T11:22:41.312921+00:00",
+      "model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "sampling": "local-repeat-diversity",
+      "status": "unapproved-import",
+      "task": "IAI-002"
+    },
+    {
+      "at": "2026-12-18T11:23:08.122216+00:00",
+      "candidate_sha256": "6b596f7d2091ad7568405a686001e2dba77ea8c1016075763d5b5a06425ccc24",
+      "failed_checks": [
+        "Tests.test_contract"
+      ],
+      "model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "previous_model": "granite-3.3-2b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "sampling": "local-repeat-diversity",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-006"
+    },
+    {
+      "at": "2026-12-18T11:23:21.891426+00:00",
+      "candidate_sha256": "b26f2036ca9e636060491e3c882d7ba02073c39abd94e58e21a3a053964d012a",
+      "failed_checks": [
+        "Tests.test_contract"
+      ],
+      "model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "previous_model": "granite-3.3-2b-instruct-q4_k_m",
+      "provider": "local",
+      "repair_context": "contract-only",
+      "role": "repair",
+      "sampling": "local-repeat-diversity",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-007"
     }
   ],
   "feedback": {
     "IAI-001": "candidate-pass",
-    "IAI-002": "candidate-failed-isolated-qa",
+    "IAI-002": "unapproved-import",
     "IAI-003": "candidate-pass",
     "IAI-004": "candidate-pass",
     "IAI-005": "candidate-failed-isolated-qa",
@@ -17550,13 +17590,13 @@
       }
     },
     "qwen2.5-coder-3b-instruct-q4_k_m": {
-      "attempts": 304,
+      "attempts": 307,
       "passed": 3,
       "statuses": {
-        "candidate-failed-isolated-qa": 291,
+        "candidate-failed-isolated-qa": 293,
         "candidate-pass": 3,
         "invalid-python": 1,
-        "unapproved-import": 9
+        "unapproved-import": 10
       }
     },
     "qwen2.5-coder-7b-instruct-q4_k_m": {
@@ -17597,16 +17637,16 @@
       "checks": [
         "Tests.test_contract"
       ],
-      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "model": "qwen2.5-coder-3b-instruct-q4_k_m",
       "source": "def year_bucket(year):\n    if not isinstance(year, int) or year < 1 or year > 9999:\n        raise ValueError(\"Input must be an integer between 1 and 9999 inclusive\")\n    return (year // 10) * 10\n"
     },
     "IAI-007": {
-      "candidate_sha256": "e8ce18d9348679cc7ec67d558cfcc0d7c3c333a9cb09b97f0929803d9f484f6a",
+      "candidate_sha256": "b26f2036ca9e636060491e3c882d7ba02073c39abd94e58e21a3a053964d012a",
       "checks": [
         "Tests.test_contract"
       ],
-      "model": "granite-3.3-2b-instruct-q4_k_m",
-      "source": "def source_coverage(records):\n    if not records:\n        return {}\n    result = {}\n    for source in records:\n        if not isinstance(source, str) or source == \"\":\n            raise ValueError(\"Empty source identifier is not allowed.\")\n        result[source] = result.get(source, 0) + 1\n    return result\n"
+      "model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "source": "def source_coverage(records):\n    if not records:\n        return {}\n    \n    source_counts = {}\n    for record in records:\n        if not isinstance(record, str) or not record:\n            raise ValueError(\"All records must be nonempty strings.\")\n        \n        if record in source_counts:\n            source_counts[record] += 1\n        else:\n            source_counts[record] = 1\n    \n    return source_counts\n"
     },
     "IAI-014": {
       "candidate_sha256": "5043eabdf3f328f0fcd997b94f4a999366a774ffd0882670c772cd3100765122",
