@@ -12,11 +12,13 @@ def verify(root):
     for task in sorted(COHORT):
         receipt = state.get("accepted", {}).get(task, {})
         author = receipt.get("repaired_from_model")
-        if receipt.get("provider") != "local" or not author:
+        if receipt.get("provider") != "local" or "repaired_from_model" not in receipt:
             continue
         model = receipt.get("model")
-        if not model or model == author:
-            continue
+        if (not isinstance(author, str) or not author.strip()
+                or not isinstance(model, str) or not model.strip()
+                or model.strip() == author.strip()):
+            raise ValueError(f"{task}: invalid independent model pair")
         digest = hashlib.sha256((root / "candidates" / (task + ".py.txt")).read_bytes()).hexdigest()
         if receipt.get("qa") != "isolated-pass" or receipt.get("sha256") != digest:
             raise ValueError(f"{task}: candidate digest or QA mismatch")
