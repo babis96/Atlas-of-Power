@@ -1,0 +1,5 @@
+def rank_counts(counts):
+    # Sort the dictionary items by count in descending order,
+    # and by key in ascending order for items with the same count
+    sorted_counts = sorted(counts.items(), key=lambda x: (-x[1], x[0]))
+    return sorted_counts
