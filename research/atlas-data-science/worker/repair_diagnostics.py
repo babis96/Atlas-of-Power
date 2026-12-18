@@ -7,6 +7,16 @@ import tempfile
 from engine import qa, save
 
 
+def cases(statement):
+    if isinstance(statement, ast.For) and isinstance(statement.iter, (ast.List, ast.Tuple)):
+        for value in statement.iter.elts:
+            trial = copy.deepcopy(statement)
+            trial.iter.elts = [value]
+            yield trial
+    else:
+        yield statement
+
+
 def annotate(root):
     path = root / "checkpoint.json"
     state = json.loads(path.read_text())
@@ -22,7 +32,7 @@ def annotate(root):
             for node in ast.walk(template):
                 if not isinstance(node, ast.FunctionDef) or not node.name.startswith("test_"):
                     continue
-                for statement in node.body:
+                for statement in (case for line in node.body for case in cases(line)):
                     if not isinstance(statement, (ast.Expr, ast.With, ast.For)):
                         continue
                     tree = copy.deepcopy(template)
@@ -30,7 +40,7 @@ def annotate(root):
                     method.body = [statement]
                     (scratch / "acceptance" / (task + ".py")).write_text(ast.unparse(tree))
                     if not qa(prior["source"], task, scratch):
-                        results.append(ast.get_source_segment(fixture, statement))
+                        results.append(ast.unparse(statement))
             if results:
                 prior["checks"] = ["Isolated failing assertion: " + r for r in results]
     save(path, state)
