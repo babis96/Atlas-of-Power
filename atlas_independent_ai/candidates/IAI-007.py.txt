@@ -1,0 +1,13 @@
+from collections import defaultdict
+
+def source_coverage(records):
+    if not isinstance(records, list):
+        raise ValueError("Input must be a list of nonempty strings.")
+    if not all(isinstance(record, str) and record for record in records):
+        raise ValueError("All elements in the list must be nonempty strings.")
+    
+    counts = defaultdict(int)
+    for record in records:
+        counts[record] += 1
+    
+    return dict(counts)
