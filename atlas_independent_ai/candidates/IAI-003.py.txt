@@ -1,0 +1,8 @@
+def candidate_key(kind: str, normalized_name: str) -> tuple[str, str]:
+    if not kind or not normalized_name:
+        raise ValueError("Input cannot be empty")
+    if kind not in ["person", "organization"]:
+        raise ValueError("Invalid kind. Must be 'person' or 'organization'")
+    if not normalized_name.strip():
+        raise ValueError("Normalized name cannot be empty after stripping")
+    return (kind, normalized_name.strip())
