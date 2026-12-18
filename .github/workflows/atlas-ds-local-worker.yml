@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: write
 concurrency: atlas-data-science-local-worker
 jobs:
   implement:
@@ -35,3 +36,11 @@ jobs:
           git commit -m "Data Science worker: record isolated local implementation batch"
           gh auth setup-git
           git push origin HEAD:refs/heads/atlas-data-science-engine
+      - name: Continue pending contracts on this branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: research/atlas-data-science/worker/
+        run: |
+          if python3 -c 'import json; from pathlib import Path; ids={t["id"] for f in ("backlog.json","next_tasks.json") for t in json.loads(Path(f).read_text())}; raise SystemExit(0 if ids-json.loads(Path("checkpoint.json").read_text()).get("accepted",{}).keys() else 1)'; then
+            gh api -X POST repos/babis96/Atlas-of-Power/actions/workflows/atlas-ds-local-worker.yml/dispatches -f ref=atlas-data-science-engine
+          fi
