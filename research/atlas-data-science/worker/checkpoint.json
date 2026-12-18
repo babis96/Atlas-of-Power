@@ -1,1 +1,106 @@
-{}
+{
+  "accepted": {
+    "IAI-009": {
+      "model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "provider": "local",
+      "qa": "isolated-pass",
+      "sha256": "8b763e8c4ee5f89d3ed3958c71479b10d19dce711c77e47fa710fdf7fa056c18"
+    }
+  },
+  "calls": {
+    "local": [
+      1797565081.874247,
+      1797565099.173296,
+      1797565108.663597
+    ]
+  },
+  "event_ledger": {
+    "272904254717f08a7aa8e7ec265c6fd48abbcfdec15193c502e009ce2483a687": {
+      "at": "2026-12-18T03:38:19.173283+00:00",
+      "model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "provider": "local",
+      "status": "candidate-pass",
+      "task": "IAI-009"
+    },
+    "96a57b33118a843fba3fdf9f919194e92bf0533e7b5e98a88217d5c19866a2f1": {
+      "at": "2026-12-18T03:38:28.663583+00:00",
+      "failed_checks": [
+        "Contract.test_examples"
+      ],
+      "model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "provider": "local",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-017"
+    },
+    "b81dd9589e43b461331f13d68239bd73998b9190020fba6ccef5b53a5d74bfb3": {
+      "at": "2026-12-18T03:38:01.874235+00:00",
+      "failed_checks": [
+        "Contract.test_examples"
+      ],
+      "model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "provider": "local",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-008"
+    }
+  },
+  "events": [
+    {
+      "at": "2026-12-18T03:38:01.874235+00:00",
+      "failed_checks": [
+        "Contract.test_examples"
+      ],
+      "model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "provider": "local",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-008"
+    },
+    {
+      "at": "2026-12-18T03:38:19.173283+00:00",
+      "model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "provider": "local",
+      "status": "candidate-pass",
+      "task": "IAI-009"
+    },
+    {
+      "at": "2026-12-18T03:38:28.663583+00:00",
+      "failed_checks": [
+        "Contract.test_examples"
+      ],
+      "model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "provider": "local",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-017"
+    }
+  ],
+  "feedback": {
+    "IAI-008": "candidate-failed-isolated-qa",
+    "IAI-009": "candidate-pass",
+    "IAI-017": "candidate-failed-isolated-qa"
+  },
+  "model_stats": {
+    "qwen2.5-coder-3b-instruct-q4_k_m": {
+      "attempts": 3,
+      "passed": 1,
+      "statuses": {
+        "candidate-failed-isolated-qa": 2,
+        "candidate-pass": 1
+      }
+    }
+  },
+  "repairs": {
+    "IAI-008": {
+      "checks": [
+        "Contract.test_examples"
+      ],
+      "model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "source": "def version_links(rows):\n    links = {}\n    for work_id, version_id, blob_id in rows:\n        if work_id not in links:\n            links[work_id] = []\n        if (version_id, blob_id) in links[work_id]:\n            raise ValueError(f\"Conflicting blob {blob_id} for work {work_id} version {version_id}\")\n        links[work_id].append((version_id, blob_id))\n    for work_id in links:\n        links[work_id].sort()\n    return links\n"
+    },
+    "IAI-017": {
+      "checks": [
+        "Contract.test_examples"
+      ],
+      "model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "source": "def reconcile_counts(seen, success, skipped, failed, blocked):\n    if not all(isinstance(x, int) and x >= 0 for x in [seen, success, skipped, failed, blocked]):\n        raise ValueError(\"All inputs must be nonnegative integers.\")\n    return seen == success + skipped + failed + blocked\n"
+    }
+  }
+}

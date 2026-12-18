@@ -1,0 +1,6 @@
+def source_key(namespace, source_id):
+    if not isinstance(namespace, str) or not isinstance(source_id, str):
+        raise ValueError("Both namespace and source_id must be strings.")
+    if not namespace.strip() or not source_id.strip():
+        raise ValueError("Both namespace and source_id must be non-empty and not whitespace-only.")
+    return (namespace, source_id)
