@@ -85,7 +85,9 @@
       1797583200.622709,
       1797583430.838185,
       1797583691.12611,
-      1797583937.828965
+      1797583937.828965,
+      1797584171.77424,
+      1797584499.770563
     ]
   },
   "event_ledger": {
@@ -549,6 +551,18 @@
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-017"
     },
+    "6acd4f29a5070a5ee29f8324251b712862d82d4175d01ee06dd46dad3cd72b9d": {
+      "at": "2026-12-18T09:01:39.770546+00:00",
+      "failed_checks": [
+        "Contract.test_examples"
+      ],
+      "model": "qwen2.5-coder-14b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-14b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-017"
+    },
     "6e29f6f2cbdc532e78616d67c0ce2c36fa16c288b91b6fd01ee597c9369b5817": {
       "at": "2026-12-18T08:32:19.063152+00:00",
       "failed_checks": [
@@ -572,6 +586,18 @@
       "role": "repair",
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-017"
+    },
+    "7092a58b7a8dac7db7331aed8a47369203b205b1e07d0aa0670711d9e351601b": {
+      "at": "2026-12-18T08:56:11.774219+00:00",
+      "failed_checks": [
+        "Contract.test_examples"
+      ],
+      "model": "qwen2.5-coder-14b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-14b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-008"
     },
     "70d7fbe0870767dfae4cb6dbef79c1504b030c72427f0f6e1ab6959091dfbda1": {
       "at": "2026-12-18T07:47:48.657385+00:00",
@@ -1914,6 +1940,30 @@
       "role": "repair",
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-017"
+    },
+    {
+      "at": "2026-12-18T08:56:11.774219+00:00",
+      "failed_checks": [
+        "Contract.test_examples"
+      ],
+      "model": "qwen2.5-coder-14b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-14b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-008"
+    },
+    {
+      "at": "2026-12-18T09:01:39.770546+00:00",
+      "failed_checks": [
+        "Contract.test_examples"
+      ],
+      "model": "qwen2.5-coder-14b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-14b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-017"
     }
   ],
   "feedback": {
@@ -1923,10 +1973,10 @@
   },
   "model_stats": {
     "qwen2.5-coder-14b-instruct-q4_k_m": {
-      "attempts": 68,
+      "attempts": 70,
       "passed": 0,
       "statuses": {
-        "candidate-failed-isolated-qa": 67,
+        "candidate-failed-isolated-qa": 69,
         "unapproved-import": 1
       }
     },
@@ -1952,7 +2002,7 @@
         "Contract.test_examples"
       ],
       "model": "qwen2.5-coder-14b-instruct-q4_k_m",
-      "source": "def version_links(rows):\n    links = {}\n    for work_id, version_id, blob_id in rows:\n        if work_id not in links:\n            links[work_id] = {}\n        if version_id not in links[work_id]:\n            links[work_id][version_id] = set()\n        if blob_id in links[work_id][version_id]:\n            raise ValueError(f\"Conflicting blob {blob_id} for work {work_id} version {version_id}\")\n        links[work_id][version_id].add(blob_id)\n    \n    result = {}\n    for work_id, versions in links.items():\n        result[work_id] = sorted((version_id, blob_id) for version_id in sorted(versions) for blob_id in versions[version_id])\n    \n    return result\n"
+      "source": "def version_links(rows):\n    links = {}\n    for work_id, version_id, blob_id in rows:\n        if work_id not in links:\n            links[work_id] = {}\n        if version_id not in links[work_id]:\n            links[work_id][version_id] = set()\n        if blob_id in links[work_id][version_id]:\n            raise ValueError(f\"Conflicting blob {blob_id} for work {work_id} version {version_id}\")\n        links[work_id][version_id].add(blob_id)\n    \n    result = {}\n    for work_id, versions in links.items():\n        result[work_id] = sorted((version_id, blob_id) for version_id, blobs in sorted(versions.items()) for blob_id in blobs)\n    \n    return result\n"
     },
     "IAI-017": {
       "checks": [
