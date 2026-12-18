@@ -74,3 +74,27 @@ class RepairTests(unittest.TestCase):
             self.assertEqual(fixture.read_text(), fixed_test)
             self.assertEqual(len(tested), 5)
             self.assertFalse(list((root / "candidates").iterdir()))
+
+    def test_long_candidate_repeat_uses_full_digest_not_prompt_prefix(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "candidates").mkdir()
+            (root / "backlog.json").write_text('[{"id":"IAI-002","spec":"synthetic"}]')
+            (root / "checkpoint.json").write_text("{}")
+            source = "# " + ("x" * 3090) + "\nvalue = 1\n# source tail"
+            prompt_list = []
+            def fake(url, key, payload):
+                prompt_list.append(payload["messages"][1]["content"])
+                return {"choices": [{"finish_reason": "stop", "message": {"content": source}}]}
+            def reject(*args):
+                raise engine.AcceptanceFailure(["Acceptance.test_exact"])
+            env = {"ATLAS_AI_LIVE": "1", "ATLAS_LOCAL_ONLY": "1"}
+            for _ in range(3):
+                engine.run(root, env, fake, reject)
+            checkpoint = json.loads((root / "checkpoint.json").read_text())
+            repair = checkpoint["repairs"]["IAI-002"]
+            self.assertEqual(len(repair["source"]), 3000)
+            self.assertIn("same candidate failed", prompt_list[2])
+            self.assertNotIn("source tail", prompt_list[2])
+            self.assertEqual(repair["candidate_sha256"],
+                             hashlib.sha256(engine.validate(source).encode("utf-8")).hexdigest())

@@ -287,9 +287,12 @@ def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
                     event["role"] = "repair"
                     if prior.get("model"):
                         event["previous_model"] = prior["model"]
-                    digest = hashlib.sha256(prior["source"].encode("utf-8")).hexdigest()
+                    digest = prior.get("candidate_sha256")
+                    if not digest and len(prior["source"]) < 3000:
+                        # Legacy checkpoints only retained the source prefix.
+                        digest = hashlib.sha256(prior["source"].encode("utf-8")).hexdigest()
                     same_failures = sum(
-                        e.get("task") == tid
+                        digest is not None and e.get("task") == tid
                         and e.get("status") == "candidate-failed-isolated-qa"
                         and e.get("candidate_sha256") == digest
                         for e in state.get("event_ledger", {}).values()
@@ -331,7 +334,10 @@ def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
                     event["candidate_sha256"] = hashlib.sha256(code.encode("utf-8")).hexdigest()
                 if isinstance(error, AcceptanceFailure):
                     event["failed_checks"] = error.checks
-                    state.setdefault("repairs", {})[tid] = {"checks": error.checks, "source": code[:3000], "model": model}
+                    state.setdefault("repairs", {})[tid] = {
+                        "checks": error.checks, "source": code[:3000], "model": model,
+                        "candidate_sha256": event["candidate_sha256"],
+                    }
                 if isinstance(error, Stop) and error.model:
                     event["model"] = error.model
                 # A length stop or rejected candidate is a generation failure,
