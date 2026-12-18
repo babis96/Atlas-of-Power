@@ -11,16 +11,42 @@
     "local": [
       1797565081.874247,
       1797565099.173296,
-      1797565108.663597
+      1797565108.663597,
+      1797565285.121137,
+      1797565333.363314
     ]
   },
   "event_ledger": {
+    "1d00130adec758c6d0aaa931ca9b07f191d033694783f782ba2afbb7f288de3e": {
+      "at": "2026-12-18T03:41:25.121118+00:00",
+      "failed_checks": [
+        "Contract.test_examples"
+      ],
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-008"
+    },
     "272904254717f08a7aa8e7ec265c6fd48abbcfdec15193c502e009ce2483a687": {
       "at": "2026-12-18T03:38:19.173283+00:00",
       "model": "qwen2.5-coder-3b-instruct-q4_k_m",
       "provider": "local",
       "status": "candidate-pass",
       "task": "IAI-009"
+    },
+    "6e32f666c6c913c8d8f1223f0b2f54f8ac6eb8d92f9f097773518255033f0beb": {
+      "at": "2026-12-18T03:42:13.363291+00:00",
+      "failed_checks": [
+        "Contract.test_examples"
+      ],
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-017"
     },
     "96a57b33118a843fba3fdf9f919194e92bf0533e7b5e98a88217d5c19866a2f1": {
       "at": "2026-12-18T03:38:28.663583+00:00",
@@ -70,6 +96,30 @@
       "provider": "local",
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-017"
+    },
+    {
+      "at": "2026-12-18T03:41:25.121118+00:00",
+      "failed_checks": [
+        "Contract.test_examples"
+      ],
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-008"
+    },
+    {
+      "at": "2026-12-18T03:42:13.363291+00:00",
+      "failed_checks": [
+        "Contract.test_examples"
+      ],
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-017"
     }
   ],
   "feedback": {
@@ -85,6 +135,13 @@
         "candidate-failed-isolated-qa": 2,
         "candidate-pass": 1
       }
+    },
+    "qwen2.5-coder-7b-instruct-q4_k_m": {
+      "attempts": 2,
+      "passed": 0,
+      "statuses": {
+        "candidate-failed-isolated-qa": 2
+      }
     }
   },
   "repairs": {
@@ -92,14 +149,14 @@
       "checks": [
         "Contract.test_examples"
       ],
-      "model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
       "source": "def version_links(rows):\n    links = {}\n    for work_id, version_id, blob_id in rows:\n        if work_id not in links:\n            links[work_id] = []\n        if (version_id, blob_id) in links[work_id]:\n            raise ValueError(f\"Conflicting blob {blob_id} for work {work_id} version {version_id}\")\n        links[work_id].append((version_id, blob_id))\n    for work_id in links:\n        links[work_id].sort()\n    return links\n"
     },
     "IAI-017": {
       "checks": [
         "Contract.test_examples"
       ],
-      "model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
       "source": "def reconcile_counts(seen, success, skipped, failed, blocked):\n    if not all(isinstance(x, int) and x >= 0 for x in [seen, success, skipped, failed, blocked]):\n        raise ValueError(\"All inputs must be nonnegative integers.\")\n    return seen == success + skipped + failed + blocked\n"
     }
   }
