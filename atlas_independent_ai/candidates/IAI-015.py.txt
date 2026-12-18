@@ -1,0 +1,6 @@
+def year_gap(a, b):
+    if not isinstance(a, int) or not isinstance(b, int):
+        raise ValueError("Both arguments must be integers.")
+    if isinstance(a, bool) or isinstance(b, bool):
+        raise ValueError("Both arguments must be non-boolean integers.")
+    return abs(a - b)
