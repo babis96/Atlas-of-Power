@@ -87,9 +87,24 @@ class ContractCaseHintTests(unittest.TestCase):
         engine.run(self.root, env, infer, tester)
         self.assertNotIn(hint, payloads[0]["messages"][1]["content"])
         self.assertIn("Verified failing input: " + hint, payloads[1]["messages"][1]["content"])
+        self.path.write_bytes(self.source + b"\n")
+        engine.run(self.root, env, infer, tester)
+        self.assertNotIn(hint, payloads[2]["messages"][1]["content"])
+        self.assertIn("Tests.test_contract", payloads[2]["messages"][1]["content"])
         state = json.loads((self.root / "checkpoint.json").read_text())
-        self.assertEqual(len(state["calls"]["local"]), 2)
+        self.assertEqual(len(state["calls"]["local"]), 3)
         self.assertFalse(state.get("accepted"))
+
+    def test_repair_hint_requires_matching_check_text_and_fixture(self):
+        hint = engine.CONTRACT_PROBES[self.task][3]
+        repair = {"checks": ["Tests.test_contract"], "failed_case_hint": hint}
+        self.assertEqual(engine.current_repair_hint(self.task, self.root, repair), hint)
+        self.assertIsNone(engine.current_repair_hint(
+            self.task, self.root, {**repair, "checks": ["Tests.test_other"]}))
+        self.assertIsNone(engine.current_repair_hint(
+            self.task, self.root, {**repair, "failed_case_hint": "untrusted note"}))
+        self.path.unlink()
+        self.assertIsNone(engine.current_repair_hint(self.task, self.root, repair))
 
     def test_all_probes_match_frozen_fixtures(self):
         from hashlib import sha256

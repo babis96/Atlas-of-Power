@@ -252,6 +252,20 @@ CONTRACT_PROBES = {
 }
 
 
+def current_repair_hint(task_id, root, repair):
+    """Reuse a recorded probe only while the matching trusted fixture is current."""
+    spec = CONTRACT_PROBES.get(task_id)
+    if not spec or repair.get("failed_case_hint") != spec[3]:
+        return None
+    if "Tests.test_contract" not in repair.get("checks", ()):
+        return None
+    try:
+        source = (root / "acceptance" / (task_id + ".py")).read_bytes()
+    except OSError:
+        return None
+    return spec[3] if hashlib.sha256(source).hexdigest() == spec[0] else None
+
+
 def contract_case_hint(code, task_id, root, source, checks):
     spec = CONTRACT_PROBES.get(task_id)
     if not spec or "Tests.test_contract" not in checks:
@@ -358,9 +372,9 @@ def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
                         and e.get("candidate_sha256") == digest
                         for e in ledger
                     )
-                    probe_spec = CONTRACT_PROBES.get(tid)
-                    if provider == "local" and probe_spec and prior.get("failed_case_hint") == probe_spec[3]:
-                        prompt_feedback += "\nVerified failing input: " + probe_spec[3]
+                    hint = current_repair_hint(tid, root, prior) if provider == "local" else None
+                    if hint:
+                        prompt_feedback += "\nVerified failing input: " + hint
                     stalled = provider == "local" and stalled_local_repair(ledger, tid, prior["checks"])
                     if same_failures >= 2:
                         diversify = provider == "local"
