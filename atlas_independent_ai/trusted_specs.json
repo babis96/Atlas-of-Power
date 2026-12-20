@@ -102,5 +102,16 @@
   {
     "id": "IAI-030",
     "spec": "Implement rank_counts(counts): dict string keys and integer counts; return list of (key,count) tuples sorted descending count then ascending key. Use synthetic data only; never assert canonical identity."
+  },
+  {
+    "id": "IAI-031",
+    "spec": "Atlas historical evidence, stage 1: implement historical_date_bounds(value). Accept only a string in exactly YYYY, YYYY-MM or YYYY-MM-DD ASCII-digit form, with no whitespace, Gregorian year 0001 through 9999, and a valid month/day. Return a tuple (start_iso, end_iso) of YYYY-MM-DD strings for the inclusive period that value denotes: full year, full month (respect Gregorian leap years), or exact day. Raise ValueError for every invalid input. Standard datetime and re are allowed. Use synthetic dates only; do not infer a more precise date than the evidence supplies."
+  },
+  {
+    "id": "IAI-032",
+    "spec": "Atlas historical evidence, stage 2: implement compare_date_bounds(left, right) for two inclusive normalized periods. Each argument must be a tuple of exactly two valid Gregorian date strings in exact ASCII YYYY-MM-DD form (year 0001 through 9999), with start not after end. Raise ValueError otherwise. Return a pair (relation, overlap_days): ('before', 0) when left ends strictly before right starts, ('after', 0) when right ends strictly before left starts, or ('overlap', positive integer) with the number of shared calendar days including both endpoints. Touching endpoints share one day. Standard datetime and re are allowed. Use synthetic dates only. This candidate runs alone: do not import the first-stage module.",
+    "depends_on": [
+      "IAI-031"
+    ]
   }
 ]
