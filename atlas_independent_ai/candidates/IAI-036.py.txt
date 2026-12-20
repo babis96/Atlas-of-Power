@@ -1,0 +1,21 @@
+from typing import Any, Callable, Dict, List, Optional
+
+def run_project(
+    projects: Dict[str, Dict[str, Any]],
+    project_id: str,
+    assignment: Dict[str, str],
+    snapshot: Dict[str, Any],
+    checks: Dict[str, Callable[[Any, List[str]], List[str]]]
+) -> List[str]:
+    if project_id not in projects:
+        raise ValueError(f"Unknown project: {project_id}")
+    profile = projects[project_id]
+    if assignment['project'] != project_id:
+        raise ValueError(f"Mismatched project: {assignment['project']} != {project_id}")
+    if assignment['revision'] != profile['revision']:
+        raise ValueError(f"Mismatched revision: {assignment['revision']} != {profile['revision']}")
+    if snapshot['repository'] != profile['repository'] or snapshot['revision'] != profile['revision'] or snapshot['path'] != profile['input']:
+        raise ValueError(f"Mismatched repository/revision/path: {snapshot['repository']}/{snapshot['revision']}/{snapshot['path']} != {profile['repository']}/{profile['revision']}/{profile['input']}")
+    if profile['check'] not in checks:
+        raise ValueError(f"Unknown check: {profile['check']}")
+    return checks[profile['check']](snapshot['payload'], snapshot['files'])
