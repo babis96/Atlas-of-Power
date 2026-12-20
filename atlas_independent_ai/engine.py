@@ -24,6 +24,7 @@ PROVIDERS = {
 FAMILIES = ("qwen/", "deepseek/", "minimax/", "z-ai/", "moonshotai/", "mistralai/", "google/", "meta-llama/", "nvidia/", "allenai/",
             "ibm-granite/", "nousresearch/", "arcee-ai/", "cohere/", "tiiuae/", "stepfun/")
 MAX_SOURCE = 12000
+REPAIR_SOURCE_CHARS = 3000
 MAX_RUN = 3
 MAX_OUTPUT_TOKENS = 4096
 
@@ -362,9 +363,13 @@ def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
                     if prior.get("model"):
                         event["previous_model"] = prior["model"]
                     digest = prior.get("candidate_sha256")
-                    if not digest and len(prior["source"]) < 3000:
-                        # Legacy checkpoints only retained the source prefix.
-                        digest = hashlib.sha256(prior["source"].encode("utf-8")).hexdigest()
+                    saved_source = prior["source"]
+                    saved_digest = hashlib.sha256(saved_source.encode("utf-8")).hexdigest()
+                    source_complete = (saved_digest == digest if digest else
+                                       len(saved_source) < REPAIR_SOURCE_CHARS)
+                    if not digest and source_complete:
+                        # A short legacy checkpoint contains the full source.
+                        digest = saved_digest
                     ledger = state.get("event_ledger", {}).values()
                     same_failures = sum(
                         digest is not None and e.get("task") == tid
@@ -380,8 +385,10 @@ def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
                         diversify = provider == "local"
                         prompt_feedback += ("\nThe same candidate failed isolated QA more than once. "
                                             "Make a substantive change; do not resubmit it unchanged.")
-                    if provider == "local" and (same_failures >= 4 or stalled):
+                    if not source_complete or (provider == "local" and (same_failures >= 4 or stalled)):
                         event["repair_context"] = "contract-only"
+                        if not source_complete:
+                            prompt_feedback += "\nThe previous source is incomplete and is not included."
                         prompt_feedback += ("\nWrite a fresh implementation from the task contract and fixed tests. "
                                             "Failed or errored checks: " + ", ".join(prior["checks"]))
                         if stalled:
@@ -395,7 +402,7 @@ def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
                             )
                     else:
                         prompt_feedback += ("\nRepair the previous implementation. Failed or errored checks: "
-                                            + ", ".join(prior["checks"]) + "\nPrevious source:\n" + prior["source"])
+                                            + ", ".join(prior["checks"]) + "\nPrevious source:\n" + saved_source)
                 if diversify:
                     event["sampling"] = "local-repeat-diversity"
                 model, raw = infer(provider, task, prompt_feedback, state, state_path, env, transport,
@@ -423,7 +430,7 @@ def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
                 if isinstance(error, AcceptanceFailure):
                     event["failed_checks"] = error.checks
                     state.setdefault("repairs", {})[tid] = {
-                        "checks": error.checks, "source": code[:3000], "model": model,
+                        "checks": error.checks, "source": code[:REPAIR_SOURCE_CHARS], "model": model,
                         "candidate_sha256": event["candidate_sha256"],
                     }
                     if error.case_hint:

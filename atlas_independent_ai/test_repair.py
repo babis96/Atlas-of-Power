@@ -96,6 +96,15 @@ class RepairTests(unittest.TestCase):
             self.assertEqual(len(repair["source"]), 3000)
             self.assertIn("same candidate failed", prompt_list[2])
             self.assertNotIn("source tail", prompt_list[2])
+            for prompt in prompt_list[1:]:
+                self.assertIn("The previous source is incomplete", prompt)
+                self.assertIn("Write a fresh implementation", prompt)
+                self.assertIn("Acceptance.test_exact", prompt)
+                self.assertNotIn("Previous source:", prompt)
+                self.assertNotIn("x" * 100, prompt)
+            self.assertEqual(len(checkpoint["calls"]["local"]), 3)
+            self.assertFalse(checkpoint.get("accepted"))
+            self.assertEqual(checkpoint["events"][-1]["repair_context"], "contract-only")
             self.assertEqual(repair["candidate_sha256"],
                              hashlib.sha256(engine.validate(source).encode("utf-8")).hexdigest())
 
