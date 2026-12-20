@@ -113,5 +113,23 @@
     "depends_on": [
       "IAI-031"
     ]
+  },
+  {
+    "id": "IAI-033",
+    "spec": "Worker improvement TB: implement summarize_attempts(ledger, task). ledger is a dict keyed by unique event ID with dict values. For the requested task string count events per nonempty string model. For each model return a dict with integer keys' values under 'passed', 'failed', 'truncated'. Count candidate-pass, candidate-failed-isolated-qa, finish-length respectively. Ignore other statuses, tasks and absent models. Return {} when none. Do not mutate inputs. Standalone Python function on synthetic inputs."
+  },
+  {
+    "id": "IAI-034",
+    "spec": "Worker improvement TB: implement rank_eligible(eligible, counts). eligible is an ordered list of nonempty model names already approved by the existing budget router. Return unique eligible names ranked by ascending failed+truncated, then descending passed, then first input position. counts maps names to dictionaries with nonnegative integer passed/failed/truncated fields. Missing names or fields count as zero. Never add ineligible names. Preserve inputs. Standalone Python function on synthetic inputs.",
+    "depends_on": [
+      "IAI-033"
+    ]
+  },
+  {
+    "id": "IAI-035",
+    "spec": "Worker improvement TB: implement next_worker_action(accepted, missing, ranked, previous). Return a pair (action, model_or_None). accepted is a boolean, missing is a list of prerequisite IDs, ranked is a list of distinct eligible model names in preference order, previous is None for new work or the nonempty name of the last failed model for a repair. In priority order: accepted => ('complete', None); missing => ('wait-prerequisites', None); empty ranked => ('wait-capacity', None); previous is None => ('generate', first ranked); otherwise choose the first ranked name different from previous => ('repair', chosen); when none differs => ('wait-alternate', None). Preserve inputs. No inference or side effects. Standalone Python function on synthetic inputs.",
+    "depends_on": [
+      "IAI-034"
+    ]
   }
 ]
