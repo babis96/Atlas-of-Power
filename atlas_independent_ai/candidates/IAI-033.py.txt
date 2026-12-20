@@ -1,0 +1,20 @@
+def summarize_attempts(ledger, task):
+    if not isinstance(ledger, dict) or not isinstance(task, str) or not task:
+        return {}
+    
+    result = {}
+    for event_id, event in ledger.items():
+        if event.get('task') == task and event.get('model'):
+            model = event['model']
+            status = event.get('status')
+            if status == 'candidate-pass':
+                result[model] = result.get(model, {'passed': 0, 'failed': 0, 'truncated': 0})
+                result[model]['passed'] += 1
+            elif status == 'candidate-failed-isolated-qa':
+                result[model] = result.get(model, {'passed': 0, 'failed': 0, 'truncated': 0})
+                result[model]['failed'] += 1
+            elif status == 'finish-length':
+                result[model] = result.get(model, {'passed': 0, 'failed': 0, 'truncated': 0})
+                result[model]['truncated'] += 1
+    
+    return result
