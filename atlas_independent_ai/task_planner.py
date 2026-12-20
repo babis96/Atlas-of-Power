@@ -1,9 +1,34 @@
 """Select pending Atlas tasks, alternating repairs with other work."""
 from collections import Counter, deque
+from graphlib import CycleError, TopologicalSorter
 from event_ledger import migrate
 
 
+def validated_dependencies(backlog):
+    ids = {task["id"] for task in backlog}
+    if len(ids) != len(backlog):
+        raise ValueError("duplicate task ID")
+    graph = {}
+    for task in backlog:
+        tid = task["id"]
+        deps = task.get("depends_on", [])
+        if not isinstance(deps, list) or any(not isinstance(dep, str) or dep not in ids for dep in deps):
+            raise ValueError("unknown or invalid prerequisite: " + tid)
+        if len(set(deps)) != len(deps):
+            raise ValueError("duplicate prerequisite: " + tid)
+        graph[tid] = tuple(deps)
+    try:
+        TopologicalSorter(graph).prepare()
+    except CycleError as error:
+        raise ValueError("cyclic task prerequisites") from error
+    return graph
+
+
 def plan(backlog, state):
+    graph = validated_dependencies(backlog)
+    accepted = state.get("accepted", {})
+    qa_pass = {tid for tid, receipt in accepted.items()
+               if isinstance(receipt, dict) and receipt.get("qa") == "isolated-pass"}
     events = migrate(state).get("event_ledger", {}).values()
     attempts = Counter()
     latest = None
@@ -18,7 +43,7 @@ def plan(backlog, state):
     other = deque()
     for task in sorted(backlog, key=lambda item: attempts[item["id"]]):
         tid = task["id"]
-        if tid in state.get("accepted", {}):
+        if tid in accepted or any(dep not in qa_pass for dep in graph[tid]):
             continue
         queue = repairs if state.get("repairs", {}).get(tid) else other
         queue.append(task)

@@ -339,6 +339,8 @@ def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
         ordered = [t for t in ordered if t["id"] in targets]
         for tid, author in targets.items():
             state["repairs"][tid]["model"] = author
+    scheduled = {task["id"] for task in ordered}
+    staged = any(task.get("depends_on") for task in backlog)
     for task in ordered:
         tid = task["id"]
         if not re.fullmatch(r"IAI-[0-9]{3}", tid):
@@ -464,6 +466,12 @@ def run(root=ROOT, env=os.environ, transport=request, tester=diagnose):
             if event["status"] == "candidate-pass":
                 if env.get("ATLAS_HANDOFF") == "1":
                     return "handoff-pass"
+                if staged and executed < run_limit:
+                    # Append newly released work only after the receipt is saved.
+                    for ready in plan(backlog, state):
+                        if ready["id"] not in scheduled:
+                            scheduled.add(ready["id"])
+                            ordered.append(ready)
                 break
     return "batch-ended"
 

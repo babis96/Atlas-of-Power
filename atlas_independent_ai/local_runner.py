@@ -16,9 +16,10 @@ class ModelStartupFailure(RuntimeError):
 
 def has_pending(root=ROOT):
     from backlog_registry import reconcile
+    from task_planner import plan
     backlog = reconcile(root, json.loads((root / "backlog.json").read_text()))
     state = json.loads((root / "checkpoint.json").read_text())
-    return (any(t["id"] not in state.get("accepted", {}) for t in backlog)
+    return (bool(plan(backlog, state))
             and eligible("local", state, {"ATLAS_LOCAL_ONLY":"1", "ATLAS_HANDOFF":os.getenv("ATLAS_HANDOFF")}, now()))
 
 

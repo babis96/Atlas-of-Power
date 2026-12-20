@@ -167,3 +167,14 @@ Repair diagnostics rerun up to six trusted test selectors after a candidate fail
 For local generation only, a bounded copy of the rejected source and failed selectors
 is retained in checkpoint.json for the next eligible attempt. Existing rolling
 budgets remain authoritative.
+
+### Work in stages
+
+Approved entries in `trusted_specs.json` can include `"depends_on": ["IAI-101"]`
+using IDs from the reconciled backlog. Give every stage a fixed acceptance
+fixture and a self-contained spec; the scheduler does not inject artifacts from
+one task into another's prompt. References must exist and must not form a cycle.
+A stage starts only after all of its prerequisites have an isolated QA pass.
+A saved pass can release a child in the same batch if the existing budget allows;
+otherwise a later batch resumes from the saved receipts. This does not let the
+model create or authorize new tasks.
