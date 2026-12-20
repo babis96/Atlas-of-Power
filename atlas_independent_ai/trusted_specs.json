@@ -131,5 +131,23 @@
     "depends_on": [
       "IAI-034"
     ]
+  },
+  {
+    "id": "IAI-036",
+    "spec": "Implement run_project(projects, project, assignment, snapshot, checks). projects is a trusted dict keyed by arbitrary project ID, each profile has repository, revision, input and check strings. assignment is a dict with project and revision. snapshot has repository, revision, path, payload, files. Validate exact matches of assignment.project and selected project, assignment.revision and profile.revision, snapshot.repository/revision/path and profile.repository/revision/input. Lookup checks[profile.check], a trusted callable. For missing project/key/check or mismatches raise ValueError before invoking a check. On success call the check once with snapshot.payload and snapshot.files and return its result as-is. Let exceptions from the check propagate. Treat keys as data. No I/O, no project-specific names."
+  },
+  {
+    "id": "IAI-037",
+    "spec": "Implement audit_sources(payload, files). payload is a valid collection dict: sources is a dict, records is a list of dicts each with string id and list source_refs. Return sorted unique pairs (record id, missing source key) as tuples for references absent from sources keys. files is unused. Do not mutate input. Use synthetic data.",
+    "depends_on": [
+      "IAI-036"
+    ]
+  },
+  {
+    "id": "IAI-038",
+    "spec": "Implement audit_node_entries(payload, files). payload has scripts dict mapping script name to command string. Audit only commands with exactly two whitespace-separated tokens, first node, second an ordinary relative .mjs/.cjs/.js path (strip one leading ./ for comparison and reporting). Ignore commands with flags, absolute paths and paths with .. components. files is a list of tracked relative paths. Return sorted list of (script name, normalized missing path) tuples for audited commands whose file is absent. Never execute commands. Preserve inputs.",
+    "depends_on": [
+      "IAI-036"
+    ]
   }
 ]
