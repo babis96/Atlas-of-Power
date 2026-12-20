@@ -420,7 +420,9 @@
     "local": [
       1797795650.738617,
       1797795817.611627,
-      1797795858.776799
+      1797795858.776799,
+      1797795972.158986,
+      1797796008.361715
     ]
   },
   "cooldown": {
@@ -3014,6 +3016,20 @@
       "role": "repair",
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-007"
+    },
+    "2218ea93f945fc56b163acdf5f298c60f2f2d8c3525bc6182a6e12d3586ff7d4": {
+      "at": "2026-12-20T19:46:12.158777+00:00",
+      "candidate_sha256": "b9f9ec4f3ecdb8b9eb06de4f426e8e47c6dd479602daef36281d08ba66329d9f",
+      "failed_checks": [
+        "Tests.test_contract"
+      ],
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "sampling": "local-repeat-diversity",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-033"
     },
     "2244c1cb34173eb8221c5f225f91f7bc486ab804c204f11dbf7703082f006406": {
       "at": "2026-12-17T17:38:21.479363+00:00",
@@ -8190,6 +8206,21 @@
       "sampling": "local-repeat-diversity",
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-002"
+    },
+    "66b474d47079797f856e7cedfc21fabaaf2ede06201811974ab5c7fab69cbf54": {
+      "at": "2026-12-20T19:46:48.361358+00:00",
+      "candidate_sha256": "3498cc44d8b3450d3841bee0f3c32726cccedb444d7f5f81032c67bb8e43c1c3",
+      "failed_checks": [
+        "Tests.test_partial_dates",
+        "Tests.test_invalid_dates_do_not_gain_precision"
+      ],
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "sampling": "local-repeat-diversity",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-031"
     },
     "66c8d7295846e7e970299717894f6b9c2a229bd6a5af31b1cfa86404a2c6d168": {
       "at": "2026-12-18T13:33:30.886648+00:00",
@@ -19443,36 +19474,6 @@
   },
   "events": [
     {
-      "at": "2026-12-18T13:42:29.740797+00:00",
-      "candidate_sha256": "6a132ade14ba628485137b2ebea5126151199bbeae1ececaecb64cc529b2e349",
-      "failed_checks": [
-        "Tests.test_contract"
-      ],
-      "model": "granite-3.3-2b-instruct-q4_k_m",
-      "previous_model": "qwen2.5-coder-3b-instruct-q4_k_m",
-      "provider": "local",
-      "repair_context": "contract-only",
-      "repair_strategy": "validate-contract-cases",
-      "role": "repair",
-      "status": "candidate-failed-isolated-qa",
-      "task": "IAI-007"
-    },
-    {
-      "at": "2026-12-18T13:44:01.753954+00:00",
-      "candidate_sha256": "6af7acb15bba28bfcd2f5456e96d2549f4579b3e0cc7d5675be24f231c8254c1",
-      "failed_checks": [
-        "Tests.test_contract"
-      ],
-      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
-      "previous_model": "granite-3.3-2b-instruct-q4_k_m",
-      "provider": "local",
-      "repair_context": "contract-only",
-      "repair_strategy": "validate-contract-cases",
-      "role": "repair",
-      "status": "candidate-failed-isolated-qa",
-      "task": "IAI-014"
-    },
-    {
       "at": "2026-12-18T13:44:42.840346+00:00",
       "candidate_sha256": "33d9408740f557ff067e029731c5c945ba1b8d63d45d633fe61aa262669ed33a",
       "failed_checks": [
@@ -20984,6 +20985,35 @@
       "role": "repair",
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-031"
+    },
+    {
+      "at": "2026-12-20T19:46:12.158777+00:00",
+      "candidate_sha256": "b9f9ec4f3ecdb8b9eb06de4f426e8e47c6dd479602daef36281d08ba66329d9f",
+      "failed_checks": [
+        "Tests.test_contract"
+      ],
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "sampling": "local-repeat-diversity",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-033"
+    },
+    {
+      "at": "2026-12-20T19:46:48.361358+00:00",
+      "candidate_sha256": "3498cc44d8b3450d3841bee0f3c32726cccedb444d7f5f81032c67bb8e43c1c3",
+      "failed_checks": [
+        "Tests.test_partial_dates",
+        "Tests.test_invalid_dates_do_not_gain_precision"
+      ],
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "sampling": "local-repeat-diversity",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-031"
     }
   ],
   "feedback": {
@@ -21038,10 +21068,10 @@
       }
     },
     "granite-3.3-2b-instruct-q4_k_m": {
-      "attempts": 572,
+      "attempts": 574,
       "passed": 13,
       "statuses": {
-        "candidate-failed-isolated-qa": 558,
+        "candidate-failed-isolated-qa": 560,
         "candidate-pass": 13,
         "private-attribute": 1
       }
@@ -21090,21 +21120,21 @@
   },
   "repairs": {
     "IAI-031": {
-      "candidate_sha256": "15b6a55b7e76a12b68f1e45c028f0647d357ab9aca37dca4ed9dce04a5b46ee4",
+      "candidate_sha256": "3498cc44d8b3450d3841bee0f3c32726cccedb444d7f5f81032c67bb8e43c1c3",
       "checks": [
         "Tests.test_partial_dates",
         "Tests.test_invalid_dates_do_not_gain_precision"
       ],
-      "model": "qwen2.5-coder-3b-instruct-q4_k_m",
-      "source": "import re\nimport datetime\n\ndef historical_date_bounds(value):\n    \"\"\"\n    Parse a date string in exactly YYYY, YYYY-MM, or YYYY-MM-DD format\n    and return the inclusive start and end dates as YYYY-MM-DD strings.\n\n    Raises:\n        ValueError: If the input is not in the correct format or represents\n                    an invalid calendar date.\n    \"\"\"\n    # Validate overall format: four digits optionally separated by hyphens\n    if not re.fullmatch(r'\\d{4}(-\\d{2}(-\\d{2})?)?$', value):\n        raise ValueError(f\"Invalid format: {value}\")\n\n    parts = value.split('-')\n    year = int(parts[0])\n    if not (1 <= year <= 9999):\n        raise ValueError(\"Year out of valid range (0001-9999)\")\n\n    if len(parts) == 1:\n        # Full year\n        start = datetime.date(year, 1, 1)\n        end = datetime.date(year, 12, 31)\n    elif len(parts) == 2:\n        # Year\u2011Month\n        month = int(parts[1])\n        if not (1 <= month <= 12):\n            raise ValueError(\"Invalid month\")\n        start = datetime.date(year, month, 1)\n        # Compute last day of the month\n        if month == 12:\n            next_month = datetime.date(year + 1, 1, 1)\n        else:\n            next_month = datetime.date(year, month + 1, 1)\n        end = next_month - datetime.timedelta(days=1)\n    else:  # len(parts) == 3\n        # Full date\n        month = int(parts[1])\n        day = int(parts[2])\n        try:\n            start = datetime.date(year, month, day)\n        except ValueError as exc:\n            raise ValueError(f\"Invalid date: {value}\") from exc\n        end = start\n\n    return (start.isoformat(), end.isoformat())\n"
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "source": "import re\nimport datetime\n\ndef historical_date_bounds(value):\n    \"\"\"\n    Parse a date string in exactly YYYY, YYYY-MM, or YYYY-MM-DD format\n    and return the inclusive start and end dates as YYYY-MM-DD strings.\n\n    Raises:\n        ValueError: If the input is not in the correct format or represents\n                    an invalid calendar date.\n    \"\"\"\n    # Validate overall format: four digits optionally separated by hyphens\n    if not re.fullmatch(r'\\d{4}(-\\d{2}(-\\d{2})?)?$', value):\n        raise ValueError(f\"Invalid format: {value}\")\n\n    parts = value.split('-')\n    year = int(parts[0])\n    if not (1 <= year <= 9999):\n        raise ValueError(\"Year out of valid range (0001-9999)\")\n\n    if len(parts) == 1:\n        # Full year\n        start = datetime.date(year, 1, 1)\n        end = datetime.date(year, 12, 31)\n    elif len(parts) == 2:\n        # Year\u2011Month\n        month = int(parts[1])\n        if not (1 <= month <= 12):\n            raise ValueError(\"Invalid month\")\n        start = datetime.date(year, month, 1)\n        # Compute last day of the month\n        if month == 12:\n            next_month = datetime.date(year + 1, 1, 1)\n        else:\n            next_month = datetime.date(year, month + 1, 1)\n        end = next_month - datetime.timedelta(days=1)\n    else:  # len(parts) == 3\n        # Full date\n        month = int(parts[1])\n        day = int(parts[2])\n        try:\n            start = datetime.date(year, month, day)\n        except ValueError:\n            raise ValueError(f\"Invalid date: {value}\")\n        end = start\n\n    return (start.isoformat(), end.isoformat())\n"
     },
     "IAI-033": {
-      "candidate_sha256": "632d82dfd8cf75bdeb0f3e84d1df18436a44aefde78e91466e6a9a403a6848c5",
+      "candidate_sha256": "b9f9ec4f3ecdb8b9eb06de4f426e8e47c6dd479602daef36281d08ba66329d9f",
       "checks": [
         "Tests.test_contract"
       ],
-      "model": "qwen2.5-coder-3b-instruct-q4_k_m",
-      "source": "def summarize_attempts(ledger, task):\n    \"\"\"\n    Summarize attempt counts for a given task.\n\n    Parameters\n    ----------\n    ledger : dict\n        Mapping of unique event IDs to event dictionaries. Each event dict\n        is expected to contain at least the keys 'task', 'model', and 'status'.\n    task : str\n        The task string to filter events.\n\n    Returns\n    -------\n    dict\n        A mapping from non\u2011empty model names to a dict with integer counts:\n        {'passed': int, 'failed': int, 'truncated': int}.\n        Models with no matching events are omitted; an empty dict is\n        returned when no events match the criteria.\n    \"\"\"\n    summary = {}\n    for event in ledger.values():\n        # Filter by task\n        if event.get('task') != task:\n            continue\n\n        model = event.get('model')\n        # Ensure model is a non\u2011empty string\n        if not isinstance(model, str) or not model:\n            continue\n\n        status = event.get('status')\n        # Initialize model entry if needed\n        if model not in summary:\n            summary[model] = {'passed': 0, 'failed': 0, 'truncated': 0}\n\n        # Count according to status\n        if status == 'candidate-pass':\n            summary[model]['passed'] += 1\n        elif status == 'candidate-failed-isolated-qa':\n            summary[model]['failed'] += 1\n        elif status == 'finish-length':\n            summary[model]['truncated'] += 1\n        # All other statuses are ignored\n\n    return summary\n"
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "source": "from collections import defaultdict\nfrom typing import Dict\n\ndef summarize_attempts(ledger: Dict[str, Dict[str, str]], task: str) -> Dict[str, Dict[str, int]]:\n    summary = defaultdict(lambda: {'passed': 0, 'failed': 0, 'truncated': 0})\n    for event in ledger.values():\n        if event.get('task') != task:\n            continue\n        model = event.get('model')\n        if not isinstance(model, str) or not model:\n            continue\n        status = event.get('status')\n        if status not in ['candidate-pass', 'candidate-failed-isolated-qa', 'finish-length']:\n            continue\n        summary[model][status] += 1\n    return dict(summary)\n"
     }
   }
 }
