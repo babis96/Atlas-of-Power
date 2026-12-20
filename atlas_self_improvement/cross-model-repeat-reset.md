@@ -1,0 +1,5 @@
+# Drop repeated cross-model repair examples early
+
+Tested worker base: `a922050aac9489302290d879a0767dfe517fef2f`. The worker had two distinct models return identical failed candidates for each of IAI-031 and IAI-033. The old local prompt kept the failed source until the fourth repeat unless another rule fired. The new local prompt drops it on the next attempt after two distinct model names produced the same candidate digest and failed the same trusted checks. An altered check is a negative control and keeps normal repair context. Transport and QA in this focused regression are doubles, and all 62 worker unit tests passed. This does not claim better model success; measure that on subsequent ordinary worker runs.
+
+The patch touches only engine repair prompts and their regression test. It does not write candidate solutions, change candidate QA, provider limits, router integration, checkpoint receipts, or workflows. Apply and retest against the latest worker branch when neither an active nor pending batch would be displaced.

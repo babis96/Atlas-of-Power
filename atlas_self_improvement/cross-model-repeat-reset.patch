@@ -1,0 +1,91 @@
+--- a/atlas_independent_ai/engine.py
++++ b/atlas_independent_ai/engine.py
+@@ -373,12 +373,18 @@
+                         # A short legacy checkpoint contains the full source.
+                         digest = saved_digest
+                     ledger = state.get("event_ledger", {}).values()
+-                    same_failures = sum(
+-                        digest is not None and e.get("task") == tid
++                    repeats = [
++                        e for e in ledger if digest is not None and e.get("task") == tid
+                         and e.get("status") == "candidate-failed-isolated-qa"
+                         and e.get("candidate_sha256") == digest
+-                        for e in ledger
+-                    )
++                    ]
++                    same_failures = len(repeats)
++                    repeating_models = {
++                        e["model"] for e in repeats
++                        if e.get("failed_checks") == prior["checks"]
++                        and isinstance(e.get("model"), str) and e["model"]
++                    }
++                    cross_model_repeat = provider == "local" and len(repeating_models) >= 2
+                     hint = current_repair_hint(tid, root, prior) if provider == "local" else None
+                     if hint:
+                         prompt_feedback += "\nVerified failing input: " + hint
+@@ -387,14 +393,21 @@
+                         diversify = provider == "local"
+                         prompt_feedback += ("\nThe same candidate failed isolated QA more than once. "
+                                             "Make a substantive change; do not resubmit it unchanged.")
+-                    if not source_complete or (provider == "local" and (same_failures >= 4 or stalled)):
++                    if (not source_complete or cross_model_repeat
++                            or (provider == "local" and (same_failures >= 4 or stalled))):
+                         event["repair_context"] = "contract-only"
++                        if cross_model_repeat:
++                            event["repair_strategy"] = "cross-model-repeat-reset"
++                            prompt_feedback += (
++                                "\nDifferent models returned the same failing implementation. "
++                                "Build your own from the contract instead of recreating it."
++                            )
+                         if not source_complete:
+                             prompt_feedback += "\nThe previous source is incomplete and is not included."
+                         prompt_feedback += ("\nWrite a fresh implementation from the task contract and fixed tests. "
+                                             "Failed or errored checks: " + ", ".join(prior["checks"]))
+                         if stalled:
+-                            event["repair_strategy"] = "validate-contract-cases"
++                            event.setdefault("repair_strategy", "validate-contract-cases")
+                             prompt_feedback += (
+                                 "\nDifferent implementations failed the same checks. Before writing code, "
+                                 "match each fixed-test input to its expected value or exception. "
+--- a/atlas_independent_ai/test_repair.py
++++ b/atlas_independent_ai/test_repair.py
+@@ -108,6 +108,39 @@
+             self.assertEqual(repair["candidate_sha256"],
+                              hashlib.sha256(engine.validate(source).encode("utf-8")).hexdigest())
+ 
++    def test_matching_failures_across_models_drop_previous_source_sooner(self):
++        for changed_check in (False, True):
++            with self.subTest(changed_check=changed_check), tempfile.TemporaryDirectory() as td:
++                root = Path(td)
++                (root / "candidates").mkdir()
++                (root / "backlog.json").write_text('[{"id":"IAI-002","spec":"synthetic"}]')
++                (root / "checkpoint.json").write_text("{}")
++                prompts, tested = [], []
++                def fake(url, key, payload):
++                    prompts.append(payload["messages"][1]["content"])
++                    return {"choices": [{"finish_reason": "stop",
++                                         "message": {"content": "sentinel_source = 1"}}]}
++                def reject(code, *args):
++                    tested.append(code)
++                    check = "test_other" if changed_check and len(tested) == 1 else "test_exact"
++                    raise engine.AcceptanceFailure(["Acceptance." + check])
++                env = {"ATLAS_AI_LIVE": "1", "ATLAS_LOCAL_ONLY": "1"}
++                for model in ("7b", "granite", "3b"):
++                    engine.run(root, {**env, "ATLAS_LOCAL_MODEL": model}, fake, reject)
++                self.assertIn("sentinel_source", prompts[1])
++                self.assertIn("Acceptance.test_exact", prompts[2])
++                state = json.loads((root / "checkpoint.json").read_text())
++                self.assertEqual(len(state["calls"]["local"]), 3)
++                self.assertEqual(len(tested), 3)
++                self.assertFalse(state.get("accepted"))
++                if changed_check:
++                    self.assertIn("sentinel_source", prompts[2])
++                    self.assertNotIn("repair_strategy", state["events"][-1])
++                else:
++                    self.assertNotIn("sentinel_source", prompts[2])
++                    self.assertIn("Different models returned the same failing implementation", prompts[2])
++                    self.assertEqual(state["events"][-1]["repair_strategy"], "cross-model-repeat-reset")
++
+     def test_local_prompt_exposes_the_guard_import_allowlist(self):
+         with tempfile.TemporaryDirectory() as td:
+             state_path = Path(td) / "checkpoint.json"
