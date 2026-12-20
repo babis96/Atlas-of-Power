@@ -24,11 +24,22 @@ def validated_dependencies(backlog):
     return graph
 
 
-def plan(backlog, state):
+def pending_prerequisites(backlog, state):
     graph = validated_dependencies(backlog)
     accepted = state.get("accepted", {})
     qa_pass = {tid for tid, receipt in accepted.items()
                if isinstance(receipt, dict) and receipt.get("qa") == "isolated-pass"}
+    blocked = {}
+    for tid, deps in graph.items():
+        missing = [dep for dep in deps if dep not in qa_pass]
+        if tid not in accepted and missing:
+            blocked[tid] = missing
+    return blocked
+
+
+def plan(backlog, state):
+    blocked = pending_prerequisites(backlog, state)
+    accepted = state.get("accepted", {})
     events = migrate(state).get("event_ledger", {}).values()
     attempts = Counter()
     latest = None
@@ -43,7 +54,7 @@ def plan(backlog, state):
     other = deque()
     for task in sorted(backlog, key=lambda item: attempts[item["id"]]):
         tid = task["id"]
-        if tid in accepted or any(dep not in qa_pass for dep in graph[tid]):
+        if tid in accepted or tid in blocked:
             continue
         queue = repairs if state.get("repairs", {}).get(tid) else other
         queue.append(task)

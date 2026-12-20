@@ -22,6 +22,36 @@ class ProductivityTests(unittest.TestCase):
             (root / "checkpoint.json").write_text(json.dumps(state))
             self.assertEqual(report(root, instant)["local_status"], "complete")
 
+    def test_stage_report_distinguishes_prerequisites_from_capacity(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            instant = dt.datetime(2026, 12, 17, tzinfo=dt.timezone.utc)
+            (root / "backlog.json").write_text(json.dumps([
+                {"id": "IAI-101"}, {"id": "IAI-102", "depends_on": ["IAI-101"]},
+                {"id": "IAI-103", "depends_on": ["IAI-101", "IAI-102"]},
+            ]))
+            path = root / "checkpoint.json"
+            state = {"accepted": {"IAI-101": {"provider": "local", "qa": "pending"}}}
+            path.write_text(json.dumps(state))
+            status = report(root, instant)
+            self.assertEqual(status["local_status"], "waiting-for-prerequisites")
+            self.assertTrue(status["local_ready"])
+            self.assertEqual(status["startable"], [])
+            self.assertEqual(status["blocked_by_prerequisites"], {
+                "IAI-102": ["IAI-101"], "IAI-103": ["IAI-101", "IAI-102"],
+            })
+            state["accepted"]["IAI-101"]["qa"] = "isolated-pass"
+            state["cooldown"] = {"local": instant.timestamp() + 60}
+            path.write_text(json.dumps(state))
+            before = path.read_bytes()
+            status = report(root, instant)
+            self.assertEqual(status["local_status"], "budget-or-cooldown")
+            self.assertEqual(status["startable"], ["IAI-102"])
+            self.assertEqual(status["blocked_by_prerequisites"], {"IAI-103": ["IAI-102"]})
+            status = report(root, instant + dt.timedelta(seconds=61))
+            self.assertEqual(status["local_status"], "ready")
+            self.assertEqual(path.read_bytes(), before)
+
     def test_duplicates_are_scoped_to_task_and_legacy_events_are_unknown(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

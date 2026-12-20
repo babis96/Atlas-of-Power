@@ -178,3 +178,9 @@ A stage starts only after all of its prerequisites have an isolated QA pass.
 A saved pass can release a child in the same batch if the existing budget allows;
 otherwise a later batch resumes from the saved receipts. This does not let the
 model create or authorize new tasks.
+
+Run `python3 atlas_independent_ai/productivity.py` for the read-only queue
+report. `startable` lists stages whose prerequisites passed; each blocked
+stage lists the specific missing receipts under `blocked_by_prerequisites`.
+`local_ready` still reports provider capacity, while `local_status` tells
+whether the queue is complete, waiting on prerequisites, or waiting on capacity.

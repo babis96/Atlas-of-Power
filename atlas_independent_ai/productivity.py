@@ -22,13 +22,22 @@ def failed_candidate_repeats(ledger):
 def report(root=ROOT, instant=None):
     instant = instant or now()
     from backlog_registry import reconcile
+    from task_planner import pending_prerequisites
     from verify_autonomous_receipts import verify
     tasks = reconcile(root, json.loads((root / "backlog.json").read_text()))
     state = json.loads((root / "checkpoint.json").read_text())
     accepted = state.get("accepted", {})
     pending = [t["id"] for t in tasks if t["id"] not in accepted]
+    blocked = pending_prerequisites(tasks, state)
+    startable = [tid for tid in pending if tid not in blocked]
     events = state.get("events", [])
     local_ready = eligible("local", state, {"ATLAS_LOCAL_ONLY": "1"}, instant)
+    if not pending:
+        status = "complete"
+    elif not startable:
+        status = "waiting-for-prerequisites"
+    else:
+        status = "ready" if local_ready else "budget-or-cooldown"
     from datetime import datetime, timezone
     rolling = sorted(t for t in state.get("calls", {}).get("local", []) if 0 <= instant.timestamp()-t < 86400)
     ledger = state.get("event_ledger", {})
@@ -52,7 +61,9 @@ def report(root=ROOT, instant=None):
         "accepted": len(tasks) - len(pending),
         "pending": pending,
         "local_ready": local_ready,
-        "local_status": "complete" if not pending else ("ready" if local_ready else "budget-or-cooldown"),
+        "startable": startable,
+        "blocked_by_prerequisites": blocked,
+        "local_status": status,
         "retained_events": len(events),
         "model_stats": state.get("model_stats", {}),
         "historical_model_events": dict(Counter(e["model"] for e in events if e.get("model"))),
