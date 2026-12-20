@@ -1,0 +1,15 @@
+from typing import *
+from collections import *
+
+def audit_sources(payload: Dict[str, Any], files: List[str]) -> List[Tuple[str, str]]:
+    sources = payload.get('sources', {})
+    records = payload.get('records', [])
+    missing_pairs = set()
+
+    for record in records:
+        record_id = record['id']
+        for source_ref in record['source_refs']:
+            if source_ref not in sources:
+                missing_pairs.add((record_id, source_ref))
+
+    return sorted(missing_pairs)
