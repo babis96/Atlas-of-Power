@@ -13,6 +13,16 @@ class Tests(unittest.TestCase):
         self.assertEqual(names, ['b','a','z','b','c','d'])
         self.assertEqual(counts, before)
 
+    def test_return_each_eligible_name_once(self):
+        self.assertEqual(f(['b', 'b', 'a', 'b'], {}), ['b', 'a'])
+
+    def test_missing_history_is_zero_counts(self):
+        self.assertEqual(f(['fresh', 'known'], {'known': {'failed': 1}}),
+                         ['fresh', 'known'])
+
+    def test_preserve_first_position_on_equal_scores(self):
+        self.assertEqual(f(['z', 'a'], {'z': {}, 'a': {}}), ['z', 'a'])
+
 
 if __name__ == "__main__":
     unittest.main()
