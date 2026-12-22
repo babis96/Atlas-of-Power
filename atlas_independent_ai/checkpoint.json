@@ -436,9 +436,6 @@
       1797882479.879919
     ],
     "local": [
-      1797840561.884143,
-      1797840630.008562,
-      1797840688.943935,
       1797840821.01651,
       1797840849.596473,
       1797840869.828463,
@@ -1689,7 +1686,10 @@
       1797926721.54789,
       1797926824.61402,
       1797926853.783814,
-      1797926905.295736
+      1797926905.295736,
+      1797927013.74761,
+      1797927060.629545,
+      1797927114.402455
     ]
   },
   "cooldown": {
@@ -10408,6 +10408,21 @@
       "role": "repair",
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-015"
+    },
+    "31d22b120808cecc050b8283a5fc05f2c7e8a81ed2d9baac710ceb7c7a045322": {
+      "at": "2026-12-22T08:10:13.746859+00:00",
+      "candidate_sha256": "cf6dabdb650f88c2c1fa2f4058a86c2d8db4b32813b5d5c7de94f829515a9500",
+      "failed_checks": [
+        "Tests.test_contract",
+        "Tests.test_return_each_eligible_name_once"
+      ],
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "sampling": "local-repeat-diversity",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-034"
     },
     "31d5120721700145612d1df3d5f80181f100708ed479786551a8c712516c8b61": {
       "at": "2026-12-22T05:50:12.347960+00:00",
@@ -24683,6 +24698,23 @@
       "sampling": "local-repeat-diversity",
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-003"
+    },
+    "809bf6bcf937569fe44321ade133e0c6f49b8fb217a931a7a47bf757b1250e9d": {
+      "at": "2026-12-22T08:11:00.628787+00:00",
+      "candidate_sha256": "73c2f57aa0434550af545aedc09a38d1c12d4c1cca35da7b388d9141ce5bb194",
+      "failed_checks": [
+        "Tests.test_contract",
+        "Tests.test_node_flag_is_not_an_entrypoint",
+        "Tests.test_non_javascript_input_is_not_an_entrypoint",
+        "Tests.test_tracked_and_missing_entries"
+      ],
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "sampling": "local-repeat-diversity",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-038"
     },
     "80b7fcdc5d5d940aa8cc7c3d33dd1492404703be6a145e8e7bf5419a4d3d9c2c": {
       "at": "2026-12-21T21:17:26.152060+00:00",
@@ -47010,6 +47042,22 @@
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-006"
     },
+    "fa4cb9e72d91a41a16ff890e73a264544744ca833580559ce389da193d64179b": {
+      "at": "2026-12-22T08:11:54.401591+00:00",
+      "candidate_sha256": "a82290f7aa28bf4249f44afb408190c330d58e91c125b1cce98f62150be093cc",
+      "failed_checks": [
+        "Tests.test_partial_dates",
+        "Tests.test_invalid_dates_do_not_gain_precision"
+      ],
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "provider": "local",
+      "repair_context": "contract-only",
+      "repair_strategy": "validate-contract-cases",
+      "role": "repair",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-031"
+    },
     "fa5fa7ccb5a4bcbcb06a892b2b2f000eab54bc6d97b49329ea27d6346c7b2eb2": {
       "at": "2026-12-18T07:43:13.391814+00:00",
       "candidate_sha256": "06274515fe64c0f86c41584b22c5b94a669aa543edc5234b2c6b4a0c8e197a3d",
@@ -48309,55 +48357,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-22T06:17:20.426042+00:00",
-      "candidate_sha256": "23f445ae18d667ecab79efcf6ac72261a50cba8abbe158c02952ff3a77b46f87",
-      "failed_checks": [
-        "Tests.test_partial_dates",
-        "Tests.test_invalid_dates_do_not_gain_precision"
-      ],
-      "model": "granite-3.3-2b-instruct-q4_k_m",
-      "previous_model": "qwen2.5-coder-3b-instruct-q4_k_m",
-      "provider": "local",
-      "repair_context": "contract-only",
-      "repair_strategy": "validate-contract-cases",
-      "role": "repair",
-      "status": "candidate-failed-isolated-qa",
-      "task": "IAI-031"
-    },
-    {
-      "at": "2026-12-22T06:19:09.134860+00:00",
-      "candidate_sha256": "79751354986a5cb2ba379f482b7cf1b3e735bf758ee624eaaf51f3a2c20dbd9d",
-      "failed_checks": [
-        "Tests.test_contract",
-        "Tests.test_return_each_eligible_name_once",
-        "Tests.test_missing_history_is_zero_counts",
-        "Tests.test_preserve_first_position_on_equal_scores"
-      ],
-      "model": "qwen2.5-coder-3b-instruct-q4_k_m",
-      "previous_model": "granite-3.3-2b-instruct-q4_k_m",
-      "provider": "local",
-      "repair_context": "contract-only",
-      "repair_strategy": "validate-contract-cases",
-      "role": "repair",
-      "status": "candidate-failed-isolated-qa",
-      "task": "IAI-034"
-    },
-    {
-      "at": "2026-12-22T06:19:41.697349+00:00",
-      "candidate_sha256": "2099375e3378ae514bf231cc15cfe4851874dda435510f56ffaadc57c308cf6a",
-      "failed_checks": [
-        "Tests.test_contract",
-        "Tests.test_tracked_and_missing_entries"
-      ],
-      "model": "qwen2.5-coder-3b-instruct-q4_k_m",
-      "previous_model": "granite-3.3-2b-instruct-q4_k_m",
-      "provider": "local",
-      "role": "repair",
-      "sampling": "local-repeat-diversity",
-      "status": "candidate-failed-isolated-qa",
-      "task": "IAI-038"
-    },
     {
       "at": "2026-12-22T06:20:30.003805+00:00",
       "candidate_sha256": "f87fc4a4ca21ff9795fa21e22f7fc4b45a9094bbece20e61a80665badae213ef",
@@ -49858,6 +49857,54 @@
       "role": "repair",
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-031"
+    },
+    {
+      "at": "2026-12-22T08:10:13.746859+00:00",
+      "candidate_sha256": "cf6dabdb650f88c2c1fa2f4058a86c2d8db4b32813b5d5c7de94f829515a9500",
+      "failed_checks": [
+        "Tests.test_contract",
+        "Tests.test_return_each_eligible_name_once"
+      ],
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "sampling": "local-repeat-diversity",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-034"
+    },
+    {
+      "at": "2026-12-22T08:11:00.628787+00:00",
+      "candidate_sha256": "73c2f57aa0434550af545aedc09a38d1c12d4c1cca35da7b388d9141ce5bb194",
+      "failed_checks": [
+        "Tests.test_contract",
+        "Tests.test_node_flag_is_not_an_entrypoint",
+        "Tests.test_non_javascript_input_is_not_an_entrypoint",
+        "Tests.test_tracked_and_missing_entries"
+      ],
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "provider": "local",
+      "role": "repair",
+      "sampling": "local-repeat-diversity",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-038"
+    },
+    {
+      "at": "2026-12-22T08:11:54.401591+00:00",
+      "candidate_sha256": "a82290f7aa28bf4249f44afb408190c330d58e91c125b1cce98f62150be093cc",
+      "failed_checks": [
+        "Tests.test_partial_dates",
+        "Tests.test_invalid_dates_do_not_gain_precision"
+      ],
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "provider": "local",
+      "repair_context": "contract-only",
+      "repair_strategy": "validate-contract-cases",
+      "role": "repair",
+      "status": "candidate-failed-isolated-qa",
+      "task": "IAI-031"
     }
   ],
   "feedback": {
@@ -49916,10 +49963,10 @@
       }
     },
     "granite-3.3-2b-instruct-q4_k_m": {
-      "attempts": 1213,
+      "attempts": 1216,
       "passed": 13,
       "statuses": {
-        "candidate-failed-isolated-qa": 1187,
+        "candidate-failed-isolated-qa": 1190,
         "candidate-pass": 13,
         "finish-length": 1,
         "forbidden-name": 1,
@@ -49975,33 +50022,33 @@
   },
   "repairs": {
     "IAI-031": {
-      "candidate_sha256": "510caade10c66124b71107a9ce4d480697d07a5533e6f07108743aa04b25ad48",
+      "candidate_sha256": "a82290f7aa28bf4249f44afb408190c330d58e91c125b1cce98f62150be093cc",
       "checks": [
         "Tests.test_partial_dates",
         "Tests.test_invalid_dates_do_not_gain_precision"
       ],
-      "model": "qwen2.5-coder-3b-instruct-q4_k_m",
-      "source": "import datetime\nimport re\n\ndef historical_date_bounds(value):\n    # Define the regex pattern for valid date formats\n    date_pattern = re.compile(r\"^\\d{4}(-\\d{2}(-\\d{2})?)?$\")\n    \n    # Check if the input matches the pattern\n    if not date_pattern.match(value):\n        raise ValueError(\"Invalid date format. Please use YYYY, YYYY-MM, or YYYY-MM-DD.\")\n    \n    # Parse the input date\n    try:\n        date = datetime.datetime.strptime(value, \"%Y-%m-%d\")\n    except ValueError:\n        # Handle cases where the input is a year or month\n        if len(value) == 4:\n            date = datetime.datetime.strptime(value, \"%Y\")\n        elif len(value) == 7:\n            date = datetime.datetime.strptime(value, \"%Y-%m\")\n        else:\n            raise ValueError(\"Invalid date format. Please use YYYY, YYYY-MM, or YYYY-MM-DD.\")\n    \n    # Determine the start and end dates\n    start_iso = date.strftime(\"%Y-%m-%d\")\n    end_iso = date.strftime(\"%Y-%m-%d\")\n    \n    return (start_iso, end_iso)\n"
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "source": "from collections import dataclass\nfrom datetime import datetime, timedelta\nfrom re import match\n\n@dataclass\nclass HistoricalDateBounds:\n    start_iso: str\n    end_iso: str\n\ndef historical_date_bounds(value: str) -> HistoricalDateBounds:\n    if not match(r\"^\\d{4}(-\\d{2}(-\\d{2})?)?$\", value):\n        raise ValueError(\"Invalid date format. Expected YYYY, YYYY-MM, or YYYY-MM-DD.\")\n\n    year, month, day = map(int, re.findall(r\"\\d+\", value))\n\n    if not (1 <= year <= 9999):\n        raise ValueError(\"Year must be between 0001 and 9999.\")\n\n    if month < 1 or (month > 12 and day > 31):\n        raise ValueError(\"Invalid month or day for the given year.\")\n\n    start_date = datetime(year, 1, 1)\n    end_date = datetime(year + 1, 1, 1) - timedelta(days=1)\n\n    if month == 12:\n        if day > 31:\n            end_date -= timedelta(days=1)\n        elif day == 32:\n            end_date -= timedelta(days=1)\n            end_date = datetime(year + 1, 1, 1) - timedelta(days=1)\n\n    if day > end_date.day:\n        raise ValueError(\"Day exceeds the end of the year.\")\n\n    return HistoricalDateBounds(start_date.isoformat(), end_date.isoformat())\n"
     },
     "IAI-034": {
-      "candidate_sha256": "3e02fb5d9a800ed35e03051cec08d43a0afddb2c00ae1d84231f7a247717f1d4",
+      "candidate_sha256": "cf6dabdb650f88c2c1fa2f4058a86c2d8db4b32813b5d5c7de94f829515a9500",
       "checks": [
         "Tests.test_contract",
         "Tests.test_return_each_eligible_name_once"
       ],
-      "model": "qwen2.5-coder-3b-instruct-q4_k_m",
-      "source": "from typing import *\nfrom collections import *\n\ndef rank_eligible(eligible: List[str], counts: Dict[str, Dict[str, int]]) -> List[str]:\n    def score(name):\n        count = counts.get(name, {})\n        return (count.get('failed', 0) + count.get('truncated', 0), \n                -count.get('passed', 0))\n\n    eligible = sorted(eligible, key=lambda x: score(x))\n    return eligible\n"
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "source": "from typing import List, Dict\n\ndef rank_eligible(eligible: List[str], counts: Dict[str, Dict[str, int]]) -> List[str]:\n    def score(name):\n        count = counts.get(name, {})\n        return (count.get('failed', 0) + count.get('truncated', 0),\n                -count.get('passed', 0))\n\n    eligible = sorted(eligible, key=lambda x: score(x))\n    return eligible\n"
     },
     "IAI-038": {
-      "candidate_sha256": "3816ee2ff36b3cf1d8d257eb4761a86e7b4c0b8c951a6291d0131b0386a020f7",
+      "candidate_sha256": "73c2f57aa0434550af545aedc09a38d1c12d4c1cca35da7b388d9141ce5bb194",
       "checks": [
         "Tests.test_contract",
         "Tests.test_node_flag_is_not_an_entrypoint",
         "Tests.test_non_javascript_input_is_not_an_entrypoint",
         "Tests.test_tracked_and_missing_entries"
       ],
-      "model": "qwen2.5-coder-3b-instruct-q4_k_m",
-      "source": "from collections import dataclass\nfrom typing import Dict, List, Tuple\nimport re\n\n@dataclass\nclass AuditResult:\n    scripts: Dict[str, str]\n    missing_files: List[str]\n\ndef audit_node_entries(payload: Dict[str, str], files: List[str]) -> List[Tuple[str, str]]:\n    audit_result = AuditResult(payload, [])\n    for script_name, command in payload['scripts'].items():\n        # Remove leading ./\n        command = re.sub(r'^./', '', command)\n        \n        # Check for exactly two tokens (node and .mjs/.cjs/.js)\n        tokens = command.split()\n        if len(tokens) != 2:\n            continue\n        \n        # Check for node command and relative path\n        if tokens[0] != 'node':\n            continue\n        file_path = tokens[1]\n        \n        # Normalize path (strip leading ./ and .. components)\n        normalized_file_path = re.sub(r'^./', '', file_path).strip().lstrip('..')\n        \n        # Check if the file exists in tracked files\n        if normalized_file_path not in files:\n            audit_result.missing_files.append(normalized_file_path)\n    \n    # Sort the missing files\n    audit_result.missing_files.sort()\n    \n    return [(script_name, normalized_file_path) for script_name in payload['scripts'] if script_name not in audit_result.missing_files]\n"
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "source": "from collections import dataclass\nfrom typing import Dict, List, Tuple\nimport re\n\n@dataclass\nclass AuditResult:\n    scripts: Dict[str, str]\n    missing_files: List[str]\n\ndef audit_node_entries(payload: Dict[str, str], files: List[str]) -> List[Tuple[str, str]]:\n    audit_result = AuditResult(payload, [])\n    for script_name, command in payload['scripts'].items():\n        # Remove leading ./\n        command = re.sub(r'^./', '', command)\n        \n        # Check for exactly two tokens (node and .mjs/.cjs/.js)\n        tokens = command.split()\n        if len(tokens) != 2:\n            continue\n        \n        # Check for node command and relative path\n        if tokens[0] != 'node':\n            continue\n        file_path = tokens[1]\n        \n        # Normalize path (strip leading ./ and .. components)\n        normalized_file_path = re.sub(r'^./', '', file_path).strip().lstrip('..')\n        \n        # Check if the file exists in tracked files\n        if normalized_file_path not in files:\n            audit_result.missing_files.append(normalized_file_path)\n    \n    # Sort the missing files\n    audit_result.missing_files.sort()\n    \n    # Filter out scripts with missing files\n    audit_result_filtered = [(script_name, normalized_file_path) for script_name in payload['scripts'] if script_name not in audit_result.missing_files]\n    \n    return audit_result_filtered\n"
     }
   }
 }
