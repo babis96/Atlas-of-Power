@@ -436,7 +436,6 @@
       1797882479.879919
     ],
     "local": [
-      1797854731.42617,
       1797854791.656496,
       1797854834.954617,
       1797854981.110322,
@@ -1737,7 +1736,8 @@
       1797940863.927559,
       1797940981.109771,
       1797941014.626064,
-      1797941064.08033
+      1797941064.08033,
+      1797941160.265921
     ]
   },
   "cooldown": {
@@ -49993,6 +49993,17 @@
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-034"
     },
+    "f5ad6e7eee22f2628244de6bcf204e5b9acd691e00ac75a61c5518ae6a6ad49c": {
+      "at": "2026-12-22T12:06:00.265199+00:00",
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "provider": "local",
+      "repair_context": "contract-only",
+      "role": "repair",
+      "sampling": "local-repeat-diversity",
+      "status": "qa-timeout",
+      "task": "IAI-034"
+    },
     "f5b9548502e67324b29b0c483aa3aef5782affe97a3bdfa05da47da70e8395ee": {
       "at": "2026-12-21T11:51:43.512880+00:00",
       "candidate_sha256": "1851fb0d244c63891aa882863db30a187a22d35ca107adedc3f19be0689f4239",
@@ -52278,22 +52289,6 @@
   },
   "events": [
     {
-      "at": "2026-12-22T10:28:07.699505+00:00",
-      "candidate_sha256": "4bd73836e641b123604335660fe35d3422da92ade6c7bdfde258c157918696b6",
-      "failed_checks": [
-        "Tests.test_partial_dates",
-        "Tests.test_invalid_dates_do_not_gain_precision"
-      ],
-      "model": "granite-3.3-2b-instruct-q4_k_m",
-      "previous_model": "qwen2.5-coder-3b-instruct-q4_k_m",
-      "provider": "local",
-      "repair_context": "contract-only",
-      "repair_strategy": "validate-contract-cases",
-      "role": "repair",
-      "status": "candidate-failed-isolated-qa",
-      "task": "IAI-031"
-    },
-    {
       "at": "2026-12-22T10:29:45.092702+00:00",
       "candidate_sha256": "a026b5adf035602e3121c734c392b5d1d9a71e5175f48df236d318a3516f0c9c",
       "failed_checks": [
@@ -53859,6 +53854,17 @@
       "role": "repair",
       "status": "candidate-failed-isolated-qa",
       "task": "IAI-031"
+    },
+    {
+      "at": "2026-12-22T12:06:00.265199+00:00",
+      "model": "granite-3.3-2b-instruct-q4_k_m",
+      "previous_model": "qwen2.5-coder-3b-instruct-q4_k_m",
+      "provider": "local",
+      "repair_context": "contract-only",
+      "role": "repair",
+      "sampling": "local-repeat-diversity",
+      "status": "qa-timeout",
+      "task": "IAI-034"
     }
   ],
   "feedback": {
@@ -53894,7 +53900,7 @@
     "IAI-030": "candidate-pass",
     "IAI-031": "candidate-failed-isolated-qa",
     "IAI-033": "candidate-pass",
-    "IAI-034": "candidate-failed-isolated-qa",
+    "IAI-034": "qa-timeout",
     "IAI-036": "candidate-pass",
     "IAI-037": "candidate-pass",
     "IAI-038": "unapproved-import"
@@ -53917,7 +53923,7 @@
       }
     },
     "granite-3.3-2b-instruct-q4_k_m": {
-      "attempts": 1336,
+      "attempts": 1337,
       "passed": 13,
       "statuses": {
         "candidate-failed-isolated-qa": 1310,
@@ -53925,7 +53931,8 @@
         "finish-length": 1,
         "forbidden-name": 1,
         "invalid-python": 10,
-        "private-attribute": 1
+        "private-attribute": 1,
+        "qa-timeout": 1
       }
     },
     "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free": {
