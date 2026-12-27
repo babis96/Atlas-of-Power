@@ -193,4 +193,6 @@ class BrowserTests(unittest.TestCase):
         self.assertGreater(self.page.locator("#corp-nodes button").count(),0)
         self.page.locator("#corp-nodes button").first.click()
         self.assertTrue(self.page.locator("#corp-geography").inner_text())
+from greek_capital_browser_qa import GreekCapitalBrowserTests
+from test_greek_capital import CapitalTests
 if __name__=="__main__": unittest.main()

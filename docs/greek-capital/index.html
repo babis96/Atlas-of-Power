@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="el">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Atlas of Power · Κεφάλαιο και θεσμοί</title>
+  <link rel="stylesheet" href="capital.css">
+  <script src="capital-utils.js" defer></script>
+  <script src="capital.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#timeline">Μετάβαση στο χρονολόγιο</a>
+<main>
+  <header>
+    <a href="../index.html">← Atlas of Power</a>
+    <p class="eyebrow">ΝΕΟΤΕΡΗ ΕΛΛΑΔΑ · 1821–ΣΗΜΕΡΑ</p>
+    <h1>Κεφάλαιο και θεσμοί</h1>
+    <p>Τράπεζες, χρηματοδότηση, επιχειρήσεις, δημόσιοι φορείς και διεθνείς οργανισμοί μέσα από χρονολογημένα τεκμήρια.</p>
+    <div id="stats" class="stats" aria-live="polite"></div>
+  </header>
+  <nav aria-label="Ενότητες">
+    <a href="#cases">Μελέτες</a><a href="#timeline">Χρονολόγιο</a><a href="#holdings">Μετοχικές συμμετοχές</a>
+    <a href="#network">Συνδέσεις</a><a href="#indicators">Δείκτες</a><a href="#sources">Πηγές</a>
+  </nav>
+  <p id="load-status" role="status">Φόρτωση δεδομένων…</p>
+  <section id="cases">
+    <h2>Μελέτες θεσμών και κεφαλαίου</h2>
+    <p>Ερωτήματα για τη μελέτη των σχέσεων εξουσίας με παραπομπές στις συγκεκριμένες εγγραφές. Οι ερμηνείες χρειάζονται πρόσθετη τεκμηρίωση.</p>
+    <div id="case-list" class="cards"></div>
+  </section>
+  <section id="timeline">
+    <h2>Χρονολόγιο τεκμηρίων</h2>
+    <p class="muted">Επιλεγμένα γεγονότα και εγγραφές από παλαιότερα ευρετήρια. Οι ίδιες υποθέσεις μπορεί να εμφανίζονται σε περισσότερες πηγές.</p>
+    <div class="controls">
+      <label>Αναζήτηση<input id="query" type="search" placeholder="π.χ. Εθνική, ΕΤΒΑ, Πειραιώς"></label>
+      <label>Θεματική<select id="topic"><option value="">Όλες</option></select></label>
+      <label>Σχέση<select id="kind"><option value="">Όλες</option></select></label>
+      <label>Από έτος<input id="from" type="number" min="1821" max="2100" placeholder="1821"></label>
+      <label>Έως έτος<input id="to" type="number" min="1821" max="2100" placeholder="2026"></label>
+      <label>Προέλευση<select id="origin"><option value="">Όλες</option><option value="selected">Νέα επιλογή</option><option value="inherited">Παλαιά ευρετήρια</option><option value="holding">Μετοχικές εκθέσεις</option></select></label>
+    </div>
+    <div class="actions"><button id="reset">Καθαρισμός</button><button id="export-events">Εξαγωγή CSV</button></div>
+    <p id="event-count" class="muted" role="status"></p>
+    <div id="event-list" class="cards"></div>
+    <div class="actions"><button id="prev">Προηγούμενα</button><button id="next">Επόμενα</button></div>
+  </section>
+  <section id="holdings">
+    <h2>Συμμετοχές του ΤΧΣ</h2>
+    <p>Ποσοστά στις 31 Δεκεμβρίου, όπως αναφέρονται στις οικονομικές εκθέσεις. Οι επωνυμίες εμφανίζονται ανά έτος και τα δικαιώματα ψήφου μπορεί να διαφέρουν.</p>
+    <label class="single">Σειρά<select id="holding-group"></select></label>
+    <div id="holding-chart" class="chart"></div>
+    <p id="holding-note" class="muted"></p>
+    <div class="scroll"><table><thead><tr><th>Έτος</th><th>Επωνυμία στην έκθεση</th><th>Συμμετοχή</th><th>Πηγή</th></tr></thead><tbody id="holding-rows"></tbody></table></div>
+  </section>
+  <section id="network">
+    <h2>Χάρτης συνδέσεων</h2>
+    <p>Διάλεξε φορέα για να δεις τις καταγεγραμμένες σχέσεις και τις ημερομηνίες τους. Η κατεύθυνση δηλώνει τη διατύπωση της πηγής. Οι συνδέσεις δεν τεκμηριώνουν από μόνες τους κοινό έλεγχο ή συντονισμό.</p>
+    <div class="controls">
+      <label>Φορέας<select id="focus"></select></label>
+      <label>Από έτος<input id="net-from" type="number" min="1821" max="2100" placeholder="Όλα"></label>
+      <label>Έως έτος<input id="net-to" type="number" min="1821" max="2100" placeholder="Όλα"></label>
+    </div>
+    <div id="network-graph" class="chart"></div>
+    <p id="network-count" class="muted" role="status"></p>
+    <div id="network-list" class="cards"></div>
+  </section>
+  <section id="indicators">
+    <h2>Οικονομικές χρονοσειρές</h2>
+    <p>Συγκρίσιμες παρατηρήσεις ανά δείκτη από την Παγκόσμια Τράπεζα. Τα κενά παραμένουν κενά και οι ορισμοί διαφέρουν ανά σειρά.</p>
+    <div class="controls">
+      <label>Θεματική<select id="metric-group"></select></label>
+      <label>Δείκτης<select id="metric"></select></label>
+      <label>Από έτος<input id="metric-from" type="number" min="1900" max="2100" placeholder="Όλα"></label>
+      <label>Έως έτος<input id="metric-to" type="number" min="1900" max="2100" placeholder="Όλα"></label>
+    </div>
+    <p id="metric-meta" class="muted"></p>
+    <div id="metric-chart" class="chart"></div>
+    <div class="actions"><button id="export-metric">Εξαγωγή CSV</button></div>
+    <div class="scroll"><table><thead><tr><th>Έτος</th><th>Τιμή</th></tr></thead><tbody id="metric-rows"></tbody></table></div>
+  </section>
+  <section id="sources">
+    <h2>Πηγές και μεθοδολογία</h2>
+    <p>Οι πηγές των εταιρειών περιγράφουν τη δική τους ιστορία. Τα παλαιότερα ευρετήρια διατηρούν τις παραπομπές τους και μπορεί να αναφέρονται σε ολόκληρη συλλογή. Δεν συγχωνεύονται αυτόματα ομώνυμοι φορείς. Οι μετοχικές σειρές συγκρίνουν τις δημοσιευμένες επωνυμίες ανά ομάδα.</p>
+    <p>Δείκτες · The World Bank: World Development Indicators και Global Financial Development, με τους παρόχους που αναφέρονται στα μεταδεδομένα κάθε σειράς. <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> και <a href="https://www.worldbank.org/ext/en/legal/terms-conditions/datasets">όροι και εξαιρέσεις</a>.</p>
+    <p><a href="RESEARCH.md">Ερευνητική επισκόπηση και κενά</a> · <a href="view.json">Δεδομένα τεκμηρίων</a> · <a href="indicators.json">Δεδομένα δεικτών</a> · <a href="holdings.json">Πηγή συμμετοχών</a></p>
+    <div id="source-list" class="cards"></div>
+  </section>
+  <footer>Διατήρηση πηγών και χρονικών ορίων · <a href="../index.html">Επιστροφή στον Άτλαντα</a></footer>
+</main>
+</body>
+</html>

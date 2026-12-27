@@ -1,0 +1,59 @@
+:root {
+  color-scheme: dark;
+  --bg: #101820; --panel: #1b2835; --line: #405161; --ink: #edf4fa;
+  --muted: #b6c6d3; --accent: #78d5ba; --soft: #27394a; --focus: #f7c873;
+}
+* { box-sizing: border-box }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, sans-serif }
+main { max-width: 1160px; margin: auto; padding: clamp(14px, 3.5vw, 42px) }
+header, section { margin-bottom: 20px }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: clamp(15px, 3vw, 30px); scroll-margin-top: 16px }
+h1 { margin: .15em 0; font-size: clamp(2.2rem, 6vw, 4.2rem); line-height: 1.08 }
+h2 { margin: 0 0 .4em; line-height: 1.25 }
+p { max-width: 78ch }
+a { color: var(--accent); overflow-wrap: anywhere }
+a:hover { color: white }
+.eyebrow { color: var(--accent); font-weight: 700; font-size: .83rem; letter-spacing: .08em; margin: 1.4em 0 0 }
+.muted, footer { color: var(--muted) }
+nav, .actions, .stats { display: flex; flex-wrap: wrap; gap: 9px }
+nav { margin: 18px 0 24px }
+nav a, button { background: var(--soft); border: 1px solid var(--line); color: var(--ink); border-radius: 9px; padding: 9px 13px; font: inherit; text-decoration: none }
+nav a:hover, button:hover { border-color: var(--accent) }
+button { cursor: pointer }
+button:disabled { opacity: .45; cursor: default }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px }
+.skip { position: absolute; left: -10000px; top: 0 }
+.skip:focus { left: 10px; padding: 10px; background: var(--bg); z-index: 3 }
+.stat { min-width: 140px; background: var(--panel); border: 1px solid var(--line); padding: 13px; border-radius: 10px; flex: 1 }
+.stat strong, .stat span { display: block }
+.stat strong { font-size: 1.6rem; color: var(--accent) }
+.stat span { font-size: .88rem; color: var(--muted) }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 12px; margin: 16px 0 }
+label { display: grid; gap: 5px; color: var(--muted); font-size: .9rem }
+input, select { font: inherit; width: 100%; min-width: 0; color: var(--ink); background: var(--bg); border: 1px solid var(--line); padding: 9px; border-radius: 8px }
+.single { max-width: 380px; margin: 12px 0 }
+.cards { display: grid; gap: 10px; margin: 12px 0 }
+.card { border: 1px solid var(--line); border-radius: 10px; padding: 13px; overflow-wrap: anywhere }
+.card h3 { font-size: 1rem; margin: 0 0 5px }
+.card p { margin: 4px 0 }
+.tag { display: inline-block; color: var(--accent); background: var(--soft); font-size: .78rem; padding: 2px 8px; border-radius: 12px; margin: 3px 4px 3px 0 }
+.scroll { overflow-x: auto }
+table { border-collapse: collapse; width: 100%; font-size: .92rem }
+th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top }
+th { color: var(--muted) }
+.chart { margin: 14px 0; overflow-x: auto; background: var(--bg); border-radius: 10px; padding: 8px }
+.chart:empty { display: none }
+.chart svg { display: block; width: 100%; height: auto; min-width: 280px }
+.chart text { fill: var(--muted); font: 12px system-ui, sans-serif }
+.chart .gridline { stroke: var(--line); stroke-width: 1 }
+.chart .series { fill: none; stroke: var(--accent); stroke-width: 2.5 }
+.chart .dot { fill: var(--accent) }
+.chart .edge { stroke: var(--line); stroke-width: 1.7; fill: none }
+.chart .node { fill: var(--soft); stroke: var(--accent); stroke-width: 1.3 }
+.chart .node-label { fill: var(--ink); font-size: 11px }
+footer { font-size: .88rem; padding: 12px 0 28px }
+@media (max-width: 480px) {
+  .stat { min-width: 110px }
+  nav a, button { padding: 8px 10px; font-size: .9rem }
+  th, td { padding: 7px }
+}
